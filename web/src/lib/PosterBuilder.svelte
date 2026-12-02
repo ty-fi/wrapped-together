@@ -13,7 +13,9 @@
   let message = $state('');
 
   const url = $derived(session.inviteCode ? inviteUrl(session.inviteCode) : `${location.origin}/u/${member.handle}`);
-  const canShareFiles = typeof navigator !== 'undefined' && 'canShare' in navigator;
+  const canShareFiles =
+    typeof navigator !== 'undefined' && 'canShare' in navigator &&
+    navigator.canShare({ files: [new File([''], 'x.png', { type: 'image/png' })] });
 
   $effect(() => {
     const f = format;
@@ -50,25 +52,37 @@
     }
   }
 
+  const fileName = () => `top-ten-${LIST_YEAR}-${member.handle}-${format}.png`;
+
+  async function exportBlob() {
+    const blob = await toBlob(canvas!);
+    void uploadAll(blob);
+    return blob;
+  }
+
   async function share() {
     if (!canvas) return;
     status = 'working';
-    const blob = await toBlob(canvas);
-    void uploadAll(blob);
-    const file = new File([blob], `top-ten-${LIST_YEAR}-${member.handle}.png`, { type: 'image/png' });
+    message = '';
+    const blob = await exportBlob();
+    const file = new File([blob], fileName(), { type: 'image/png' });
     try {
-      if (canShareFiles && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: `My top ten of ${LIST_YEAR}` });
-      } else {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = file.name;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      }
+      await navigator.share({ files: [file], title: `My top ten of ${LIST_YEAR}` });
     } catch (e) {
-      if ((e as Error).name !== 'AbortError') message = "Sharing didn't work here. Try Download instead.";
+      if ((e as Error).name !== 'AbortError') message = "Sharing didn't work here. Use Download instead.";
     }
+    status = 'ready';
+  }
+
+  async function download() {
+    if (!canvas) return;
+    status = 'working';
+    const blob = await exportBlob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = fileName();
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     status = 'ready';
   }
 </script>
@@ -80,10 +94,16 @@
       <button type="button" role="radio" aria-checked={format === 'portrait'} onclick={() => (format = 'portrait')}>Feed · 4:5</button>
       <button type="button" role="radio" aria-checked={format === 'story'} onclick={() => (format = 'story')}>Story · 9:16</button>
     </div>
-    <button class="btn btn-primary" type="button" disabled={status !== 'ready'} onclick={share}>
-      <Icon name={canShareFiles ? 'share' : 'download'} size={18} />
-      {status === 'rendering' ? 'Drawing…' : canShareFiles ? 'Share poster' : 'Download poster'}
-    </button>
+    <div class="actions">
+      {#if canShareFiles}
+        <button class="btn btn-primary" type="button" disabled={status !== 'ready'} onclick={share}>
+          <Icon name="share" size={18} />{status === 'rendering' ? 'Drawing…' : 'Share poster'}
+        </button>
+      {/if}
+      <button class={canShareFiles ? 'btn btn-quiet' : 'btn btn-primary'} type="button" disabled={status !== 'ready'} onclick={download}>
+        <Icon name="download" size={18} />{status === 'rendering' && !canShareFiles ? 'Drawing…' : 'Download'}
+      </button>
+    </div>
     <p class="help-text">The QR code opens your invite link.</p>
     {#if message}<p class="error-text" role="alert">{message}</p>{/if}
   </div>
@@ -95,7 +115,7 @@
   @media (min-width: 900px) { .poster { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; } }
   .controls { display: grid; gap: var(--s-4); justify-items: start; }
   h2 { font-size: var(--step-28); }
-  .chips { display: flex; gap: var(--s-2); }
+  .chips, .actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
   .chips button {
     min-height: 40px; padding: 0 var(--s-4);
     border-radius: 999px; border: 1px solid var(--loden-600);

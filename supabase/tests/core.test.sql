@@ -5,6 +5,10 @@ set search_path = public, extensions;
 
 select plan(22);
 
+-- Start from empty tables (the local seed is present); all of this rolls back.
+truncate public.list_save_log, public.list_items, public.lists, public.invites, public.albums, public.app_settings, public.profiles cascade;
+delete from auth.users;
+
 -- Fixture users
 insert into auth.users (id, email, aud, role)
 values

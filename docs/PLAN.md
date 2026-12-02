@@ -2,6 +2,20 @@
 
 Each phase ends with something you can open in a browser. Steps marked **(you)** need your accounts or decisions.
 
+## Status (2026-12-02)
+
+| Phase | State |
+|---|---|
+| 0 Accounts and scaffold | Done, except connecting Cloudflare Pages (owner) and the Supabase Auth URLs (owner) |
+| 1 Database | Done. Migrations live on Supabase, `save-list` deployed, 22 pgTAP tests |
+| 2 Auth and invites | Built and browser-tested locally; real email sign-in untested until Auth URLs are set |
+| 3 List editor | Done, browser-tested (search, add, drag and keyboard reorder, save) |
+| 4 Public pages | Done: person page, chart, home |
+| 5 Poster | Done: feed, story, and link card; share, download, upload. Phone testing pending |
+| 6 Graph | Done: hop-ring layout, circle charts, URL state, text fallback. 300-node perf check pending |
+| 7 Design pass | Not started |
+| 8 Launch | Link-preview functions and og.png done; rest pending |
+
 ## Phase 0: Accounts and scaffold
 
 1. **(you)** Create a Supabase project. Send the project URL and anon key. Add me (or a CLI access token) if you want me to run migrations myself.

@@ -4,7 +4,8 @@ name = "our-top-ten"
 pages_build_output_dir = "./dist"
 compatibility_date = "2026-11-01"
 
+# Runtime vars for Pages Functions (link previews). Public values; the build
+# reads the same ones from .env.production, so nothing needs setting in the dashboard.
 [vars]
-# Public values (also used at build time as VITE_*). Set the real values in the
-# Cloudflare dashboard; these placeholders keep `wrangler pages dev` working.
 SUPABASE_URL = "https://ydjsuchsmylgwegotwhq.supabase.co"
+SUPABASE_PUBLISHABLE_KEY = "sb_publishable_wKxQKAQV_jWF2SuSnlF88A_UWamtWuF"
