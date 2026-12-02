@@ -1,0 +1,42 @@
+<script lang="ts">
+  import Icon from './Icon.svelte';
+  import { inviteUrl } from './session.svelte';
+
+  let { code }: { code: string } = $props();
+  const url = $derived(inviteUrl(code));
+  let copied = $state(false);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      copied = true;
+      setTimeout(() => (copied = false), 1800);
+    } catch {
+      /* clipboard blocked: the URL stays selectable */
+    }
+  }
+</script>
+
+<div class="invite">
+  <p class="field-label" id="invite-label">Your invite link</p>
+  <div class="row">
+    <output class="url" aria-labelledby="invite-label">{url.replace(/^https?:\/\//, '')}</output>
+    <button type="button" class="btn btn-quiet" onclick={copy} aria-live="polite">
+      <Icon name={copied ? 'check' : 'copy'} size={18} />{copied ? 'Copied' : 'Copy'}
+    </button>
+  </div>
+  <p class="help-text">Anyone who joins through it shows up under you in the graph.</p>
+</div>
+
+<style>
+  .invite { display: grid; gap: var(--s-2); }
+  .row { display: flex; gap: var(--s-2); align-items: stretch; flex-wrap: wrap; }
+  .url {
+    flex: 1 1 14rem; min-width: 0;
+    display: flex; align-items: center;
+    padding: 0 var(--s-4); min-height: 48px;
+    background: var(--loden-800); border-radius: var(--radius-sheet);
+    font-variant-numeric: tabular-nums; user-select: all;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+</style>

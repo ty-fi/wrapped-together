@@ -1,0 +1,219 @@
+<script lang="ts">
+  // ARIA combobox over the iTunes catalogue. Picking a result calls onpick.
+  import { artworkAt } from '../../../supabase/functions/_shared/itunes';
+  import { searchAlbums, type SearchAlbum } from './itunes';
+  import { LIST_YEAR } from './supabase';
+
+  let {
+    onpick,
+    pickedIds,
+    targetLabel,
+    input = $bindable(null),
+  }: {
+    onpick: (a: SearchAlbum) => void;
+    pickedIds: Set<number>;
+    targetLabel: string;
+    input?: HTMLInputElement | null;
+  } = $props();
+
+  let term = $state('');
+  let results = $state<SearchAlbum[]>([]);
+  let status = $state<'idle' | 'loading' | 'done' | 'error'>('idle');
+  let active = $state(-1);
+  let open = $state(false);
+  let expanded = $state<number | null>(null);
+
+  // Flattened options so arrow keys reach editions too.
+  const options = $derived(
+    results.flatMap((r) => [r, ...(expanded === r.id ? r.editions : [])]),
+  );
+
+  let controller: AbortController | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  $effect(() => {
+    const q = term;
+    clearTimeout(timer);
+    controller?.abort();
+    if (q.trim().length < 2) {
+      results = [];
+      status = 'idle';
+      return;
+    }
+    status = 'loading';
+    timer = setTimeout(() => {
+      controller = new AbortController();
+      searchAlbums(q, LIST_YEAR, controller.signal).then(
+        (r) => {
+          if (q !== term) return;
+          results = r;
+          active = r.length ? 0 : -1;
+          expanded = null;
+          status = 'done';
+          open = true;
+        },
+        (e: unknown) => {
+          if ((e as Error).name !== 'AbortError') status = 'error';
+        },
+      );
+    }, 250);
+  });
+
+  function pick(a: SearchAlbum) {
+    if (pickedIds.has(a.id)) return;
+    onpick(a);
+    term = '';
+    results = [];
+    open = false;
+    input?.focus();
+  }
+
+  function onkeydown(e: KeyboardEvent) {
+    if (!options.length) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      open = true;
+      active = (active + 1) % options.length;
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      active = (active - 1 + options.length) % options.length;
+    } else if (e.key === 'Enter' && open && active >= 0) {
+      e.preventDefault();
+      pick(options[active]!);
+    } else if (e.key === 'Escape') {
+      open = false;
+    }
+  }
+
+  $effect(() => {
+    if (active < 0) return;
+    document.getElementById(`opt-${options[active]?.id}`)?.scrollIntoView({ block: 'nearest' });
+  });
+</script>
+
+<div class="search">
+  <label class="field-label" for="album-search">{targetLabel}</label>
+  <input
+    bind:this={input}
+    id="album-search"
+    class="input"
+    type="search"
+    role="combobox"
+    autocomplete="off"
+    spellcheck="false"
+    placeholder="Album or artist"
+    aria-autocomplete="list"
+    aria-controls="album-results"
+    aria-expanded={open && results.length > 0}
+    aria-activedescendant={open && active >= 0 ? `opt-${options[active]?.id}` : undefined}
+    bind:value={term}
+    {onkeydown}
+    onfocus={() => (open = results.length > 0)}
+  />
+  <p class="help-text status" aria-live="polite">
+    {#if status === 'loading'}Searching…
+    {:else if status === 'error'}Search isn't responding. Try again in a moment.
+    {:else if status === 'done' && !results.length}Nothing found for "{term}". Try the artist's name.
+    {/if}
+  </p>
+
+  {#if open && results.length}
+    <ul id="album-results" role="listbox" aria-label="Albums">
+      {#each results as r (r.id)}
+        {@const taken = pickedIds.has(r.id)}
+        {@const idx = options.indexOf(r)}
+        <!-- Options are driven from the combobox input's keyboard handler (ARIA combobox pattern). -->
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <li
+          id={`opt-${r.id}`}
+          role="option"
+          aria-selected={idx === active}
+          aria-disabled={taken}
+          class:active={idx === active}
+          class:taken
+          onpointerdown={(e) => e.preventDefault()}
+          onclick={() => pick(r)}
+          onpointermove={() => (active = idx)}
+        >
+          <img src={artworkAt(r.artwork_base, 100)} alt="" crossorigin="anonymous" width="48" height="48" loading="lazy" />
+          <span class="meta">
+            <span class="title">{r.title}</span>
+            <span class="sub">{r.artist}{r.year ? ` · ${r.year}` : ''}{r.explicit ? ' · Explicit' : ''}</span>
+          </span>
+          {#if taken}<span class="tag">On your list</span>{/if}
+        </li>
+        {#if r.editions.length}
+          <li role="presentation" class="editions-toggle">
+            <button
+              type="button"
+              tabindex="-1"
+              onpointerdown={(e) => e.preventDefault()}
+              onclick={() => (expanded = expanded === r.id ? null : r.id)}
+            >
+              {expanded === r.id ? 'Hide' : 'Show'} {r.editions.length} other {r.editions.length === 1 ? 'edition' : 'editions'}
+            </button>
+          </li>
+          {#if expanded === r.id}
+            {#each r.editions as ed (ed.id)}
+              {@const eidx = options.indexOf(ed)}
+              {@const etaken = pickedIds.has(ed.id)}
+              <!-- svelte-ignore a11y_click_events_have_key_events -->
+              <li
+                id={`opt-${ed.id}`}
+                role="option"
+                aria-selected={eidx === active}
+                aria-disabled={etaken}
+                class="edition"
+                class:active={eidx === active}
+                class:taken={etaken}
+                onpointerdown={(e) => e.preventDefault()}
+                onclick={() => pick(ed)}
+                onpointermove={() => (active = eidx)}
+              >
+                <span class="meta">
+                  <span class="title">{ed.title}</span>
+                  <span class="sub">{ed.year ?? ''}{ed.explicit ? ' · Explicit' : ''}</span>
+                </span>
+              </li>
+            {/each}
+          {/if}
+        {/if}
+      {/each}
+    </ul>
+  {/if}
+</div>
+
+<style>
+  .search { display: grid; gap: var(--s-2); }
+  .status { min-height: 1.5em; }
+  ul {
+    list-style: none; margin: 0; padding: var(--s-1);
+    background: var(--loden-900);
+    border: 1px solid var(--loden-600);
+    border-radius: var(--radius-sheet);
+    max-height: min(60vh, 32rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  li[role='option'] {
+    display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: var(--s-3);
+    padding: var(--s-2);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  li.edition { grid-template-columns: minmax(0, 1fr); padding-left: calc(48px + var(--s-3) + var(--s-2)); }
+  li.active { background: var(--loden-800); }
+  li.taken { cursor: default; opacity: 0.55; }
+  img { width: 48px; height: 48px; background: var(--loden-800); }
+  .meta { display: grid; min-width: 0; }
+  .title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sub { font-size: var(--step-14); color: var(--sage-400); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag { font-size: var(--step-14); color: var(--saddle); }
+  .editions-toggle button {
+    background: none; border: 0; cursor: pointer;
+    padding: var(--s-1) var(--s-2) var(--s-2) calc(48px + var(--s-3) + var(--s-2));
+    font-size: var(--step-14); color: var(--sage-400);
+    text-decoration: underline; text-decoration-color: var(--loden-400); text-underline-offset: 0.2em;
+  }
+  .editions-toggle button:hover { color: var(--sage-200); }
+</style>

@@ -1,11 +1,36 @@
 <script lang="ts">
   import { router } from './lib/router.svelte';
+  import { startSession } from './lib/session.svelte';
+  import { configured } from './lib/supabase';
+  import Masthead from './lib/Masthead.svelte';
   import Home from './routes/Home.svelte';
+  import Invite from './routes/Invite.svelte';
+  import Callback from './routes/Callback.svelte';
+  import Me from './routes/Me.svelte';
   import NotFound from './routes/NotFound.svelte';
+
+  if (configured) void startSession();
 </script>
 
-{#if router.route.name === 'home'}
-  <Home />
+{#if !configured}
+  <main class="unconfigured">
+    <p>Missing Supabase settings. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.</p>
+  </main>
 {:else}
-  <NotFound />
+  {#if router.route.name !== 'home'}<Masthead />{/if}
+  {#if router.route.name === 'home'}
+    <Home />
+  {:else if router.route.name === 'invite'}
+    <Invite code={router.route.code} />
+  {:else if router.route.name === 'callback'}
+    <Callback />
+  {:else if router.route.name === 'me'}
+    <Me />
+  {:else}
+    <NotFound />
+  {/if}
 {/if}
+
+<style>
+  .unconfigured { padding: var(--s-8) var(--gutter); color: var(--sage-400); }
+</style>

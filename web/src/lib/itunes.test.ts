@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { groupEditions, normalizeTitle, type SearchAlbum } from './itunes';
+
+const a = (id: number, title: string, year = 2026, explicit = false, artist = 'Artist'): SearchAlbum => ({
+  id, title, artist, year, explicit, artwork_base: 'x/{w}x{h}bb.jpg', editions: [],
+});
+
+describe('normalizeTitle', () => {
+  it('strips edition suffixes', () => {
+    expect(normalizeTitle('Big Record (Deluxe Edition)')).toBe('big record');
+    expect(normalizeTitle('Big Record [2026 Remaster]')).toBe('big record');
+    expect(normalizeTitle('Big Record - EP')).toBe('big record');
+    expect(normalizeTitle('Live at the Hall')).toBe('live at the hall');
+  });
+});
+
+describe('groupEditions', () => {
+  it('groups editions under the plain title, explicit first', () => {
+    const out = groupEditions([a(1, 'Big Record (Deluxe)'), a(2, 'Big Record', 2026, false), a(3, 'Big Record', 2026, true)], 2026);
+    expect(out).toHaveLength(1);
+    expect(out[0]!.id).toBe(3);
+    expect(out[0]!.editions.map((e) => e.id).sort()).toEqual([1, 2]);
+  });
+  it('keeps different artists apart and sorts the list year first', () => {
+    const out = groupEditions([a(1, 'Same', 2019, false, 'A'), a(2, 'Same', 2026, false, 'B')], 2026);
+    expect(out.map((x) => x.id)).toEqual([2, 1]);
+  });
+});

@@ -27,11 +27,11 @@ Colour strategy: **Committed.** Olive fields carry 40–60% of every screen. Alb
 ```css
 :root {
   /* Loden: surfaces */
-  --loden-950: oklch(0.20 0.025 118);  /* page ground */
-  --loden-900: oklch(0.24 0.030 117);  /* raised ground, sheets */
-  --loden-800: oklch(0.30 0.035 116);  /* inputs, wells */
-  --loden-600: oklch(0.44 0.050 114);  /* field: large color blocks */
-  --loden-400: oklch(0.62 0.055 112);  /* borders on dark, inactive marks */
+  --loden-950: oklch(0.25 0.030 118);  /* page ground (lifted from 0.20 after first render read as black) */
+  --loden-900: oklch(0.29 0.034 117);  /* raised ground, sheets */
+  --loden-800: oklch(0.34 0.038 116);  /* inputs, wells */
+  --loden-600: oklch(0.47 0.052 114);  /* field: large color blocks */
+  --loden-400: oklch(0.64 0.056 112);  /* borders on dark, inactive marks */
   /* Sage and lichen: text on loden */
   --sage-200:  oklch(0.88 0.030 112);  /* primary text  (≥ 11:1 on 950) */
   --sage-400:  oklch(0.74 0.040 114);  /* secondary text (≥ 7:1 on 950), olive-tinted, never gray */
