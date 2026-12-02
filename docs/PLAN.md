@@ -1,0 +1,92 @@
+# Execution plan
+
+Each phase ends with something you can open in a browser. Steps marked **(you)** need your accounts or decisions.
+
+## Phase 0: Accounts and scaffold
+
+1. **(you)** Create a Supabase project. Send the project URL and anon key. Add me (or a CLI access token) if you want me to run migrations myself.
+2. **(you)** Set up email: create a Resend account, verify a sending domain, and enter its SMTP details in Supabase → Auth → SMTP. Also add the DNS records for the Pages custom domain.
+3. Run `git init`, create a GitHub repo `our-top-ten`, and turn on Pages via GitHub Actions.
+4. Scaffold `web/` (Vite, Svelte 5, TypeScript), add the 404.html fallback, and set up the deploy workflow.
+5. Run `npx impeccable install`, adding the design hook for Claude Code. Check that PRODUCT.md and DESIGN.md load under `impeccable context`.
+6. Check the Redaction and Schibsted Grotesk licenses and sources, then self-host both.
+
+**Exit:** a placeholder page deploys to Pages. The design tokens and fonts render.
+
+## Phase 1: Database
+
+1. Migrations: tables, RLS, `claim_profile`, `replace_list`, `update_album_colors`, and the views (`album_ranking`, `affinity_edges`, `referral_edges`).
+2. `seed.sql` creates the root profile (you), once you've signed in for the first time.
+3. Edge function `save-list` with iTunes lookup verification and a rate limit.
+4. SQL tests (pgTAP or plain `do $$ … assert` scripts) covering:
+   - an invalid invite code is rejected
+   - a user can't claim a second profile
+   - direct table writes are denied for anon and authenticated users
+   - ranking math is correct on fixture data
+
+**Exit:** `supabase db push` and `supabase functions deploy` succeed, and the tests pass.
+
+## Phase 2: Auth and invites
+
+1. Supabase client and session store.
+2. `/i/:code`: shows who invited you, then sends the magic link.
+3. `/auth/callback`: claim-handle form with a live uniqueness check and the claim step.
+4. `/me` stub with the invite link and copy button.
+
+**Exit:** you invite a second email you own, sign in with it, and it shows up as your child in the `referral_edges` view.
+
+## Phase 3: List editor
+
+1. iTunes search module: debounce, abort, cache, edition grouping, sorting with this year's releases first.
+2. Combobox and rank list: drag plus keyboard reorder, and empty, loading, and error states.
+3. Saving through `save-list`, followed by client-side color extraction and `update_album_colors`.
+4. Mosaic renderer and the "develop" interaction (`lib/mosaic.ts`, shared by the editor, poster, and graph).
+
+**Exit:** a full list of ten saves, reloads correctly, and the albums table holds the server-verified metadata.
+
+## Phase 4: Public pages
+
+1. `/u/:handle`: dye header, the ten, invited-by line, and taste matches.
+2. `/chart`: ranking table with expandable rows.
+3. `/`: hero patchwork of everyone's #1s, the top of the chart, and the way in for members.
+
+**Exit:** with 3–5 test accounts, the chart and matches show the expected numbers.
+
+## Phase 5: Poster
+
+1. Canvas poster renderer for the Portrait and Story layouts (`lib/poster.ts`), plus the QR code.
+2. Builder UI: preview, format toggle, share or download, and upload to Storage.
+3. Test on iOS Safari and Android Chrome: font loading, canvas size limits, `navigator.share` with files.
+
+**Exit:** a poster shared from a phone looks right in Instagram Stories and in a feed post.
+
+## Phase 6: Graph
+
+1. Fetch the graph data, then build the force layout on canvas with zoom, pan, and node picking.
+2. Layer toggle (invites and shared taste), a focus mode, and the side sheet.
+3. Accessible table fallback.
+4. Circle charts: BFS over the selected edge types, per-radius Borda rankings in `lib/ranking.ts`, the circle control, hop rings, the ranked side sheet with +/− against the overall chart, and URL state. Test that "everyone" equals the `album_ranking` view.
+
+**Exit:** it stays smooth at 60fps with 300 synthetic users on a mid-range phone.
+
+## Phase 7: Design pass (impeccable)
+
+1. `/impeccable critique` on each surface, starting with the person page and the poster, then the editor.
+2. `/impeccable audit`, then `harden` and `adapt` on the editor and graph.
+3. `/impeccable polish` the whole site, then `document` to rewrite DESIGN.md from the real tokens.
+4. Add `npx impeccable detect --sarif` to CI.
+
+**Exit:** no P0 or P1 audit findings, and the detector passes clean.
+
+## Phase 8: Launch
+
+1. Static `og.png`, favicon, and a 404 page in the site's voice.
+2. You claim the root profile and post your list, then send the first invites.
+3. Watch Supabase logs and email sending for the first 48 hours.
+
+## v1.1 candidates
+
+- Per-person link previews through a Cloudflare Worker on a custom domain (ARCHITECTURE §8).
+- An `album_aliases` table to merge editions in the chart.
+- Older years and an archive.
+- Graph mode with albums as nodes (people ↔ albums).
