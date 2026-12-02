@@ -5,13 +5,13 @@ Each phase ends with something you can open in a browser. Steps marked **(you)**
 ## Phase 0: Accounts and scaffold
 
 1. **(you)** Create a Supabase project. Send the project URL and anon key. Add me (or a CLI access token) if you want me to run migrations myself.
-2. **(you)** Set up email: create a Resend account, verify a sending domain, and enter its SMTP details in Supabase → Auth → SMTP. Also add the DNS records for the Pages custom domain.
-3. Run `git init`, create a GitHub repo `our-top-ten`, and turn on Pages via GitHub Actions.
-4. Scaffold `web/` (Vite, Svelte 5, TypeScript), add the 404.html fallback, and set up the deploy workflow.
+2. **(you)** Set up email: create a Resend account, verify a sending domain, and enter its SMTP details in Supabase → Auth → SMTP. Set the Supabase Auth Site URL and redirect URLs (ARCHITECTURE §5), or let Claude push them from `supabase/config.toml`.
+3. Create the GitHub repo `our-top-ten`. **(you)** In the Cloudflare dashboard, go to Workers & Pages, create a Pages project named `our-top-ten`, connect it to the GitHub repo, and set root `web`, build `npm run build`, output `dist`. Add the two `VITE_SUPABASE_*` variables.
+4. Scaffold `web/` (Vite, Svelte 5, TypeScript) with `wrangler.toml` and an empty `functions/` folder, then run `supabase init` and commit `config.toml` with the auth URLs.
 5. Run `npx impeccable install`, adding the design hook for Claude Code. Check that PRODUCT.md and DESIGN.md load under `impeccable context`.
 6. Check the Redaction and Schibsted Grotesk licenses and sources, then self-host both.
 
-**Exit:** a placeholder page deploys to Pages. The design tokens and fonts render.
+**Exit:** a placeholder page is live at `our-top-ten.pages.dev`, and a deep link like `/u/test` loads the app. The design tokens and fonts render.
 
 ## Phase 1: Database
 
@@ -55,7 +55,7 @@ Each phase ends with something you can open in a browser. Steps marked **(you)**
 ## Phase 5: Poster
 
 1. Canvas poster renderer for the Portrait and Story layouts (`lib/poster.ts`), plus the QR code.
-2. Builder UI: preview, format toggle, share or download, and upload to Storage.
+2. Builder UI: preview, format toggle, share or download, and upload to Storage, including the 1200×630 `card` image used for link previews.
 3. Test on iOS Safari and Android Chrome: font loading, canvas size limits, `navigator.share` with files.
 
 **Exit:** a poster shared from a phone looks right in Instagram Stories and in a feed post.
@@ -80,13 +80,13 @@ Each phase ends with something you can open in a browser. Steps marked **(you)**
 
 ## Phase 8: Launch
 
-1. Static `og.png`, favicon, and a 404 page in the site's voice.
-2. You claim the root profile and post your list, then send the first invites.
-3. Watch Supabase logs and email sending for the first 48 hours.
+1. Static `og.png`, favicon, and a not-found page in the site's voice.
+2. Link-preview Pages Functions for `/i/:code` and `/u/:handle` (ARCHITECTURE §8). Check previews in iMessage, WhatsApp, and Instagram DMs.
+3. You claim the root profile and post your list, then send the first invites.
+4. Watch Supabase logs and email sending for the first 48 hours.
 
 ## v1.1 candidates
 
-- Per-person link previews through a Cloudflare Worker on a custom domain (ARCHITECTURE §8).
 - An `album_aliases` table to merge editions in the chart.
 - Older years and an archive.
 - Graph mode with albums as nodes (people ↔ albums).

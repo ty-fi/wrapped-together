@@ -22,8 +22,8 @@ A friend group and friends of friends, from dozens up to a few hundred people. T
 
 ## Constraints
 
-- Static frontend on GitHub Pages. All server-side state lives in Supabase.
-- Free tiers only (Supabase free, Resend free, GitHub Pages).
+- Static frontend on Cloudflare Pages, plus two small Pages Functions for link previews. All server-side state lives in Supabase.
+- Free tiers only (Supabase, Resend, Cloudflare Pages).
 - **Invite-only.** You can only create a profile by arriving through an existing member's link. The owner is the root of the tree.
 - **One source of truth for albums.** Every album is an Apple Music/iTunes `collectionId`. There's no free-text album entry.
 - **Phone-first.** Most visits come from a link tapped in a group chat or story.
@@ -43,5 +43,4 @@ A friend group and friends of friends, from dozens up to a few hundred people. T
 
 - Comments, likes, reactions
 - Lists for years other than the current one (the schema supports them; the UI doesn't)
-- Per-user link previews in iMessage and other apps (see ARCHITECTURE §8)
 - Native apps

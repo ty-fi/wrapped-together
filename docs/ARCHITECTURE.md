@@ -5,7 +5,7 @@
 | Topic | Decision |
 |---|---|
 | Backend | Supabase (Postgres, Auth, Edge Functions, Storage) |
-| Hosting | GitHub Pages, served on the owner's domain |
+| Hosting | Cloudflare Pages at `our-top-ten.pages.dev`, with Pages Functions for link previews (changed 2026-12-02) |
 | Access | Invite link required. The owner is the root of the invite tree. |
 | Identity | Email magic link, sent through Resend from the owner's domain |
 | Album source | Apple Music / iTunes Search and Lookup APIs |
@@ -15,9 +15,9 @@
 ## 1. Overview
 
 ```
- ┌───────────────────────── GitHub Pages (static) ─────────────────────────┐
+ ┌──────────────── Cloudflare Pages (static + Pages Functions) ────────────┐
  │  Vite + Svelte 5 + TypeScript SPA                                       │
- │  /  /i/:code  /me  /u/:handle  /chart  /graph   (404.html SPA fallback) │
+ │  /  /i/:code  /me  /u/:handle  /chart  /graph   (SPA fallback built in) │
  └──────┬───────────────────────┬──────────────────────────┬───────────────┘
         │ album search          │ supabase-js (anon key)   │ cover art <img>/canvas
         ▼                       ▼                          ▼
@@ -33,9 +33,9 @@ Verified on 2026-12-01: `itunes.apple.com/search` and the `mzstatic.com` art CDN
 
 ## 2. Frontend
 
-- **Build:** Vite, Svelte 5, TypeScript. Deployed to Pages by a GitHub Action on push to `main`.
-- **Routing:** path-based client router. `index.html` is copied to `404.html` at build time so deep links like `/u/sam` work on Pages. `base` is set to `/our-top-ten/` unless a custom domain is used.
-- **Config:** the Supabase URL and anon key are public by design, protected by RLS. They're injected as `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from repo Action variables.
+- **Build and deploy:** Vite, Svelte 5, TypeScript. Cloudflare Pages' GitHub integration builds every push. The project root is `web/`, the build command is `npm run build`, and the output folder is `dist`. Pushes to `main` publish to `our-top-ten.pages.dev`, and every other branch gets its own preview URL.
+- **Routing:** path-based client router with `base: '/'`. When a build has no top-level `404.html`, Cloudflare Pages serves `index.html` for unknown paths, so deep links like `/u/sam` work with no extra setup. The "not found" page is drawn by the client router.
+- **Config:** the Supabase URL and anon key are public by design, protected by RLS. They're set as `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` build variables in the Cloudflare Pages project, and Pages Functions read the same values at runtime. `web/wrangler.toml` records the Pages settings in the repo.
 - **Libraries** (all real npm packages, versions pinned at scaffold time):
   - `@supabase/supabase-js`: auth, queries, RPC, storage
   - `d3-force`, `d3-zoom`, `d3-selection`: graph layout and pan/zoom, rendered on `<canvas>`
@@ -128,6 +128,7 @@ create table list_items (
   1. Requires `auth.uid()`, and fails if that user already has a profile.
   2. Looks up the invite code (fails if it's invalid) and inserts the profile with `referred_by` set to the code's owner.
   3. Creates the new member's own invite code.
+- `invite_preview(p_code text) returns (handle, top_album_id)`: the only public way to read an invite code. It returns the inviter's handle and #1 album, and nothing else. It's used by the invite landing page and the `/i/:code` link-preview function.
 - The root profile is seeded once by SQL for the owner.
 
 ## 4. Edge Function: `save-list`
@@ -153,8 +154,8 @@ friend taps https://…/i/K7Q2MX9A
   → /me (editor)
 ```
 
-- **Email delivery:** Supabase's built-in SMTP only sends to the project's own team members and has a very low hourly limit, so a custom SMTP provider is required. The plan uses **Resend** (free tier is 3,000 emails/month), which sends from the owner's domain (decision 2026-12-01). The same domain can serve the site through a Pages custom domain, which sets `base` to `/`.
-- Site URL and redirect allow-list are set in Supabase Auth settings.
+- **Email delivery:** Supabase's built-in SMTP only sends to the project's own team members and has a very low hourly limit, so a custom SMTP provider is required. The plan uses **Resend** (free tier is 3,000 emails/month), which sends from the owner's domain (decision 2026-12-01). The sending domain and the site's address don't need to match.
+- Supabase Auth settings: Site URL `https://our-top-ten.pages.dev`. Redirect allow-list: `https://our-top-ten.pages.dev/auth/callback`, `https://*.our-top-ten.pages.dev/**` (branch previews) and `http://localhost:5173/**`. These are set in the Supabase dashboard. `supabase/config.toml` holds the local-dev equivalents only, and isn't pushed: a config push would overwrite the dashboard's SMTP settings.
 - Returning members sign in with the same email flow. Sessions persist in the browser.
 
 ## 6. Album search (client)
@@ -178,13 +179,24 @@ friend taps https://…/i/K7Q2MX9A
   7. `canvas.toBlob('image/png')`.
 - Output:
   - `navigator.share({ files: [png] })` where the browser supports it (most phones), otherwise a download.
-  - The PNG is also uploaded to Storage at `posters/{user_id}/{year}-{format}.png` (public bucket, owner-write policy) so profile pages and future link previews can reuse it.
+  - The PNG is also uploaded to Storage at `posters/{user_id}/{year}-{format}.png` (public bucket, owner-write policy) so profile pages and link previews can reuse it. The builder also renders and uploads a 1200×630 `card` version (the #1 mosaic, handle, and ranks 2–4) for link previews, because chat apps crop tall images badly.
 
-## 8. Link previews (known limit)
+## 8. Link previews (Pages Functions)
 
-GitHub Pages can only serve static `<meta>` tags, and chat apps don't run JavaScript. So every shared link shows the same site-wide preview card (a static `og.png`).
+Chat apps and social sites read `<meta>` tags without running JavaScript, so per-person previews need code on the server. Two Pages Functions handle that. They live in `web/functions/` and only run on these routes, so every other path stays static.
 
-Per-person previews ("Sam's top ten" with their poster) need something on the server that renders HTML for each person. Supabase Edge Functions on the default `*.supabase.co` domain don't serve `text/html`, so the realistic upgrade is a Cloudflare Worker on a custom domain that serves the meta tags and redirects to the SPA. That's deferred to v1.1.
+| Function | Preview it produces |
+|---|---|
+| `functions/i/[code].ts` | "@sam invited you to Our Top Ten". The image is Sam's `card` PNG, or the site-wide `og.png` if Sam hasn't made a poster yet. |
+| `functions/u/[handle].ts` | "@sam's top ten of 2026". The description lists #1–#3 and the image is Sam's `card` PNG. |
+
+Each function:
+1. Fetches `index.html` with `env.ASSETS.fetch`.
+2. Looks the person up with one Supabase REST call using the anon key. Invite codes go through the `invite_preview` RPC (§3).
+3. Rewrites `og:title`, `og:description`, `og:image`, and `twitter:card` with `HTMLRewriter`.
+4. Returns the page with `Cache-Control: public, max-age=300`.
+
+If Supabase is slow or down, the function returns the unchanged `index.html`, so the page always loads. All other routes use the site-wide `og.png`. The free plan allows 100,000 function requests a day, far more than this site will need.
 
 ## 9. Graph
 
@@ -233,11 +245,13 @@ Anyone viewing the graph can pick a **center** person (themselves by default whe
 ├─ docs/PLAN.md          execution plan
 ├─ web/                  Vite + Svelte app
 │  ├─ src/routes/…       one component per route
+│  ├─ functions/         Pages Functions: i/[code].ts, u/[handle].ts (link previews)
+│  ├─ wrangler.toml      Cloudflare Pages project config
 │  ├─ src/lib/           supabase client, itunes search, poster, mosaic, graph
 │  └─ public/            fonts (self-hosted), og.png, icons
 ├─ supabase/
 │  ├─ migrations/        SQL (schema, RLS, views, RPCs)
 │  ├─ functions/save-list/
 │  └─ seed.sql           root profile
-└─ .github/workflows/    deploy-pages.yml, impeccable detect, supabase db push (manual)
+└─ .github/workflows/    impeccable detect, supabase db push (manual); deploys run on Cloudflare's GitHub integration
 ```

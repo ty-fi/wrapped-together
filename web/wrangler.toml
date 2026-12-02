@@ -1,0 +1,10 @@
+# Cloudflare Pages project config. The Git integration builds with:
+#   root: web   build: npm run build   output: dist
+name = "our-top-ten"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Public values (also used at build time as VITE_*). Set the real values in the
+# Cloudflare dashboard; these placeholders keep `wrangler pages dev` working.
+SUPABASE_URL = "https://ydjsuchsmylgwegotwhq.supabase.co"

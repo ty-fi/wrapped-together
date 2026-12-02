@@ -1,0 +1,57 @@
+/* Design tokens — see DESIGN.md §3, §5, §6. Dark-only by design (DESIGN.md §1). */
+:root {
+  color-scheme: dark;
+
+  /* Loden: surfaces */
+  --loden-950: oklch(0.20 0.025 118);
+  --loden-900: oklch(0.24 0.030 117);
+  --loden-800: oklch(0.30 0.035 116);
+  --loden-600: oklch(0.44 0.050 114);
+  --loden-400: oklch(0.62 0.055 112);
+  /* Sage: text on loden */
+  --sage-200: oklch(0.88 0.030 112);
+  --sage-400: oklch(0.74 0.040 114);
+  /* Accents */
+  --saddle: oklch(0.70 0.110 62);
+  --saddle-ink: oklch(0.22 0.040 62);
+  --brick: oklch(0.62 0.140 33);
+
+  --edge-invite: var(--sage-400);
+  --edge-taste: var(--saddle);
+
+  /* Type */
+  --font-display: 'Redaction', 'Times New Roman', serif;
+  --font-display-20: 'Redaction 20', 'Redaction', serif;
+  --font-display-50: 'Redaction 50', 'Redaction', serif;
+  --font-display-100: 'Redaction 100', 'Redaction', serif;
+  --font-text: 'Schibsted Grotesk', system-ui, sans-serif;
+
+  --step-14: 0.875rem;
+  --step-16: 1rem;
+  --step-20: 1.25rem;
+  --step-28: 1.75rem;
+  --step-44: 2.75rem;
+  --step-72: 4.5rem;
+  --step-120: 7.5rem; /* bleed numerals only */
+
+  /* Space (4px base) */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-12: 48px;
+  --s-18: 72px;
+  --s-30: 120px;
+
+  --gutter: 16px;
+  --content-max: 1200px;
+  --radius-sheet: 10px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (min-width: 720px) {
+  :root { --gutter: 32px; }
+}
