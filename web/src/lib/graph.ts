@@ -1,13 +1,24 @@
 // Force layout + canvas renderer for the graph page (ARCHITECTURE §9).
-// Nodes are pulled onto rings by hop distance from the centre person, so the
-// rings drawn behind them mean something: ring k = k hops away.
-import { forceCollide, forceLink, forceManyBody, forceRadial, forceSimulation, type Simulation, type SimulationLinkDatum, type SimulationNodeDatum } from 'd3-force';
+//
+// Two layouts:
+//  - taste (default): every pair of members who share albums is joined by a
+//    spring whose pull is proportional to their overlap, so people with similar
+//    lists drift together. Invite links are drawn but barely pull.
+//  - rings: nodes are pinned to rings by hop distance from the centre person,
+//    so ring k means "k steps away".
+// Nodes can be dragged; the simulation reheats and the springs settle again.
+import {
+  forceCollide, forceLink, forceManyBody, forceRadial, forceSimulation, forceX, forceY,
+  type Simulation, type SimulationLinkDatum, type SimulationNodeDatum,
+} from 'd3-force';
 import { select } from 'd3-selection';
-import { zoom, zoomIdentity, type ZoomTransform } from 'd3-zoom';
+import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
 import { oklchToHex } from './colors';
 
 export type GNode = SimulationNodeDatum & { id: string; handle: string; tile: HTMLCanvasElement | null; dist: number };
-export type GLink = SimulationLinkDatum<GNode> & { kind: 'invite' | 'taste'; weight: number };
+/** weight: overlap normalised to 0..1 (1 = the most similar pair in the group). */
+export type GLink = SimulationLinkDatum<GNode> & { kind: 'invite' | 'taste'; weight: number; shared: number };
+export type Layout = 'taste' | 'rings';
 
 const COL = {
   ground: oklchToHex({ l: 0.25, c: 0.03, h: 118 }),
@@ -19,15 +30,22 @@ const COL = {
   dim: oklchToHex({ l: 0.47, c: 0.052, h: 114 }),
 };
 
+const DRAG_SLOP = 4; // px of movement before a press counts as a drag, not a tap
+
 export class GraphView {
   private ctx: CanvasRenderingContext2D;
   private sim: Simulation<GNode, GLink>;
+  private zoomer: ZoomBehavior<HTMLCanvasElement, unknown>;
   private transform: ZoomTransform = zoomIdentity;
   private w = 0;
   private h = 0;
   private ringStep = 80;
+  private drag: { node: GNode; id: number; x0: number; y0: number; moved: boolean } | null = null;
+  private strongest = new Set<GLink>(); // each node's top taste links; the rest pull but aren't drawn
   nodes: GNode[] = [];
   links: GLink[] = [];
+  layout: Layout = 'taste';
+  showTaste = false; // draw taste links (always drawn in the taste layout)
   center = '';
   radius = 1; // highlighted hops; Infinity = everyone
   hover: GNode | null = null;
@@ -36,31 +54,80 @@ export class GraphView {
 
   constructor(private canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
-    this.sim = forceSimulation<GNode, GLink>()
-      .force('charge', forceManyBody<GNode>().strength(-60))
-      .force('collide', forceCollide<GNode>(16))
-      .on('tick', () => this.draw());
-    const z = zoom<HTMLCanvasElement, unknown>()
+    this.sim = forceSimulation<GNode, GLink>().on('tick', () => this.draw());
+
+    // Pan/zoom on the background only; presses on a node start a drag instead.
+    this.zoomer = zoom<HTMLCanvasElement, unknown>()
       .scaleExtent([0.3, 4])
+      .filter((e: Event) => {
+        if (e.type === 'wheel' || e.type === 'dblclick') return true;
+        const p = this.eventPoint(e);
+        return !p || !this.hit(p[0], p[1]);
+      })
       .on('zoom', (e) => {
         this.transform = e.transform;
         this.draw();
       });
-    select(canvas).call(z);
-    canvas.addEventListener('pointermove', (e) => {
-      const n = this.hit(e.offsetX, e.offsetY);
-      if (n !== this.hover) {
-        this.hover = n;
-        canvas.style.cursor = n ? 'pointer' : 'grab';
-        this.onhover(n);
-        this.draw();
-      }
-    });
-    canvas.addEventListener('click', (e) => {
-      const n = this.hit(e.offsetX, e.offsetY);
-      if (n) this.onpick(n);
-    });
+    select(canvas).call(this.zoomer);
+
+    canvas.addEventListener('pointerdown', this.onDown);
+    canvas.addEventListener('pointermove', this.onMove);
+    canvas.addEventListener('pointerup', this.onUp);
+    canvas.addEventListener('pointercancel', this.onUp);
   }
+
+  private eventPoint(e: Event): [number, number] | null {
+    const r = this.canvas.getBoundingClientRect();
+    const t = (e as TouchEvent).touches?.[0];
+    if (t) return [t.clientX - r.left, t.clientY - r.top];
+    const m = e as MouseEvent;
+    return typeof m.clientX === 'number' ? [m.clientX - r.left, m.clientY - r.top] : null;
+  }
+
+  private onDown = (e: PointerEvent) => {
+    const node = this.hit(e.offsetX, e.offsetY);
+    if (!node) return;
+    e.preventDefault();
+    this.canvas.setPointerCapture(e.pointerId);
+    this.drag = { node, id: e.pointerId, x0: e.offsetX, y0: e.offsetY, moved: false };
+  };
+
+  private onMove = (e: PointerEvent) => {
+    if (this.drag && e.pointerId === this.drag.id) {
+      const d = this.drag;
+      if (!d.moved && Math.hypot(e.offsetX - d.x0, e.offsetY - d.y0) < DRAG_SLOP) return;
+      if (!d.moved) {
+        d.moved = true;
+        this.sim.alphaTarget(0.3).restart();
+      }
+      const [x, y] = this.transform.invert([e.offsetX, e.offsetY]);
+      d.node.fx = x;
+      d.node.fy = y;
+      this.canvas.style.cursor = 'grabbing';
+      return;
+    }
+    const n = this.hit(e.offsetX, e.offsetY);
+    if (n !== this.hover) {
+      this.hover = n;
+      this.canvas.style.cursor = n ? 'pointer' : 'grab';
+      this.onhover(n);
+      this.draw();
+    }
+  };
+
+  private onUp = (e: PointerEvent) => {
+    const d = this.drag;
+    if (!d || e.pointerId !== d.id) return;
+    this.drag = null;
+    if (d.moved) {
+      d.node.fx = null;
+      d.node.fy = null;
+      this.sim.alphaTarget(0);
+      this.canvas.style.cursor = 'pointer';
+    } else if (e.type === 'pointerup') {
+      this.onpick(d.node);
+    }
+  };
 
   resize(w: number, h: number) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -80,6 +147,22 @@ export class GraphView {
     this.nodes = nodes.map((n) => Object.assign(n, { x: old.get(n.id)?.x, y: old.get(n.id)?.y }));
     this.links = links;
     this.center = center;
+    this.strongest = new Set();
+    const byNode = new Map<string, GLink[]>();
+    for (const l of links) {
+      if (l.kind !== 'taste' || l.shared < 2) continue;
+      for (const end of [l.source, l.target]) {
+        const id = typeof end === 'object' ? (end as GNode).id : String(end);
+        byNode.set(id, [...(byNode.get(id) ?? []), l]);
+      }
+    }
+    for (const list of byNode.values()) list.sort((a, b) => b.weight - a.weight).slice(0, 3).forEach((l) => this.strongest.add(l));
+    this.relayout();
+  }
+
+  setLayout(layout: Layout) {
+    if (layout === this.layout) return;
+    this.layout = layout;
     this.relayout();
   }
 
@@ -94,22 +177,43 @@ export class GraphView {
 
   private relayout() {
     if (!this.w) return;
-    const maxD = this.maxDist();
-    this.ringStep = (Math.min(this.w, this.h) / 2 - 28) / (maxD + 1);
-    const ringOf = (n: GNode) => (Number.isFinite(n.dist) ? n.dist : maxD + 1) * this.ringStep;
-    this.sim
-      .nodes(this.nodes)
-      .force('radial', forceRadial<GNode>(ringOf, this.w / 2, this.h / 2).strength(1))
-      .force(
-        'link',
-        forceLink<GNode, GLink>(this.links)
-          .id((n) => n.id)
-          // Weak links: the radial force (hop rings) must win, or the rings stop meaning anything.
-          .strength((l) => (l.kind === 'invite' ? 0.04 : 0.004 * l.weight))
-          .distance(this.ringStep * 0.9),
-      )
-      .alpha(0.9)
-      .restart();
+    const cx = this.w / 2, cy = this.h / 2;
+    const span = Math.min(this.w, this.h);
+    this.sim.nodes(this.nodes).force('collide', forceCollide<GNode>(18));
+
+    if (this.layout === 'taste') {
+      // Springs: pull ∝ overlap; the most similar pair sits closest.
+      this.sim
+        .force('radial', null)
+        .force('charge', forceManyBody<GNode>().strength(-260).distanceMax(span))
+        .force('x', forceX<GNode>(cx).strength(0.03))
+        .force('y', forceY<GNode>(cy).strength(0.05))
+        .force(
+          'link',
+          forceLink<GNode, GLink>(this.links)
+            .id((n) => n.id)
+            .strength((l) => (l.kind === 'invite' ? 0.01 : 0.02 + 0.6 * l.weight))
+            .distance((l) => (l.kind === 'invite' ? span * 0.4 : span * (0.1 + 0.45 * (1 - l.weight)))),
+        );
+    } else {
+      const maxD = this.maxDist();
+      this.ringStep = (span / 2 - 28) / (maxD + 1);
+      const ringOf = (n: GNode) => (Number.isFinite(n.dist) ? n.dist : maxD + 1) * this.ringStep;
+      this.sim
+        .force('x', null)
+        .force('y', null)
+        .force('charge', forceManyBody<GNode>().strength(-60))
+        .force('radial', forceRadial<GNode>(ringOf, cx, cy).strength(1))
+        .force(
+          'link',
+          forceLink<GNode, GLink>(this.links)
+            .id((n) => n.id)
+            // Weak links: the radial force must win, or the rings stop meaning anything.
+            .strength((l) => (l.kind === 'invite' ? 0.04 : 0.004 * l.weight))
+            .distance(this.ringStep * 0.9),
+        );
+    }
+    this.sim.alpha(0.9).restart();
   }
 
   private inCircle(n: GNode) {
@@ -130,34 +234,42 @@ export class GraphView {
   draw() {
     const { ctx, w, h } = this;
     if (!w) return;
+    const k = this.transform.k;
     ctx.save();
     ctx.fillStyle = COL.ground;
     ctx.fillRect(0, 0, w, h);
     ctx.translate(this.transform.x, this.transform.y);
-    ctx.scale(this.transform.k, this.transform.k);
+    ctx.scale(k, k);
 
-    // Hop rings
-    const maxD = this.maxDist();
-    for (let k = 1; k <= maxD; k++) {
-      ctx.beginPath();
-      ctx.arc(w / 2, h / 2, k * this.ringStep, 0, Math.PI * 2);
-      ctx.strokeStyle = k <= this.radius ? COL.ringOn : COL.ring;
-      ctx.lineWidth = (k <= this.radius ? 1.5 : 1) / this.transform.k;
-      ctx.stroke();
+    if (this.layout === 'rings') {
+      const maxD = this.maxDist();
+      for (let r = 1; r <= maxD; r++) {
+        ctx.beginPath();
+        ctx.arc(w / 2, h / 2, r * this.ringStep, 0, Math.PI * 2);
+        ctx.strokeStyle = r <= this.radius ? COL.ringOn : COL.ring;
+        ctx.lineWidth = (r <= this.radius ? 1.5 : 1) / k;
+        ctx.stroke();
+      }
     }
 
-    // Links
+    // Links. Taste links: only the meaningful ones (≥ 2 shared) are drawn.
+    const drawTaste = this.layout === 'taste' || this.showTaste;
+    const focus = this.drag?.node ?? this.hover;
     for (const l of this.links) {
       const s = l.source as GNode, t = l.target as GNode;
+      const touchesFocus = !!focus && (s === focus || t === focus);
+      if (l.kind === 'taste' && (!drawTaste || l.shared < 2 || !(this.strongest.has(l) || touchesFocus))) continue;
       if (s.x == null || t.x == null) continue;
       const on = this.inCircle(s) && this.inCircle(t);
-      ctx.globalAlpha = (on ? 1 : 0.25) * (l.kind === 'invite' ? 0.7 : Math.min(0.9, 0.2 + l.weight / 4));
+      ctx.globalAlpha = (on ? 1 : 0.25) * (l.kind === 'invite' ? 0.6 : 0.15 + 0.7 * l.weight);
       ctx.strokeStyle = l.kind === 'invite' ? COL.invite : COL.taste;
-      ctx.lineWidth = (l.kind === 'invite' ? 1.5 : 1 + l.weight / 2) / this.transform.k;
+      ctx.lineWidth = (l.kind === 'invite' ? 1.25 : 0.75 + 2.5 * l.weight) / k;
+      if (l.kind === 'invite') ctx.setLineDash([4 / k, 4 / k]);
       ctx.beginPath();
       ctx.moveTo(s.x, s.y!);
       ctx.lineTo(t.x, t.y!);
       ctx.stroke();
+      ctx.setLineDash([]);
     }
     ctx.globalAlpha = 1;
 
@@ -173,9 +285,9 @@ export class GraphView {
         ctx.fillStyle = COL.dim;
         ctx.fillRect(n.x - size / 2, n.y! - size / 2, size, size);
       }
-      if (isCenter || n === this.hover) {
+      if (isCenter || n === this.hover || n === this.drag?.node) {
         ctx.strokeStyle = COL.taste;
-        ctx.lineWidth = 2 / this.transform.k;
+        ctx.lineWidth = 2 / k;
         ctx.strokeRect(n.x - size / 2 - 3, n.y! - size / 2 - 3, size + 6, size + 6);
       }
     }
@@ -183,7 +295,7 @@ export class GraphView {
 
     // Labels: centre, hovered, and everyone in small circles
     const inCount = this.nodes.filter((n) => this.inCircle(n)).length;
-    ctx.font = `500 ${12 / this.transform.k}px "Schibsted Grotesk", sans-serif`;
+    ctx.font = `500 ${12 / k}px "Schibsted Grotesk", sans-serif`;
     ctx.textAlign = 'center';
     for (const n of this.nodes) {
       if (n.x == null) continue;
@@ -191,7 +303,7 @@ export class GraphView {
       if (!show) continue;
       const size = n.id === this.center ? 36 : 24;
       ctx.fillStyle = COL.label;
-      ctx.fillText(`@${n.handle}`, n.x, n.y! + size / 2 + 16 / this.transform.k);
+      ctx.fillText(`@${n.handle}`, n.x, n.y! + size / 2 + 16 / k);
     }
     ctx.restore();
   }
@@ -199,5 +311,9 @@ export class GraphView {
   destroy() {
     this.sim.stop();
     select(this.canvas).on('.zoom', null);
+    this.canvas.removeEventListener('pointerdown', this.onDown);
+    this.canvas.removeEventListener('pointermove', this.onMove);
+    this.canvas.removeEventListener('pointerup', this.onUp);
+    this.canvas.removeEventListener('pointercancel', this.onUp);
   }
 }

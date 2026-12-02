@@ -2,7 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import { artworkAt } from '../../../supabase/functions/_shared/itunes';
   import Cover from '../lib/Cover.svelte';
-  import { GraphView, type GLink, type GNode } from '../lib/graph';
+  import { GraphView, type GLink, type GNode, type Layout } from '../lib/graph';
   import { drawMosaic, loadImage } from '../lib/mosaic';
   import { affinities, distances, rankAlbums } from '../lib/ranking';
   import { navigate } from '../lib/router.svelte';
@@ -24,6 +24,7 @@
   let centerHandle = $state(p0.get('center')?.toLowerCase() ?? '');
   let n = $state(p0.get('n') === 'all' ? Infinity : Math.max(1, Number(p0.get('n')) || 1));
   let via = $state<'invites' | 'taste'>(p0.get('via') === 'taste' ? 'taste' : 'invites');
+  let layout = $state<Layout>(p0.get('layout') === 'rings' ? 'rings' : 'taste');
 
   loadWorld().then((w) => (world = w), () => (failed = true));
 
@@ -35,7 +36,9 @@
       null,
   );
 
-  const taste = $derived(world ? affinities(world.items) : []);
+  const taste = $derived(world ? affinities(world.items) : []); // ≥ 2 shared: counts as a step
+  const overlap = $derived(world ? affinities(world.items, 1) : []); // any overlap: pulls in the taste layout
+  const maxScore = $derived(Math.max(0.01, ...overlap.map((p) => p.score)));
   const edges = $derived.by(() => {
     if (!world) return [] as [string, string][];
     const inv = world.members.filter((m) => m.referred_by).map((m) => [m.id, m.referred_by!] as [string, string]);
@@ -66,7 +69,7 @@
   // Keep the URL in sync without adding history entries for every click.
   $effect(() => {
     if (!center) return;
-    const q = new URLSearchParams({ center: center.handle, n: everyone ? 'all' : String(radius), via });
+    const q = new URLSearchParams({ center: center.handle, n: everyone ? 'all' : String(radius), via, layout });
     const next = `/graph?${q}`;
     if (location.pathname + location.search !== next) history.replaceState(null, '', next);
   });
@@ -111,9 +114,11 @@
     if (!world || !center || !view) return;
     const nodes: GNode[] = world.members.map((m) => ({ id: m.id, handle: m.handle, tile: tiles.get(m.id) ?? null, dist: dist.get(m.id) ?? Infinity }));
     const links: GLink[] = [
-      ...world.members.filter((m) => m.referred_by).map((m) => ({ source: m.id, target: m.referred_by!, kind: 'invite' as const, weight: 1 })),
-      ...(via === 'taste' ? taste.map((p) => ({ source: p.a, target: p.b, kind: 'taste' as const, weight: p.score })) : []),
+      ...world.members.filter((m) => m.referred_by).map((m) => ({ source: m.id, target: m.referred_by!, kind: 'invite' as const, weight: 1, shared: 0 })),
+      ...overlap.map((p) => ({ source: p.a, target: p.b, kind: 'taste' as const, weight: p.score / maxScore, shared: p.shared })),
     ];
+    view.showTaste = via === 'taste';
+    view.layout = layout;
     view.setData(nodes, links, center.id);
     view.setRadius(radius);
     Promise.all(nodes.map(async (nd) => (nd.tile = await tileFor(nd.id)))).then(() => view?.draw());
@@ -127,7 +132,10 @@
 <main class="graph">
   <header class="head">
     <h1>Who's connected</h1>
-    <p class="sub">Rings are steps away from the person in the middle. Tap someone to put them in the middle; tap again to open their list.</p>
+    <p class="sub">
+      {#if layout === 'taste'}People with more albums in common pull closer together. Drag anyone to shake things up.{:else}Rings are steps away from the person in the middle.{/if}
+      Tap someone to put them in the middle; tap again to open their list.
+    </p>
   </header>
 
   {#if failed}
@@ -136,6 +144,10 @@
 
   <div class="layout">
     <div class="stage" bind:this={stage}>
+      <div class="layout-chips chips" role="radiogroup" aria-label="Layout">
+        <button type="button" role="radio" aria-checked={layout === 'taste'} onclick={() => (layout = 'taste')}>By taste</button>
+        <button type="button" role="radio" aria-checked={layout === 'rings'} onclick={() => (layout = 'rings')}>By steps</button>
+      </div>
       <!-- Pointer-only view; the circle control and the list below carry the same information. -->
       <canvas bind:this={canvas} aria-hidden="true"></canvas>
       {#if hovered}<p class="hover" aria-hidden="true">@{hovered}</p>{/if}
@@ -217,7 +229,10 @@
   @media (min-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr) 420px; } }
   .stage { position: relative; height: min(72vh, 720px); min-height: 380px; background: var(--loden-950); border-block: 1px solid var(--loden-800); }
   canvas { display: block; touch-action: none; cursor: grab; }
-  .hover { position: absolute; left: var(--s-4); bottom: var(--s-3); margin: 0; font-size: var(--step-14); color: var(--sage-400); }
+  .layout-chips { position: absolute; top: var(--s-3); left: var(--gutter); z-index: 1; }
+  .layout-chips button { background: var(--loden-950); }
+  .layout-chips button[aria-checked='true'] { background: var(--sage-200); }
+  .hover { pointer-events: none; position: absolute; left: var(--s-4); bottom: var(--s-3); margin: 0; font-size: var(--step-14); color: var(--sage-400); }
   .sheet { background: var(--loden-900); padding: var(--s-6) var(--gutter); display: grid; gap: var(--s-6); align-content: start; }
   @media (min-width: 1000px) { .sheet { max-height: min(72vh, 720px); min-height: 380px; overflow-y: auto; padding: var(--s-6); } }
   .control { display: grid; gap: var(--s-4); }

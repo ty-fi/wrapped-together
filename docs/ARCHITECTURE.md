@@ -201,11 +201,11 @@ If Supabase is slow or down, the function returns the unchanged `index.html`, so
 ## 9. Graph
 
 - Data: `profiles` (nodes), `referral_edges`, and `affinity_edges`, all fetched in one round of parallel requests.
-- Layout: `d3-force` drawn on `<canvas>` (it holds up to the low thousands of nodes) with `d3-zoom` for pan and zoom.
+- Layout: `d3-force` drawn on `<canvas>` (it holds up to the low thousands of nodes) with `d3-zoom` for pan and zoom. Nodes can be dragged; the simulation reheats and the springs settle again on release.
 - Each node is a small square showing that person's #1 cover as a 6×6 pixel mosaic.
-- Two layers, toggled:
-  - **Invites:** directed tree edges, with a stronger link force so the tree reads clearly.
-  - **Shared taste:** edge width and opacity scale with `score`, and the link force pulls similar people together.
+- Two layouts, toggled (`layout=taste|rings` in the URL):
+  - **By taste** (default): every pair of members who share at least one album is joined by a spring. Its pull is proportional to their overlap score, normalised so the most similar pair in the group is 1, and its rest length shrinks as overlap grows. People with similar lists drift together. To keep it readable, only each person's three strongest taste links (≥ 2 shared) are drawn, plus every link of the node being hovered or dragged. Invite links are drawn dashed and barely pull.
+  - **By steps:** nodes are held on rings by hop distance from the centre person, so ring k means "k steps away".
 - Tapping a node focuses its neighbors and opens a side sheet with that person's ten and what they share with the focused person.
 - Accessibility: the canvas has a text fallback, a sortable "closest matches" table with the same information, which is also used on `/u/:handle`.
 
