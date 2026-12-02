@@ -9,6 +9,7 @@
   import Me from './routes/Me.svelte';
   import Person from './routes/Person.svelte';
   import Chart from './routes/Chart.svelte';
+  import Graph from './routes/Graph.svelte';
   import NotFound from './routes/NotFound.svelte';
 
   if (configured) void startSession();
@@ -32,6 +33,8 @@
     {#key router.route.handle}<Person handle={router.route.handle} />{/key}
   {:else if router.route.name === 'chart'}
     <Chart />
+  {:else if router.route.name === 'graph'}
+    <Graph params={router.route.params} />
   {:else}
     <NotFound />
   {/if}

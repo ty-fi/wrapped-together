@@ -1,0 +1,255 @@
+<script lang="ts">
+  import { onMount, untrack } from 'svelte';
+  import { artworkAt } from '../../../supabase/functions/_shared/itunes';
+  import Cover from '../lib/Cover.svelte';
+  import { GraphView, type GLink, type GNode } from '../lib/graph';
+  import { drawMosaic, loadImage } from '../lib/mosaic';
+  import { affinities, distances, rankAlbums } from '../lib/ranking';
+  import { navigate } from '../lib/router.svelte';
+  import { session } from '../lib/session.svelte';
+  import { loadWorld, type World } from '../lib/world';
+
+  let { params }: { params: URLSearchParams } = $props();
+
+  let world = $state<World | null>(null);
+  let failed = $state(false);
+  let canvas = $state<HTMLCanvasElement | null>(null);
+  let stage = $state<HTMLDivElement | null>(null);
+  let view: GraphView | null = null;
+  let hovered = $state<string | null>(null);
+  let shown = $state(10);
+
+  // URL state: /graph?center=sam&n=2&via=invites (read once; the page owns it after that)
+  const p0 = untrack(() => params);
+  let centerHandle = $state(p0.get('center')?.toLowerCase() ?? '');
+  let n = $state(p0.get('n') === 'all' ? Infinity : Math.max(1, Number(p0.get('n')) || 1));
+  let via = $state<'invites' | 'taste'>(p0.get('via') === 'taste' ? 'taste' : 'invites');
+
+  loadWorld().then((w) => (world = w), () => (failed = true));
+
+  const root = $derived(world?.members.find((m) => !m.referred_by) ?? world?.members[0]);
+  const center = $derived(
+    (world && centerHandle && world.byHandle.get(centerHandle)) ||
+      (world && session.profile && world.byId.get(session.profile.id)) ||
+      root ||
+      null,
+  );
+
+  const taste = $derived(world ? affinities(world.items) : []);
+  const edges = $derived.by(() => {
+    if (!world) return [] as [string, string][];
+    const inv = world.members.filter((m) => m.referred_by).map((m) => [m.id, m.referred_by!] as [string, string]);
+    return via === 'taste' ? [...inv, ...taste.map((p) => [p.a, p.b] as [string, string])] : inv;
+  });
+  const dist = $derived(center ? distances(center.id, edges) : new Map<string, number>());
+  const maxHop = $derived(Math.max(1, ...dist.values()));
+  const radius = $derived(Math.min(n, maxHop));
+  const everyone = $derived(n >= maxHop);
+  const circle = $derived(new Set([...dist].filter(([, d]) => d <= radius).map(([id]) => id)));
+  const withLists = $derived(world ? [...circle].filter((id) => world!.listsByUser.has(id)).length : 0);
+
+  const overall = $derived(world ? rankAlbums(world.items) : []);
+  const overallPos = $derived(new Map(overall.map((r, i) => [r.album_id, i + 1])));
+  const ranked = $derived(world ? rankAlbums(world.items, (u) => circle.has(u)) : []);
+
+  const byHop = $derived.by(() => {
+    if (!world) return [];
+    const groups = new Map<number, string[]>();
+    for (const [id, d] of dist) if (d <= radius) groups.set(d, [...(groups.get(d) ?? []), world.byId.get(id)!.handle]);
+    return [...groups].sort((a, b) => a[0] - b[0]);
+  });
+
+  $effect(() => {
+    if (!centerHandle && center) centerHandle = center.handle;
+  });
+
+  // Keep the URL in sync without adding history entries for every click.
+  $effect(() => {
+    if (!center) return;
+    const q = new URLSearchParams({ center: center.handle, n: everyone ? 'all' : String(radius), via });
+    const next = `/graph?${q}`;
+    if (location.pathname + location.search !== next) history.replaceState(null, '', next);
+  });
+
+  // Tiles: each member's #1 as a 6×6 mosaic.
+  const tiles = new Map<string, HTMLCanvasElement | null>();
+  async function tileFor(uid: string): Promise<HTMLCanvasElement | null> {
+    if (tiles.has(uid)) return tiles.get(uid)!;
+    const first = world?.listsByUser.get(uid)?.[0];
+    const album = first ? world?.albums.get(first) : null;
+    if (!album) return tiles.set(uid, null), null;
+    try {
+      const img = await loadImage(artworkAt(album.artwork_base, 100));
+      const c = document.createElement('canvas');
+      drawMosaic(c, img, 6);
+      tiles.set(uid, c);
+      return c;
+    } catch {
+      tiles.set(uid, null);
+      return null;
+    }
+  }
+
+  onMount(() => {
+    if (!canvas || !stage) return;
+    view = new GraphView(canvas);
+    view.onpick = (node) => {
+      if (node.handle === center?.handle) navigate(`/u/${node.handle}`);
+      else centerHandle = node.handle;
+    };
+    view.onhover = (node) => (hovered = node?.handle ?? null);
+    const ro = new ResizeObserver(([e]) => view?.resize(e!.contentRect.width, e!.contentRect.height));
+    ro.observe(stage);
+    return () => {
+      ro.disconnect();
+      view?.destroy();
+    };
+  });
+
+  // Push data into the view when the world, centre or edge set changes.
+  $effect(() => {
+    if (!world || !center || !view) return;
+    const nodes: GNode[] = world.members.map((m) => ({ id: m.id, handle: m.handle, tile: tiles.get(m.id) ?? null, dist: dist.get(m.id) ?? Infinity }));
+    const links: GLink[] = [
+      ...world.members.filter((m) => m.referred_by).map((m) => ({ source: m.id, target: m.referred_by!, kind: 'invite' as const, weight: 1 })),
+      ...(via === 'taste' ? taste.map((p) => ({ source: p.a, target: p.b, kind: 'taste' as const, weight: p.score })) : []),
+    ];
+    view.setData(nodes, links, center.id);
+    view.setRadius(radius);
+    Promise.all(nodes.map(async (nd) => (nd.tile = await tileFor(nd.id)))).then(() => view?.draw());
+  });
+
+  $effect(() => {
+    view?.setRadius(radius);
+  });
+</script>
+
+<main class="graph">
+  <header class="head">
+    <h1>Who's connected</h1>
+    <p class="sub">Rings are steps away from the person in the middle. Tap someone to put them in the middle; tap again to open their list.</p>
+  </header>
+
+  {#if failed}
+    <p class="pad error-text">Couldn't load the graph. Reload in a minute.</p>
+  {/if}
+
+  <div class="layout">
+    <div class="stage" bind:this={stage}>
+      <!-- Pointer-only view; the circle control and the list below carry the same information. -->
+      <canvas bind:this={canvas} aria-hidden="true"></canvas>
+      {#if hovered}<p class="hover" aria-hidden="true">@{hovered}</p>{/if}
+    </div>
+
+    <aside class="sheet" aria-labelledby="circle-h">
+      {#if world && center}
+        <div class="control">
+          <h2 id="circle-h" class="line">
+            Top albums within
+            <span class="stepper">
+              <button type="button" aria-label="Fewer steps" disabled={radius <= 1} onclick={() => (n = Math.max(1, radius - 1))}>−</button>
+              <output aria-live="polite">{everyone ? 'all' : radius}</output>
+              <button type="button" aria-label="More steps" disabled={everyone} onclick={() => (n = radius + 1 >= maxHop ? Infinity : radius + 1)}>+</button>
+            </span>
+            of
+            <label class="who">
+              <span class="visually-hidden">Centre person</span>
+              <select bind:value={centerHandle}>
+                {#each world.members as m (m.id)}<option value={m.handle}>@{m.handle}</option>{/each}
+              </select>
+            </label>
+          </h2>
+          <div class="chips" role="radiogroup" aria-label="What counts as a step">
+            <button type="button" role="radio" aria-checked={via === 'invites'} onclick={() => (via = 'invites')}>Invites</button>
+            <button type="button" role="radio" aria-checked={via === 'taste'} onclick={() => (via = 'taste')}>Invites + shared taste</button>
+          </div>
+          <p class="help-text">{circle.size} {circle.size === 1 ? 'person' : 'people'}, {withLists} with lists.{#if withLists > 0 && withLists < 3} One or two lists are driving this.{/if}</p>
+        </div>
+
+        {#if ranked.length}
+          <ol class="ranked">
+            {#each ranked.slice(0, shown) as r, i (r.album_id)}
+              {@const a = world.albums.get(r.album_id)!}
+              {@const delta = overallPos.get(r.album_id)! - (i + 1)}
+              <li>
+                <span class="num tabular" class:first={i === 0}>{i + 1}</span>
+                <div class="art"><Cover base={a.artwork_base} px={100} alt="" /></div>
+                <span class="m"><span class="t">{a.title}</span><span class="a">{a.artist}</span></span>
+                <span class="stats tabular">
+                  <span>{r.points} pts · {r.mentions}</span>
+                  <span class="delta" class:up={delta > 0} title="Compared with the overall chart">{everyone ? '' : delta > 0 ? `+${delta}` : delta < 0 ? `−${-delta}` : '='}</span>
+                </span>
+              </li>
+            {/each}
+          </ol>
+          {#if ranked.length > shown}<button class="btn btn-quiet" type="button" onclick={() => (shown = 25)}>Show more</button>{/if}
+          {#if !everyone}<p class="help-text">+/− is the album's place here compared with the overall chart.</p>{/if}
+        {:else}
+          <p class="help-text">No one in this circle has posted a list yet.</p>
+        {/if}
+      {:else if !failed}
+        <p class="help-text" role="status">Loading…</p>
+      {/if}
+    </aside>
+  </div>
+
+  {#if world}
+    <section class="pad text" aria-labelledby="people-h">
+      <h2 id="people-h">People in this circle</h2>
+      {#each byHop as [hop, handles] (hop)}
+        <p><span class="hop">{hop === 0 ? 'Centre' : `${hop} ${hop === 1 ? 'step' : 'steps'}`}</span> {#each handles as h, i (h)}{i ? ', ' : ''}<a href={`/u/${h}`}>@{h}</a>{/each}</p>
+      {/each}
+    </section>
+  {/if}
+</main>
+
+<style>
+  .graph { padding-bottom: var(--s-18); }
+  .head, .pad {
+    max-width: calc(var(--content-max) + 2 * var(--gutter));
+    margin: 0 auto;
+    padding: var(--s-8) var(--gutter) var(--s-6);
+    display: grid; gap: var(--s-3);
+  }
+  h1 { font-size: clamp(var(--step-44), 9vw, var(--step-72)); }
+  .sub { color: var(--sage-400); max-width: 60ch; }
+  .layout { display: grid; }
+  @media (min-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr) 420px; } }
+  .stage { position: relative; height: min(72vh, 720px); min-height: 380px; background: var(--loden-950); border-block: 1px solid var(--loden-800); }
+  canvas { display: block; touch-action: none; cursor: grab; }
+  .hover { position: absolute; left: var(--s-4); bottom: var(--s-3); margin: 0; font-size: var(--step-14); color: var(--sage-400); }
+  .sheet { background: var(--loden-900); padding: var(--s-6) var(--gutter); display: grid; gap: var(--s-6); align-content: start; }
+  @media (min-width: 1000px) { .sheet { max-height: min(72vh, 720px); min-height: 380px; overflow-y: auto; padding: var(--s-6); } }
+  .control { display: grid; gap: var(--s-4); }
+  .line { font-size: var(--step-28); line-height: 1.5; }
+  .stepper { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; background: var(--loden-800); border-radius: 999px; padding: 2px; }
+  .stepper button {
+    width: 36px; height: 36px; border-radius: 999px; border: 0; background: transparent;
+    color: var(--sage-200); font-family: var(--font-text); font-size: var(--step-20); cursor: pointer;
+  }
+  .stepper button:hover:not(:disabled) { background: var(--loden-600); }
+  .stepper button:disabled { color: var(--loden-600); cursor: default; }
+  .stepper output { min-width: 2ch; text-align: center; font-family: var(--font-display); color: var(--saddle); }
+  .who select {
+    font: inherit; color: var(--saddle); background: transparent;
+    border: 0; border-bottom: 2px solid var(--loden-600); padding: 0 var(--s-1); cursor: pointer; max-width: 100%;
+  }
+  .who select:focus-visible { border-bottom-color: var(--saddle); }
+  .chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .chips button {
+    min-height: 36px; padding: 0 var(--s-4); border-radius: 999px; border: 1px solid var(--loden-600);
+    background: transparent; color: var(--sage-400); cursor: pointer; font-weight: 500; font-size: var(--step-14);
+  }
+  .chips button[aria-checked='true'] { background: var(--sage-200); color: var(--loden-950); border-color: var(--sage-200); }
+  .ranked { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); }
+  .ranked li { display: grid; grid-template-columns: 2rem 40px minmax(0, 1fr) auto; gap: var(--s-3); align-items: center; }
+  .num { font-family: var(--font-display); font-size: var(--step-28); line-height: 1; text-align: right; color: var(--sage-400); }
+  .num.first { color: var(--saddle); }
+  .m { display: grid; min-width: 0; }
+  .t { font-weight: 500; font-size: var(--step-14); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .a { font-size: var(--step-14); color: var(--sage-400); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stats { display: grid; justify-items: end; font-size: var(--step-14); color: var(--sage-400); }
+  .delta.up { color: var(--saddle); }
+  .text p { color: var(--sage-400); }
+  .hop { color: var(--sage-200); font-weight: 500; margin-right: var(--s-2); }
+</style>
