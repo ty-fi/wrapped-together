@@ -1,0 +1,96 @@
+-- pgTAP tests for the core schema. Run: supabase test db
+begin;
+create extension if not exists pgtap with schema extensions;
+set search_path = public, extensions;
+
+select plan(22);
+
+-- Fixture users
+insert into auth.users (id, email, aud, role)
+values
+  ('00000000-0000-0000-0000-000000000001', 'owner@example.com', 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-000000000002', 'b@example.com',     'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-000000000003', 'c@example.com',     'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-000000000004', 'd@example.com',     'authenticated', 'authenticated');
+insert into public.app_settings (key, value) values ('root_email', 'Owner@Example.com');
+
+create function pg_temp.login(p_id uuid, p_email text) returns void language sql as $$
+  select set_config('request.jwt.claims',
+    json_build_object('sub', p_id, 'email', p_email, 'role', 'authenticated')::text, true);
+$$;
+
+-- Root claim -----------------------------------------------------------------
+set local role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-000000000002', 'b@example.com');
+select throws_ok($$ select public.claim_root('bee') $$, '42501', 'not the owner', 'non-owner cannot claim root');
+
+select pg_temp.login('00000000-0000-0000-0000-000000000001', 'owner@example.com');
+select lives_ok($$ select public.claim_root('owner') $$, 'owner claims root');
+select throws_ok($$ select public.claim_root('owner2') $$, '23505', null, 'root only once');
+
+select is((select count(*)::int from public.invites), 1, 'owner can read own invite');
+
+-- Invites --------------------------------------------------------------------
+reset role;
+create temp table codes as select owner_id, code from public.invites;
+grant select on codes to authenticated, anon;
+set local role authenticated;
+
+select pg_temp.login('00000000-0000-0000-0000-000000000002', 'b@example.com');
+select is((select count(*)::int from public.invites), 0, 'others cannot read invite codes');
+select throws_ok($$ select public.claim_profile('bee', 'ZZZZZZZZ') $$, 'P0002', 'invalid invite code', 'bad code rejected');
+select throws_ok(
+  $$ select public.claim_profile('Bad Handle!', (select code from codes)) $$,
+  '23514', null, 'handle format enforced');
+select lives_ok(
+  $$ select public.claim_profile('bee', lower((select code from codes where owner_id = '00000000-0000-0000-0000-000000000001'))) $$,
+  'claim with a valid code (case-insensitive)');
+select throws_ok(
+  $$ select public.claim_profile('bee2', (select code from codes)) $$,
+  '23505', 'profile already exists', 'cannot claim twice');
+select is(
+  (select referred_by from public.profiles where handle = 'bee'),
+  '00000000-0000-0000-0000-000000000001'::uuid, 'referred_by set to the code owner');
+
+-- Direct writes denied -------------------------------------------------------
+select throws_ok($$ insert into public.albums (id, title, artist, artwork_base) values (1, 'x', 'y', 'z') $$,
+  '42501', null, 'authenticated cannot insert albums');
+select throws_ok($$ update public.profiles set is_admin = true $$, '42501', null, 'cannot update profiles');
+select throws_ok($$ select public.replace_list('00000000-0000-0000-0000-000000000002', 2026::smallint, array[1,2,3]::bigint[]) $$,
+  '42501', null, 'replace_list not callable by users');
+
+set local role anon;
+select is((select count(*)::int from public.profiles), 2, 'anon can read profiles');
+select throws_ok($$ select public.claim_profile('anon', 'X') $$, '42501', null, 'anon cannot claim');
+
+-- Lists and rankings (as service role) ----------------------------------------
+reset role;
+insert into public.albums (id, title, artist, artwork_base)
+select g, 'Album ' || g, 'Artist ' || g, 'https://example.com/{w}x{h}bb.jpg' from generate_series(1, 20) g;
+
+set local role service_role;
+select throws_ok(
+  $$ select public.replace_list('00000000-0000-0000-0000-000000000001', 2026::smallint, array[1,1,2,3,4,5,6,7,8,9]::bigint[]) $$,
+  '22023', 'need 10 distinct albums', 'duplicates rejected');
+select lives_ok(
+  $$ select public.replace_list('00000000-0000-0000-0000-000000000001', 2026::smallint, array[1,2,3,4,5,6,7,8,9,10]::bigint[]) $$,
+  'owner list saved');
+select lives_ok(
+  $$ select public.replace_list('00000000-0000-0000-0000-000000000002', 2026::smallint, array[2,1,11,12,13,14,15,16,17,3]::bigint[]) $$,
+  'bee list saved');
+
+reset role;
+set local role anon;
+-- Album 1: owner #1 (10 pts) + bee #2 (9 pts) = 19. Album 2: owner #2 (9) + bee #1 (10) = 19.
+select is((select points from public.album_ranking where year = 2026 and album_id = 1), 19, 'Borda points');
+select is((select mentions from public.album_ranking where year = 2026 and album_id = 3), 2, 'mention count');
+-- Shared: 1 (10*9), 2 (9*10), 3 (8*1) = 188 / 100 = 1.88
+select is(
+  (select score from public.affinity_edges where year = 2026),
+  1.88::numeric, 'affinity score');
+select is(
+  (select handle from public.invite_preview((select code from codes where owner_id = '00000000-0000-0000-0000-000000000001'), 2026::smallint)),
+  'owner', 'invite preview shows the inviter');
+
+select * from finish();
+rollback;
