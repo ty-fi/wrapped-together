@@ -1,0 +1,123 @@
+<script lang="ts">
+  import Cover from '../lib/Cover.svelte';
+  import { rankAlbums } from '../lib/ranking';
+  import { loadWorld, type World } from '../lib/world';
+  import { LIST_YEAR } from '../lib/supabase';
+
+  let world = $state<World | null>(null);
+  let failed = $state(false);
+  let open = $state<number | null>(null);
+  let hot = $state<number | null>(null);
+  let shown = $state(50);
+
+  loadWorld().then((w) => (world = w), () => (failed = true));
+
+  const ranking = $derived(world ? rankAlbums(world.items) : []);
+  const lists = $derived(world?.listsByUser.size ?? 0);
+
+  function listedBy(albumId: number) {
+    if (!world) return [];
+    return world.items
+      .filter((i) => i.album_id === albumId)
+      .sort((a, b) => a.rank - b.rank)
+      .map((i) => ({ handle: world!.byId.get(i.user_id)?.handle ?? '?', rank: i.rank }));
+  }
+</script>
+
+<main class="chart">
+  <header>
+    <h1>The chart</h1>
+    {#if world}
+      <p class="sub">{LIST_YEAR} · {lists} {lists === 1 ? 'list' : 'lists'} · {ranking.length} albums. A #1 scores 10 points, a #10 scores 1.</p>
+    {/if}
+  </header>
+
+  {#if failed}
+    <p class="error-text">Couldn't load the chart. Reload in a minute.</p>
+  {:else if !world}
+    <p class="help-text" role="status">Loading…</p>
+  {:else if !ranking.length}
+    <p class="sub">No lists yet. The chart fills in as people post.</p>
+  {:else}
+    <table>
+      <thead>
+        <tr>
+          <th scope="col" class="r"><span class="visually-hidden">Rank</span></th>
+          <th scope="col" colspan="2">Album</th>
+          <th scope="col" class="n">Points</th>
+          <th scope="col" class="n">Lists</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each ranking.slice(0, shown) as row, i (row.album_id)}
+          {@const a = world.albums.get(row.album_id)!}
+          <tr
+            class:open={open === row.album_id}
+            onpointerenter={() => (hot = row.album_id)}
+            onpointerleave={() => (hot = null)}
+          >
+            <td class="r tabular" class:top={i === 0}>{i + 1}</td>
+            <td class="art"><Cover base={a.artwork_base} px={200} grid={8} hoverDevelop active={hot === row.album_id || open === row.album_id} alt="" /></td>
+            <td class="album">
+              <button
+                type="button"
+                aria-expanded={open === row.album_id}
+                onfocus={() => (hot = row.album_id)}
+                onblur={() => (hot = null)}
+                onclick={() => (open = open === row.album_id ? null : row.album_id)}
+              >
+                <span class="title">{a.title}</span>
+                <span class="artist">{a.artist}</span>
+              </button>
+              {#if open === row.album_id}
+                <p class="who">
+                  {#each listedBy(row.album_id) as w, j (w.handle)}{j ? ', ' : ''}<a href={`/u/${w.handle}`}>@{w.handle}</a> <span class="tabular">#{w.rank}</span>{/each}
+                </p>
+              {/if}
+            </td>
+            <td class="n tabular">{row.points}</td>
+            <td class="n tabular">{row.mentions}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+    {#if ranking.length > shown}
+      <button class="btn btn-quiet more" type="button" onclick={() => (shown += 50)}>Show {Math.min(50, ranking.length - shown)} more</button>
+    {/if}
+  {/if}
+</main>
+
+<style>
+  .chart {
+    max-width: calc(var(--content-max) + 2 * var(--gutter));
+    margin: 0 auto;
+    padding: var(--s-8) var(--gutter) var(--s-18);
+    display: grid; gap: var(--s-8);
+  }
+  header { display: grid; gap: var(--s-3); }
+  h1 { font-size: clamp(var(--step-44), 9vw, var(--step-72)); }
+  .sub { color: var(--sage-400); font-size: var(--step-16); max-width: 60ch; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: var(--step-14); font-weight: 500; color: var(--sage-400); padding: 0 var(--s-2) var(--s-3); border-bottom: 1px solid var(--loden-600); }
+  td { padding: var(--s-3) var(--s-2); border-bottom: 1px solid var(--loden-800); vertical-align: middle; }
+  tr:hover td, tr.open td { background: var(--loden-900); }
+  .r { width: 3.5rem; text-align: right; font-family: var(--font-display); font-size: var(--step-28); color: var(--sage-400); }
+  .r.top { color: var(--saddle); }
+  .art { width: 72px; }
+  .art :global(.cover) { width: 56px; }
+  .album button {
+    display: grid; text-align: left; width: 100%;
+    background: none; border: 0; padding: 0; cursor: pointer; color: inherit;
+  }
+  .title { font-weight: 500; }
+  .artist { font-size: var(--step-14); color: var(--sage-400); }
+  .who { margin-top: var(--s-2); font-size: var(--step-14); color: var(--sage-400); }
+  .n { text-align: right; width: 4.5rem; font-variant-numeric: tabular-nums; }
+  @media (max-width: 560px) {
+    .r { width: 2.25rem; font-size: var(--step-20); }
+    .art { width: 52px; }
+    .art :global(.cover) { width: 44px; }
+    .n:last-child { display: none; }
+  }
+  .more { justify-self: start; }
+</style>

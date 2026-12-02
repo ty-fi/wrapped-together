@@ -16,6 +16,7 @@
     developKey = undefined as unknown,
     crop = undefined as Crop | undefined,
     hoverDevelop = false,
+    active = undefined as boolean | undefined,
   }: {
     base: string;
     alt?: string;
@@ -25,6 +26,7 @@
     developKey?: unknown;
     crop?: Crop;
     hoverDevelop?: boolean;
+    active?: boolean;
   } = $props();
 
   let canvas = $state<HTMLCanvasElement | null>(null);
@@ -76,7 +78,7 @@
   // Hover/focus develop for chart rows: sharpen while hovered, back to mosaic after.
   $effect(() => {
     if (!hoverDevelop || develop) return;
-    const h = hovering;
+    const h = active ?? hovering;
     if (prefersReducedMotion()) {
       showFull = h;
       return;

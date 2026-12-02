@@ -7,6 +7,8 @@
   import Invite from './routes/Invite.svelte';
   import Callback from './routes/Callback.svelte';
   import Me from './routes/Me.svelte';
+  import Person from './routes/Person.svelte';
+  import Chart from './routes/Chart.svelte';
   import NotFound from './routes/NotFound.svelte';
 
   if (configured) void startSession();
@@ -17,7 +19,7 @@
     <p>Missing Supabase settings. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.</p>
   </main>
 {:else}
-  {#if router.route.name !== 'home'}<Masthead />{/if}
+  <Masthead />
   {#if router.route.name === 'home'}
     <Home />
   {:else if router.route.name === 'invite'}
@@ -26,6 +28,10 @@
     <Callback />
   {:else if router.route.name === 'me'}
     <Me />
+  {:else if router.route.name === 'person'}
+    {#key router.route.handle}<Person handle={router.route.handle} />{/key}
+  {:else if router.route.name === 'chart'}
+    <Chart />
   {:else}
     <NotFound />
   {/if}

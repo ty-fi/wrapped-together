@@ -20,3 +20,13 @@ describe('dominantLab', () => {
     expect(out[0]![1]).toBeCloseTo(red[1], 2);
   });
 });
+
+import { oklchToHex } from './colors';
+describe('oklchToHex', () => {
+  it('round-trips white, black and red', () => {
+    expect(oklchToHex({ l: 1, c: 0, h: 0 })).toBe('#ffffff');
+    expect(oklchToHex({ l: 0, c: 0, h: 0 })).toBe('#000000');
+    const red = labToLch(rgbToOklab(255, 0, 0));
+    expect(oklchToHex(red)).toMatch(/^#f[ef]0[0-2]0[0-2]$/);
+  });
+});

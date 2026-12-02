@@ -3,6 +3,7 @@ import { supabase, LIST_YEAR } from './supabase';
 import { artworkAt } from '../../../supabase/functions/_shared/itunes';
 import { extractColors, type Lch } from './colors';
 import { loadImage } from './mosaic';
+import { refreshWorld } from './world';
 
 export type Pick = { id: number; title: string; artist: string; artwork_base: string; colors?: Lch[] | null };
 
@@ -96,6 +97,7 @@ export async function save(uid: string) {
   }
   draft.savedIds = album_ids;
   draft.savedAt = new Date();
+  refreshWorld();
   try {
     localStorage.removeItem(key(uid));
   } catch {
