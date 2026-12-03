@@ -35,7 +35,7 @@ export const PALETTES: Palette[] = [
   },
 ];
 
-export const DEFAULT_PALETTE = 'chamonix';
+export const DEFAULT_PALETTE = 'olympic';
 
 /** OKLab lightness of a #rrggbb colour. */
 export function lightness(hex: string): number {

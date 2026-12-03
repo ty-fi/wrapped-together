@@ -21,5 +21,5 @@
 </svg>
 
 <style>
-  .avatar { display: block; flex: none; border-radius: 3px; }
+  .avatar { display: block; flex: none; border-radius: 12.5%; } /* 1/8 of the size, as in the graph */
 </style>

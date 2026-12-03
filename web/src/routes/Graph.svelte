@@ -173,14 +173,6 @@
     <p class="pad error-text">Couldn't load the graph. Reload in a minute.</p>
   {/if}
 
-  <div class="pad kinds">
-    <div class="tabs" role="tablist" aria-label="What to rank">
-      {#each TAB_ORDER as k (k)}
-        <button type="button" role="tab" aria-selected={circleKind === k} aria-controls="circle-panel" onclick={() => (circleKind = k)}>{KIND_TAB[k]}</button>
-      {/each}
-    </div>
-  </div>
-
   <div class="layout">
     <div class="stage">
       <div class="view-tabs" role="tablist" aria-label="Arrange people">
@@ -203,8 +195,13 @@
       {/if}
     </div>
 
-    <aside class="sheet" id="circle-panel" aria-labelledby="circle-h">
+    <aside class="sheet" aria-labelledby="circle-h">
       {#if world && center}
+        <div class="tabs" role="tablist" aria-label="What to rank">
+          {#each TAB_ORDER as k (k)}
+            <button type="button" role="tab" aria-selected={circleKind === k} onclick={() => (circleKind = k)}>{KIND_TAB[k]}</button>
+          {/each}
+        </div>
         <div class="control">
           <h2 id="circle-h" class="line">
             Top {CIRCLE_LABEL[circleKind]} within
@@ -229,7 +226,7 @@
               </select>
             </label>
           </h2>
-          <p class="help-text">{circle.size} {circle.size === 1 ? 'person' : 'people'}, {withLists} with lists.{#if withLists > 0 && withLists < 3} One or two lists are driving this.{/if}</p>
+          <p class="help-text">{circle.size} {circle.size === 1 ? 'person' : 'people'}, {withLists} with lists.{#if withLists > 0 && withLists < 3}{' '}One or two lists are driving this.{/if}</p>
         </div>
 
         {#if ranked.length}
@@ -279,16 +276,14 @@
   }
   h1 { font-size: clamp(var(--step-44), 9vw, var(--step-72)); }
   .sub { color: var(--sage-400); max-width: 60ch; }
-  .kinds { padding-top: 0; padding-bottom: var(--s-4); }
-  .tabs { display: flex; gap: var(--s-1); border-bottom: 1px solid var(--loden-800); }
+  .tabs { display: flex; gap: var(--s-1); border-bottom: 1px solid var(--loden-800); margin-bottom: calc(-1 * var(--s-2)); }
   .tabs button {
     background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
-    padding: var(--s-2) var(--s-4); cursor: pointer;
-    font-family: var(--font-display); font-size: var(--step-28); color: var(--sage-400);
+    min-height: 44px; padding: 0 var(--s-3); cursor: pointer;
+    font-family: var(--font-display); font-size: var(--step-20); color: var(--sage-400);
   }
   .tabs button:hover { color: var(--sage-200); }
   .tabs button[aria-selected='true'] { color: var(--sage-200); border-bottom-color: var(--saddle); }
-  @media (max-width: 480px) { .tabs button { font-size: var(--step-20); padding: var(--s-2) var(--s-3); } }
   /* Same column as the text above: the canvas starts where the heading does. */
   .layout {
     display: grid; gap: var(--s-4);

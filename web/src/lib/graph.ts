@@ -288,15 +288,24 @@ export class GraphView {
       const isCenter = n.id === this.center;
       const size = isCenter ? 36 : 24;
       ctx.globalAlpha = this.inCircle(n) ? 1 : 0.25;
-      if (n.tile) ctx.drawImage(n.tile, n.x - size / 2, n.y! - size / 2, size, size);
+      // Same look as the avatar on profiles: corners rounded by 1/8 of the size.
+      const x = n.x - size / 2, y = n.y! - size / 2, r = size / 8;
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(x, y, size, size, r);
+      ctx.clip();
+      if (n.tile) ctx.drawImage(n.tile, x, y, size, size);
       else {
         ctx.fillStyle = COL.dim;
-        ctx.fillRect(n.x - size / 2, n.y! - size / 2, size, size);
+        ctx.fillRect(x, y, size, size);
       }
+      ctx.restore();
       if (isCenter || n === this.hover || n === this.drag?.node) {
-        ctx.strokeStyle = COL.mark;
-        ctx.lineWidth = 2 / k;
-        ctx.strokeRect(n.x - size / 2 - 3, n.y! - size / 2 - 3, size + 6, size + 6);
+        ctx.strokeStyle = COL.label;
+        ctx.lineWidth = 1.5 / k;
+        ctx.beginPath();
+        ctx.roundRect(x - 3, y - 3, size + 6, size + 6, r + 3);
+        ctx.stroke();
       }
     }
     ctx.globalAlpha = 1;

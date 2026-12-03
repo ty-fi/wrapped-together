@@ -35,7 +35,7 @@
   <!-- One dither per screen: the background field is the picture; the hero itself stays plain. -->
   <section class="hero">
     <div class="band">
-      <h1>Wrapped Together</h1>
+      <h1>Wrapped, Together</h1>
       <p class="lede">
         Everyone's favorite albums, songs and artists of the year, wrapped together into one chart.
         {#if lists}{lists} {lists === 1 ? 'person' : 'people'} in so far.{/if}

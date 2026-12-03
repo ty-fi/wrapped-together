@@ -18,10 +18,10 @@ Updated 2026-12-03. The site is live at https://wrapped-together.pages.dev and r
 
 ## Before beta testers arrive
 
-1. **Test email on your phone:** sign out and back in (the first sign-in email through Resend), and send yourself an invite from `/me`. If either doesn't arrive, check Resend's Logs.
-2. **Walk through as a new member** with a second address: invite email → invite page → sign in → handle → a list → publish → poster to an Instagram story → invite link in a group chat (check the preview). Remove the test member afterwards.
+1. ~~Test email on your phone~~ (works, 2026-12-03).
+2. ~~Walk through as a new member~~ (works; the test member @test is still on production).
 3. **Post your songs and artists lists** as @tyfi, so those charts aren't empty.
-4. **Pick the defaults** visitors see first: palette and ground (Chamonix and olive today).
+4. ~~Pick the defaults~~: Olympic palette, olive ground.
 
 ## During beta
 
