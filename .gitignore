@@ -11,3 +11,6 @@ supabase/.branches/
 .claude/settings.local.json
 .dev.vars
 .wrangler/
+
+# Agent worktrees (local only)
+.claude/worktrees/
