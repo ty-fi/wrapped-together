@@ -190,7 +190,7 @@
     <div class="stage">
       <div class="view-tabs" role="tablist" aria-label="Arrange people">
         <button type="button" role="tab" aria-selected={layout === 'taste'} onclick={() => (layout = 'taste')}>By taste</button>
-        <button type="button" role="tab" aria-selected={layout === 'rings'} onclick={() => (layout = 'rings')}>By steps</button>
+        <button type="button" role="tab" aria-selected={layout === 'rings'} onclick={() => (layout = 'rings')}>By invite</button>
       </div>
       <div class="canvas-wrap" bind:this={stage}>
         <!-- Pointer-only view; the circle control and the list below carry the same information. -->
