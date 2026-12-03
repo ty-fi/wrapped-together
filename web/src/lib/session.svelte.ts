@@ -9,6 +9,7 @@ export type Profile = {
   referred_by: string | null;
   is_admin: boolean;
   created_at: string;
+  links?: Record<string, string>;
 };
 
 export const session = $state({

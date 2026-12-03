@@ -10,6 +10,7 @@
   import AlbumSearch from '../lib/AlbumSearch.svelte';
   import RankList from '../lib/RankList.svelte';
   import InviteLink from '../lib/InviteLink.svelte';
+  import LinksForm from '../lib/LinksForm.svelte';
   import type { SearchAlbum } from '../lib/itunes';
 
   let searchInput = $state<HTMLInputElement | null>(null);
@@ -128,6 +129,7 @@
 
       <section class="extras" aria-label="Invite and account">
         {#if session.inviteCode}<InviteLink code={session.inviteCode} />{/if}
+        <LinksForm />
         <button class="signout" type="button" onclick={signOut}>Sign out</button>
       </section>
       </div>

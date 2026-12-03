@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(39);
+select plan(44);
 
 -- Start from empty tables (the local seed is present); all of this rolls back.
 truncate public.list_save_log, public.list_items, public.lists, public.invites, public.albums, public.app_settings, public.profiles cascade;
@@ -129,6 +129,13 @@ select throws_ok($$ select public.upsert_custom_album('00000000-0000-0000-0000-0
 select lives_ok($$ select public.submit_feedback('The poster is great', null, '/me') $$, 'members can send feedback');
 select lives_ok($$ select public.log_client_error('boom', null, '/me', 'test') $$, 'members can log errors');
 select throws_ok($$ select * from public.feedback $$, '42501', null, 'feedback is not readable by members');
+select lives_ok(
+  $$ select public.set_profile_links('{"instagram": "tyfi.jpg", "bluesky": "tyfi.bsky.social", "website": "https://example.com"}') $$,
+  'members can set their links');
+select is((select links ->> 'bluesky' from public.profiles where handle = 'bee'), 'tyfi.bsky.social', 'links are stored as handles');
+select throws_ok($$ select public.set_profile_links('{"website": "javascript:alert(1)"}') $$, '22023', null, 'unsafe website rejected');
+select throws_ok($$ select public.set_profile_links('{"myspace": "tom"}') $$, '22023', null, 'unknown platform rejected');
+select lives_ok($$ select public.set_profile_links('{"instagram": ""}') $$, 'empty values remove a link');
 set local role anon;
 select lives_ok($$ select public.submit_feedback('Could not sign in', 'me@example.com', '/me') $$, 'signed-out visitors can send feedback');
 reset role;

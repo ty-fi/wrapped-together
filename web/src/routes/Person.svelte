@@ -9,6 +9,7 @@
   import { session } from '../lib/session.svelte';
   import { LIST_YEAR } from '../lib/supabase';
   import PosterBuilder from '../lib/PosterBuilder.svelte';
+  import { LINK_FIELDS, isValidLink, websiteLabel } from '../lib/links';
 
   let { handle }: { handle: string } = $props();
 
@@ -25,6 +26,16 @@
   const inviter = $derived(member?.referred_by && world ? world.byId.get(member.referred_by) : null);
   const invited = $derived(member && world ? world.members.filter((m) => m.referred_by === member.id) : []);
   const isMe = $derived(!!member && session.profile?.id === member.id);
+  // Only links that pass validation become hrefs (the database validates too).
+  const links = $derived(
+    member
+      ? LINK_FIELDS.filter((f) => member!.links?.[f.key] && isValidLink(f.key, member!.links[f.key]!)).map((f) => ({
+          key: f.key,
+          href: f.url(member!.links[f.key]!),
+          label: f.key === 'website' ? websiteLabel(member!.links[f.key]!) : f.label,
+        }))
+      : [],
+  );
   const gradient = $derived(dyeGradient(list.slice(0, 3).map((a) => a.colors?.[0]).filter((c) => !!c)));
 
   const matches = $derived.by(() => {
@@ -75,7 +86,14 @@
           {#if inviter}Invited by <a href={`/u/${inviter.handle}`}>@{inviter.handle}</a>{:else}Started this{/if}
           {#if invited.length} · brought in {invited.length}{/if}
         </p>
-        {#if isMe}<p class="meta"><a href="/me">Edit your list</a></p>{/if}
+        {#if links.length}
+          <ul class="socials" aria-label={`@${member.handle} elsewhere`}>
+            {#each links as l (l.key)}
+              <li><a href={l.href} target="_blank" rel="me noopener noreferrer">{l.label}</a></li>
+            {/each}
+          </ul>
+        {/if}
+        {#if isMe}<p class="meta"><a href="/me">{links.length ? 'Edit your list or links' : 'Edit your list, or add your links'}</a></p>{/if}
       </div>
     </section>
 
@@ -180,6 +198,8 @@
     margin-left: max(0px, calc((100vw - var(--content-max)) / 2 - var(--gutter)));
   }
   .meta { color: var(--sage-400); }
+  .socials { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); font-size: var(--step-14); }
+  .socials a { color: var(--sage-200); text-decoration-color: var(--saddle); text-underline-offset: 0.2em; }
 
   .body {
     max-width: calc(var(--content-max) + 2 * var(--gutter));

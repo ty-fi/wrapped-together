@@ -4,7 +4,7 @@ import { supabase, LIST_YEAR } from './supabase';
 import type { Lch } from './colors';
 import type { Item, WxycArtist } from './ranking';
 
-export type Member = { id: string; handle: string; referred_by: string | null; created_at: string };
+export type Member = { id: string; handle: string; referred_by: string | null; created_at: string; links: Record<string, string> };
 export type Album = { id: number; title: string; artist: string; artwork_base: string | null; release_date: string | null; colors: Lch[] | null; apple_url: string | null; source: 'apple' | 'custom' };
 
 export type World = {
@@ -36,7 +36,7 @@ let cached: Promise<World> | null = null;
 export function loadWorld(): Promise<World> {
   cached ??= (async () => {
     const [members, rows, wxycRows] = await Promise.all([
-      paged<Member>((f, t) => supabase.from('profiles').select('id, handle, referred_by, created_at').order('created_at').range(f, t)),
+      paged<Member>((f, t) => supabase.from('profiles').select('id, handle, referred_by, created_at, links').order('created_at').range(f, t)),
       paged<Item & { albums: Album }>((f, t) =>
         supabase
           .from('list_items')
