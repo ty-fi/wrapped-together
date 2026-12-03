@@ -35,13 +35,13 @@ A friend group and their friends: dozens to a few hundred people. Music people w
 
 | Surface | Mode | Why |
 |---|---|---|
-| Home (`/`) | Persuade | First impression: everyone's #1s as a dithered patchwork, then the chart so far. |
+| Home (`/`) | Persuade | First impression: "Wrapped, Together", everyone's #1, then the chart so far (Artists / Songs / Albums tabs, order only). |
 | Invite landing (`/i/:code`) | Persuade | The visitor decides whether to join. |
 | List editor (`/me`) | Operate | Search, pick, rank, publish, links. Precision over expression. |
 | Person page (`/u/:handle`) | Experience | The list itself is the show. |
 | Poster | Experience | An image object that has to hold up on its own. |
 | Chart (`/chart`) | Read | People look things up and compare. |
-| Graph (`/graph`) | Experience | Exploration; the visualization leads. |
+| Graph (`/graph`) | Experience | Exploration; the visualization leads, on a light surface for clarity. |
 | How it works (`/about`), What to try (`/beta`) | Read | Explanations and the beta checklist. |
 
 ## Out of scope
