@@ -1,5 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- The W of the wordmark (Redaction Bold, outlined) on the olive ground. -->
-  <rect width="32" height="32" rx="6" fill="#202413"/>
-  <path fill="#d7dac4" d="M20.91 24.44L20.04 24.44L16.21 14.89L11.77 24.44L10.90 24.44L5.37 10.09Q5.06 9.29 4.65 8.88Q4.23 8.46 3.50 8.30L3.50 8.30L3.50 7.56L10.78 7.56L10.78 8.34L10.38 8.39Q9.64 8.49 9.42 8.91Q9.19 9.34 9.43 10.07L9.43 10.07L12.50 18.43L12.08 19.40L12.43 20.09L15.55 13.26L14.28 10.09Q13.97 9.29 13.54 8.88Q13.12 8.46 12.38 8.30L12.38 8.30L12.38 7.56L19.54 7.56L19.54 8.34L19.14 8.39Q18.50 8.49 18.30 8.92Q18.10 9.36 18.36 10.07L18.36 10.07L21.36 18.06L21.01 19.00L21.41 19.76L24.84 10.78Q25.26 9.67 25.06 9.09Q24.86 8.51 23.77 8.39L23.77 8.39L23.37 8.34L23.37 7.56L28.50 7.56L28.50 8.30Q27.84 8.49 27.29 8.98Q26.75 9.48 26.47 10.28L26.47 10.28L20.91 24.44Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <!-- A pixel W in mint on the olive ground. -->
+  <rect width="16" height="16" fill="#202413"/>
+  <g fill="#aee7c5">
+    <rect x="2" y="3" width="2" height="1"/>
+    <rect x="12" y="3" width="2" height="1"/>
+    <rect x="2" y="4" width="2" height="1"/>
+    <rect x="12" y="4" width="2" height="1"/>
+    <rect x="2" y="5" width="2" height="1"/>
+    <rect x="12" y="5" width="2" height="1"/>
+    <rect x="2" y="6" width="2" height="1"/>
+    <rect x="7" y="6" width="2" height="1"/>
+    <rect x="12" y="6" width="2" height="1"/>
+    <rect x="2" y="7" width="2" height="1"/>
+    <rect x="7" y="7" width="2" height="1"/>
+    <rect x="12" y="7" width="2" height="1"/>
+    <rect x="2" y="8" width="2" height="1"/>
+    <rect x="6" y="8" width="4" height="1"/>
+    <rect x="12" y="8" width="2" height="1"/>
+    <rect x="2" y="9" width="2" height="1"/>
+    <rect x="5" y="9" width="2" height="1"/>
+    <rect x="9" y="9" width="2" height="1"/>
+    <rect x="12" y="9" width="2" height="1"/>
+    <rect x="2" y="10" width="4" height="1"/>
+    <rect x="10" y="10" width="4" height="1"/>
+    <rect x="2" y="11" width="3" height="1"/>
+    <rect x="11" y="11" width="3" height="1"/>
+    <rect x="2" y="12" width="2" height="1"/>
+    <rect x="12" y="12" width="2" height="1"/>
+  </g>
 </svg>
