@@ -1,4 +1,4 @@
-// POST { year, items: ({ id } | { custom: { artist, title } })[5..10] } with the
+// POST { year, items: ({ id } | { mbid } | { custom: { artist, title } })[5..10] } with the
 // user's access token. (The older { album_ids } payload is still accepted.)
 //
 // 1. Apple Music albums are verified with the iTunes Lookup API; custom albums are
@@ -11,6 +11,28 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import { isAlbum, toAlbumRow, validateItems, type ItunesCollection, type ListItem } from '../_shared/itunes.ts';
 import { artistKey, lookupArtist } from '../_shared/wxyc.ts';
+import { MB_API, caaBase, creditName, mbDate, mbUrl, type MbReleaseGroup } from '../_shared/musicbrainz.ts';
+
+// MusicBrainz asks for an identifying User-Agent and at most one request a second.
+const MB_UA = 'WrappedTogether/1.0 ( https://wrapped-together.pages.dev )';
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function verifyMusicBrainz(mbid: string): Promise<{ title: string; artist: string; date: string | null; art: string | null } | null> {
+  // MusicBrainz answers 503 when we exceed ~1 request/second (searches share our IP): back off and retry.
+  let res: Response | null = null;
+  for (const wait of [0, 1200, 2500]) {
+    if (wait) await sleep(wait);
+    res = await fetch(`${MB_API}/release-group/${mbid}?fmt=json&inc=artist-credits`, { headers: { 'User-Agent': MB_UA } });
+    if (res.status !== 503) break;
+  }
+  if (!res) throw new Error('musicbrainz unreachable');
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`musicbrainz ${res.status}`);
+  const rg = (await res.json()) as MbReleaseGroup;
+  const head = await fetch(`https://coverartarchive.org/release-group/${mbid}/front-250`, { method: 'HEAD', redirect: 'manual' });
+  const hasArt = head.status < 400; // 307 to archive.org when there is a front cover
+  return { title: rg.title, artist: creditName(rg) || 'Unknown artist', date: mbDate(rg['first-release-date']), art: hasArt ? caaBase(mbid) : null };
+}
 
 const LIST_YEAR = 2026;
 const WXYC_STALE_DAYS = 30; // matched artists: refresh neighbours monthly
@@ -30,7 +52,7 @@ const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-type Album = { id: number; title: string; artist: string; artwork_base: string | null; source: 'apple' | 'custom' };
+type Album = { id: number; title: string; artist: string; artwork_base: string | null; source: 'apple' | 'custom' | 'musicbrainz'; external_id: string | null };
 
 async function refreshWxyc(artists: string[]) {
   const keys = [...new Set(artists.map(artistKey))];
@@ -78,7 +100,15 @@ Deno.serve(async (req) => {
   const items = rawItems as ListItem[];
 
   // 1a. Verify Apple Music albums.
-  const appleIds = items.flatMap((it) => ('id' in it ? [it.id] : []));
+  const appleIds = items.flatMap((it) => ('id' in it && it.id > 0 ? [it.id] : []));
+  // Negative ids are albums already saved here (custom or MusicBrainz): they must exist.
+  const knownIds = items.flatMap((it) => ('id' in it && it.id < 0 ? [it.id] : []));
+  if (knownIds.length) {
+    const { data } = await admin.from('albums').select('id').in('id', knownIds);
+    const have = new Set((data ?? []).map((r) => r.id));
+    const unknown = knownIds.filter((id) => !have.has(id));
+    if (unknown.length) return reply(422, { error: "Some albums on the list don't exist any more.", missing: unknown });
+  }
   const found = new Map<number, ItunesCollection>();
   if (appleIds.length) {
     try {
@@ -101,9 +131,31 @@ Deno.serve(async (req) => {
 
   // 1b. Custom albums: find or create.
   const ids: number[] = [];
+  let mbCalls = 0;
   for (const it of items) {
     if ('id' in it) {
       ids.push(it.id);
+      continue;
+    }
+    if ('mbid' in it) {
+      if (mbCalls++) await sleep(1100);
+      let mb;
+      try {
+        mb = await verifyMusicBrainz(it.mbid);
+      } catch (e) {
+        console.error('musicbrainz lookup failed', e);
+        return reply(502, { error: "Couldn't reach MusicBrainz to check an album. Try again in a minute." });
+      }
+      if (!mb) return reply(422, { error: "An album couldn't be found on MusicBrainz.", missing: [it.mbid] });
+      const { data, error } = await admin.rpc('upsert_external_album', {
+        p_source: 'musicbrainz', p_external_id: it.mbid, p_title: mb.title, p_artist: mb.artist,
+        p_release_date: mb.date, p_artwork_base: mb.art, p_url: mbUrl(it.mbid),
+      });
+      if (error || typeof data !== 'number') {
+        console.error('musicbrainz album failed', error);
+        return reply(500, { error: 'Saving an album failed. Try again.' });
+      }
+      ids.push(data);
       continue;
     }
     const { data, error } = await admin.rpc('upsert_custom_album', {
@@ -128,7 +180,7 @@ Deno.serve(async (req) => {
     return reply(500, { error: 'Saving failed. Try again.' });
   }
 
-  const { data: albums } = await admin.from('albums').select('id, title, artist, artwork_base, source').in('id', ids);
+  const { data: albums } = await admin.from('albums').select('id, title, artist, artwork_base, source, external_id').in('id', ids);
   const byId = new Map((albums as Album[] | null ?? []).map((a) => [a.id, a]));
   const saved = ids.map((id) => byId.get(id)).filter((a): a is Album => !!a);
 

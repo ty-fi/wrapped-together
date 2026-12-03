@@ -7,7 +7,7 @@ import { refreshWorld } from './world';
 import { reportError } from './telemetry';
 
 /** A slot's album. Unsaved custom albums carry `custom: true` and a temporary id below CUSTOM_TEMP. */
-export type Pick = { id: number; title: string; artist: string; artwork_base: string | null; colors?: Lch[] | null; custom?: boolean };
+export type Pick = { id: number; title: string; artist: string; artwork_base: string | null; colors?: Lch[] | null; custom?: boolean; mbid?: string };
 
 export { MIN_ALBUMS };
 const CUSTOM_TEMP = -1e12;
@@ -36,7 +36,9 @@ export const picks = () => draft.slots.filter((s): s is Pick => !!s);
 export const filled = () => picks().length;
 export const isDirty = () => JSON.stringify(picks().map((p) => p.id)) !== JSON.stringify(draft.savedIds);
 const sameAlbum = (a: Pick, b: Pick) =>
-  a.id === b.id || (a.artist.toLowerCase() === b.artist.toLowerCase() && a.title.toLowerCase() === b.title.toLowerCase());
+  a.id === b.id ||
+  (!!a.mbid && a.mbid === b.mbid) ||
+  (a.artist.toLowerCase() === b.artist.toLowerCase() && a.title.toLowerCase() === b.title.toLowerCase());
 
 export function persist(uid: string) {
   try {
@@ -95,7 +97,9 @@ export async function save(uid: string) {
   if (filled() < MIN_ALBUMS || draft.saving) return;
   draft.saving = true;
   draft.error = '';
-  const items = picks().map((p) => (p.custom ? { custom: { artist: p.artist, title: p.title } } : { id: p.id }));
+  const items = picks().map((p) =>
+    p.custom ? { custom: { artist: p.artist, title: p.title } } : p.mbid && p.id < -1e11 ? { mbid: p.mbid } : { id: p.id },
+  );
   const { data, error } = await supabase.functions.invoke('save-list', { body: { year: LIST_YEAR, items } });
   draft.saving = false;
   if (error) {

@@ -35,7 +35,7 @@
   });
 
   function onpick(a: SearchAlbum) {
-    const pick: Pick = { id: a.id, title: a.title, artist: a.artist, artwork_base: a.artwork_base };
+    const pick: Pick = { id: a.id, title: a.title, artist: a.artist, artwork_base: a.artwork_base, mbid: a.mbid };
     if (add(pick, slotForSearch >= 0 ? slotForSearch : undefined)) {
       fresh = new Set(fresh).add(a.id);
       target = -1;

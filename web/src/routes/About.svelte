@@ -18,7 +18,7 @@
 
   <section>
     <h2>Your list</h2>
-    <p>Name your top 5 albums of {LIST_YEAR}, up to 10. Albums come from Apple Music, so everyone is pointing at the same record. If something isn't there (a tape, a Bandcamp-only release, your friend's band), add it by hand; it gets a generated cover, and anyone else who types the same artist and title lands on the same album.</p>
+    <p>Name your top 5 albums of {LIST_YEAR}, up to 10. Albums come from Apple Music, plus <a href="https://musicbrainz.org">MusicBrainz</a> for what Apple doesn't carry, so everyone is pointing at the same record. If something isn't there (a tape, a Bandcamp-only release, your friend's band), add it by hand; it gets a generated cover, and anyone else who types the same artist and title lands on the same album.</p>
   </section>
 
   <section>
@@ -41,7 +41,7 @@
   <section id="feedback">
     <h2>Feedback and code</h2>
     <p>This is in beta. The quickest way to report anything is "Something off? Tell us" at the bottom of every page; it needs no account. If you're on GitHub, you can also <a href={`${REPO}/issues/new?template=feedback.yml`}>open a quick feedback issue</a>.</p>
-    <p>The code is at <a href={REPO}>github.com/ty-fi/wrapped-together</a>. Colors come from <a href="https://github.com/kevinsblake/NatParksPalettes">NatParksPalettes</a>: Chamonix by default, or Acadia, Olympic or Arches from the bottom of any page; album data and artwork come from Apple Music.</p>
+    <p>The code is at <a href={REPO}>github.com/ty-fi/wrapped-together</a>. Colors come from <a href="https://github.com/kevinsblake/NatParksPalettes">NatParksPalettes</a>: Chamonix by default, or Acadia, Olympic or Arches from the bottom of any page; album data and artwork come from Apple Music and from MusicBrainz with the Cover Art Archive.</p>
   </section>
 </main>
 

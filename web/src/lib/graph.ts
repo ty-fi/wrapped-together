@@ -41,11 +41,10 @@ export class GraphView {
   private h = 0;
   private ringStep = 80;
   private drag: { node: GNode; id: number; x0: number; y0: number; moved: boolean } | null = null;
-  private strongest = new Set<GLink>(); // each node's top taste links; the rest pull but aren't drawn
   nodes: GNode[] = [];
   links: GLink[] = [];
   layout: Layout = 'taste';
-  showTaste = false; // draw taste links (always drawn in the taste layout)
+  showTaste = false; // kept for callers; taste links are never drawn
   center = '';
   radius = 1; // highlighted hops; Infinity = everyone
   hover: GNode | null = null;
@@ -147,16 +146,6 @@ export class GraphView {
     this.nodes = nodes.map((n) => Object.assign(n, { x: old.get(n.id)?.x, y: old.get(n.id)?.y }));
     this.links = links;
     this.center = center;
-    this.strongest = new Set();
-    const byNode = new Map<string, GLink[]>();
-    for (const l of links) {
-      if (l.kind !== 'taste' || l.weight < 0.2) continue;
-      for (const end of [l.source, l.target]) {
-        const id = typeof end === 'object' ? (end as GNode).id : String(end);
-        byNode.set(id, [...(byNode.get(id) ?? []), l]);
-      }
-    }
-    for (const list of byNode.values()) list.sort((a, b) => b.weight - a.weight).slice(0, 3).forEach((l) => this.strongest.add(l));
     this.relayout();
   }
 
@@ -252,24 +241,20 @@ export class GraphView {
       }
     }
 
-    // Links. Taste links: only the meaningful ones (≥ 2 shared) are drawn.
-    const drawTaste = this.layout === 'taste' || this.showTaste;
-    const focus = this.drag?.node ?? this.hover;
+    // Lines are invites only, solid. Taste links still pull similar people together
+    // in the taste layout, but aren't drawn: the clustering shows taste on its own.
     for (const l of this.links) {
+      if (l.kind !== 'invite') continue;
       const s = l.source as GNode, t = l.target as GNode;
-      const touchesFocus = !!focus && (s === focus || t === focus);
-      if (l.kind === 'taste' && (!drawTaste || l.weight < 0.2 || !(this.strongest.has(l) || touchesFocus))) continue;
       if (s.x == null || t.x == null) continue;
       const on = this.inCircle(s) && this.inCircle(t);
-      ctx.globalAlpha = (on ? 1 : 0.25) * (l.kind === 'invite' ? 0.6 : 0.15 + 0.7 * l.weight);
-      ctx.strokeStyle = l.kind === 'invite' ? role('edgeInvite') : role('edgeTaste');
-      ctx.lineWidth = (l.kind === 'invite' ? 1.25 : 0.75 + 2.5 * l.weight) / k;
-      if (l.kind === 'invite') ctx.setLineDash([4 / k, 4 / k]);
+      ctx.globalAlpha = on ? 0.75 : 0.2;
+      ctx.strokeStyle = role('edgeInvite');
+      ctx.lineWidth = 1.5 / k;
       ctx.beginPath();
       ctx.moveTo(s.x, s.y!);
       ctx.lineTo(t.x, t.y!);
       ctx.stroke();
-      ctx.setLineDash([]);
     }
     ctx.globalAlpha = 1;
 

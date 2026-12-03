@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { groupEditions, normalizeTitle, type SearchAlbum } from './itunes';
 
 const a = (id: number, title: string, year = 2026, explicit = false, artist = 'Artist'): SearchAlbum => ({
-  id, title, artist, year, explicit, artwork_base: 'x/{w}x{h}bb.jpg', editions: [],
+  id, title, artist, year, explicit, artwork_base: 'x/{w}x{h}bb.jpg', editions: [], source: 'apple',
 });
 
 describe('normalizeTitle', () => {
@@ -24,5 +24,17 @@ describe('groupEditions', () => {
   it('keeps different artists apart and sorts the list year first', () => {
     const out = groupEditions([a(1, 'Same', 2019, false, 'A'), a(2, 'Same', 2026, false, 'B')], 2026);
     expect(out.map((x) => x.id)).toEqual([2, 1]);
+  });
+});
+
+import { mergeResults } from './itunes';
+describe('mergeResults', () => {
+  it('keeps Apple first and adds only MusicBrainz albums Apple lacks', () => {
+    const apple = [a(1, 'Big Record', 2026, false, 'Artist')];
+    const mb = [
+      { ...a(-1, 'Big Record (Deluxe)', 2026, false, 'Artist'), source: 'musicbrainz' as const, mbid: 'x' },
+      { ...a(-2, 'Tape Only', 2026, false, 'Artist'), source: 'musicbrainz' as const, mbid: 'y' },
+    ];
+    expect(mergeResults(apple, mb).map((r) => r.id)).toEqual([1, -2]);
   });
 });

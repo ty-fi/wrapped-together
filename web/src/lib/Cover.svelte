@@ -49,7 +49,8 @@
 
   const src = $derived(base ? artworkAt(base, px) : '');
   /** Rests as a dither (patchwork, chart rows, taste tiles, custom albums); otherwise rests as the photo. */
-  const restsAsDither = $derived(!base || dither || grid > 0 || hoverDevelop);
+  // A cover whose image fails (e.g. no Cover Art Archive front) falls back to the generated dither.
+  const restsAsDither = $derived(!base || failed || dither || grid > 0 || hoverDevelop);
   let refined = $state(false); // photo covers: the pixel refine-in has finished
   const showPhoto = $derived(
     !!base && !failed && (restsAsDither ? hoverDevelop && (active ?? hovering) : refined),

@@ -27,6 +27,11 @@ export function artworkBase(url: string): string {
 }
 
 export function artworkAt(base: string, size: number): string {
+  // Cover Art Archive only has 250, 500 and 1200: take the smallest that's big enough.
+  if (base.includes('coverartarchive.org')) {
+    const snapped = [250, 500, 1200].find((s) => s >= size) ?? 1200;
+    return base.replace('{w}', String(snapped));
+  }
   return base.replace('{w}', String(size)).replace('{h}', String(size));
 }
 
@@ -48,7 +53,7 @@ export function toAlbumRow(r: ItunesCollection): AlbumRow {
 export const MIN_ALBUMS = 5;
 export const MAX_ALBUMS = 10;
 
-export type ListItem = { id: number } | { custom: { artist: string; title: string } };
+export type ListItem = { id: number } | { mbid: string } | { custom: { artist: string; title: string } };
 
 /** Same normalisation as public.album_match_key in SQL. */
 export function matchKey(artist: string, title: string): string {
@@ -64,8 +69,12 @@ export function validateItems(items: unknown): string | null {
   const seen = new Set<string>();
   for (const it of items as Record<string, unknown>[]) {
     let key: string;
-    if (it && typeof it === 'object' && 'id' in it) {
-      if (!Number.isSafeInteger(it.id) || (it.id as number) <= 0) return 'Album ids must be positive integers.';
+    if (it && typeof it === 'object' && 'mbid' in it) {
+      if (typeof it.mbid !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(it.mbid)) return 'That MusicBrainz id looks wrong.';
+      key = `mb:${it.mbid}`;
+    } else if (it && typeof it === 'object' && 'id' in it) {
+      // > 0: an Apple Music album; < 0: one already saved here (custom or MusicBrainz).
+      if (!Number.isSafeInteger(it.id) || it.id === 0) return 'Album ids must be whole numbers.';
       key = `id:${it.id}`;
     } else if (it && typeof it === 'object' && it.custom && typeof it.custom === 'object') {
       const c = it.custom as Record<string, unknown>;
@@ -74,7 +83,7 @@ export function validateItems(items: unknown): string | null {
       if (!a || !t || a.length > 200 || t.length > 200) return 'Custom albums need an artist and a title (up to 200 characters).';
       key = `custom:${matchKey(a, t)}`;
     } else {
-      return 'Each item must be an album id or a custom album.';
+      return 'Each item must be an album id, a MusicBrainz id, or a custom album.';
     }
     if (seen.has(key)) return 'The same album is on the list twice.';
     seen.add(key);

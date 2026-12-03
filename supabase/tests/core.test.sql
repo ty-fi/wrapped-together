@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(36);
+select plan(39);
 
 -- Start from empty tables (the local seed is present); all of this rolls back.
 truncate public.list_save_log, public.list_items, public.lists, public.invites, public.albums, public.app_settings, public.profiles cascade;
@@ -111,6 +111,16 @@ select is(
   public.upsert_custom_album('00000000-0000-0000-0000-000000000001', '  local band ', 'Basement  Tapes!'),
   public.upsert_custom_album('00000000-0000-0000-0000-000000000002', 'Local Band', 'Basement Tapes'),
   'the same custom album typed differently resolves to one row');
+select ok(
+  public.upsert_external_album('musicbrainz', '15408c1f-f9ab-3d90-a9c3-0068465d1d76', 'Mount Eerie', 'The Microphones', '2002-12-12', null, 'https://musicbrainz.org/release-group/15408c1f-f9ab-3d90-a9c3-0068465d1d76') < 0,
+  'MusicBrainz albums get negative ids');
+select is(
+  public.upsert_external_album('musicbrainz', '15408c1f-f9ab-3d90-a9c3-0068465d1d76', 'Mount Eerie (corrected)', 'The Microphones', '2002-12-12', null, null),
+  (select id from public.albums where external_id = '15408c1f-f9ab-3d90-a9c3-0068465d1d76'),
+  'the same MusicBrainz album resolves to one row');
+select throws_ok(
+  $$ insert into public.albums (id, title, artist, source, external_id) values (-999, 'x', 'y', 'musicbrainz', 'not-a-uuid') $$,
+  '23514', null, 'MusicBrainz ids must be MBIDs');
 reset role;
 set local role authenticated;
 select pg_temp.login('00000000-0000-0000-0000-000000000002', 'b@example.com');

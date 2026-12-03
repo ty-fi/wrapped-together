@@ -27,7 +27,10 @@ describe('shared itunes helpers', () => {
     expect(validateItems([...five, { id: 1 }])).toMatch(/twice/);
     expect(validateItems([...five, { custom: { artist: 'A', title: 'B!' } }, { custom: { artist: ' a ', title: 'b' } }])).toMatch(/twice/);
     expect(validateItems([...five, { custom: { artist: '', title: 'B' } }])).toMatch(/artist and a title/);
-    expect(validateItems([1, 2, 3, 4, 5.5].map((id) => ({ id })))).toMatch(/positive integers/);
+    expect(validateItems([1, 2, 3, 4, 5.5].map((id) => ({ id })))).toMatch(/whole numbers/);
+    expect(validateItems([1, 2, 3, 4, -7].map((id) => ({ id })))).toBeNull(); // a saved custom or MusicBrainz album
+    expect(validateItems([1, 2, 3, 4, { mbid: '15408c1f-f9ab-3d90-a9c3-0068465d1d76' }].map((x) => (typeof x === 'number' ? { id: x } : x)))).toBeNull();
+    expect(validateItems([1, 2, 3, 4, { mbid: 'nope' }].map((x) => (typeof x === 'number' ? { id: x } : x)))).toMatch(/MusicBrainz/);
     expect(validateAlbumIds([1, 2, 3, 4, 5])).toBeNull();
   });
 

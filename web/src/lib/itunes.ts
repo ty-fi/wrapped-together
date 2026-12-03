@@ -1,13 +1,18 @@
 // Browser-side album search against the iTunes Search API (CORS: *).
 import { artworkBase, isAlbum, type ItunesCollection } from '../../../supabase/functions/_shared/itunes';
+import { caaBase } from '../../../supabase/functions/_shared/musicbrainz';
+import { hash } from './palette';
 
 export type SearchAlbum = {
   id: number;
   title: string;
   artist: string;
   year: number | null;
-  artwork_base: string;
+  artwork_base: string | null;
   explicit: boolean;
+  source: 'apple' | 'musicbrainz';
+  /** MusicBrainz release-group id (MusicBrainz results only). */
+  mbid?: string;
   editions: SearchAlbum[]; // other versions (deluxe, clean, remaster) grouped under this one
 };
 
@@ -29,6 +34,7 @@ function toSearchAlbum(r: ItunesCollection & { collectionExplicitness?: string }
     year: r.releaseDate ? Number(r.releaseDate.slice(0, 4)) : null,
     artwork_base: artworkBase(r.artworkUrl100!),
     explicit: r.collectionExplicitness === 'explicit',
+    source: 'apple',
     editions: [],
   };
 }
@@ -76,4 +82,54 @@ export async function searchAlbums(term: string, listYear: number, signal?: Abor
   const grouped = groupEditions(albums, listYear).slice(0, 15);
   cache.set(q, grouped);
   return grouped;
+}
+
+// ---------------------------------------------------------------------------
+// MusicBrainz (https://musicbrainz.org): a second catalogue, for what Apple lacks.
+// ---------------------------------------------------------------------------
+
+const mbCache = new Map<string, SearchAlbum[]>();
+
+/** A stable negative id for an unsaved MusicBrainz result (keys, selection). */
+const tempId = (mbid: string) => -(1e12 + (hash(mbid) % 1e9));
+
+export async function searchMusicBrainz(term: string, signal?: AbortSignal): Promise<SearchAlbum[]> {
+  const q = term.trim().toLowerCase();
+  if (q.length < 2) return [];
+  const hit = mbCache.get(q);
+  if (hit) return hit;
+  // Through our proxy: MusicBrainz throttles anonymous browser requests.
+  const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/search-musicbrainz?q=${encodeURIComponent(q)}`, {
+    signal,
+    headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY },
+  });
+  if (!res.ok) throw new Error(`musicbrainz search ${res.status}`);
+  const rows = (await res.json()) as { mbid: string; title: string; artist: string; date: string | null }[];
+  const out = rows.map<SearchAlbum>((r) => ({
+    id: tempId(r.mbid),
+    title: r.title,
+    artist: r.artist,
+    year: r.date ? Number(r.date.slice(0, 4)) : null,
+    artwork_base: caaBase(r.mbid), // may 404: covers fall back to a generated dither
+    explicit: false,
+    source: 'musicbrainz',
+    mbid: r.mbid,
+    editions: [],
+  }));
+  mbCache.set(q, out);
+  return out;
+}
+
+/** Apple first; then MusicBrainz albums Apple doesn't already have (same artist + title). */
+export function mergeResults(apple: SearchAlbum[], mb: SearchAlbum[], max = 20): SearchAlbum[] {
+  const key = (a: SearchAlbum) => `${a.artist.toLowerCase()}\u0000${normalizeTitle(a.title)}`;
+  const seen = new Set(apple.flatMap((a) => [a, ...a.editions]).map(key));
+  const extra: SearchAlbum[] = [];
+  for (const a of mb) {
+    const k = key(a);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    extra.push(a);
+  }
+  return [...apple, ...extra.slice(0, 8)].slice(0, max);
 }
