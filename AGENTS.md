@@ -1,0 +1,64 @@
+# Working on Wrapped Together
+
+Operating notes for anyone (human or agent) changing this repo. Read ARCHITECTURE.md for how it works; this file covers how to change it without breaking production.
+
+## Ship in this order
+
+Production is three systems that deploy separately: the Supabase database, the Supabase Edge Functions, and the web app (Cloudflare builds every push to `main`, usually live in about 2 minutes).
+
+1. **Migrations first:** `supabase db push --remote --yes`. The web code reads new columns as soon as it's live (for example, `profiles.links`); shipping the code first breaks every page that loads that table.
+2. **Functions second:** `supabase functions deploy <name> --yes`. The CLI refuses to deploy to production from an agent without an explicit yes, so ask the owner first.
+3. **Code last:** `git push`.
+
+Check after each step: query the live REST API with the publishable key, curl the function, and wait for the new bundle on `wrapped-together.pages.dev` (grep it for a new string).
+
+## Database
+
+- **Never edit an applied migration.** Add a new one.
+- **Grant privileges explicitly.** Hosted Supabase no longer grants table privileges to `anon` or `authenticated` by default; the local stack still does. A missing `grant select` once made every page fail in production while every local test passed. Every new table needs its grants (and revokes) in its migration, and `supabase/tests/core.test.sql` checks the important ones with `has_table_privilege`.
+- **Writes go through security-definer RPCs or the `save-list` function.** Tables have no write policies for `anon` or `authenticated`.
+- **Local quirks:** `supabase db query -f` can't run multi-statement files against the local stack (it works with `--remote`). Locally, pipe them through `docker exec -i <supabase_db_container> psql -U postgres`.
+
+## Production auth and config: never push `supabase/config.toml` whole
+
+`supabase/config.toml` is the **local** configuration. Pushing it would overwrite production settings such as email confirmations, MFA and pool sizes. To change one production setting:
+
+1. Make a temporary folder containing `supabase/config.toml` with only `project_id` and the keys to change (plus any files they reference, such as templates).
+2. `supabase config diff --workdir <dir> --remote=ydjsuchsmylgwegotwhq`: the counts must show only your intended `update`s (`remote_only` entries are left alone).
+3. `supabase config push --workdir <dir> --remote=ydjsuchsmylgwegotwhq --yes`, then diff again: `update` should be 0.
+
+This is how the auth URLs and the email template were set.
+
+**Email:** custom SMTP through Resend is on (sender "Wrapped Together"). Supabase only allows custom templates with custom SMTP. The template is `supabase/templates/sign-in.html`; its link is `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email`, verified in `session.svelte.ts`. If you change how sign-in is handled, keep the deployed site able to verify `token_hash` **before** pushing a template that relies on it.
+
+## External services
+
+- **iTunes:** search runs in the browser (CORS `*`). Lookups happen server-side in `save-list`. Don't trust client album data.
+- **MusicBrainz:** needs an identifying User-Agent and allows about 1 request per second per IP. Browsers can't set the User-Agent, so search goes through `search-musicbrainz`. Supabase's outbound IPs are shared, so occasional 503 "busy" answers are normal; both functions retry and back off. Don't add MusicBrainz calls in loops without spacing them.
+- **Cover Art Archive:** only sizes 250, 500 and 1200 (`artworkAt` snaps to them). Not every release group has a front cover.
+- **WXYC semantic index:** public API at explore.wxyc.org. Its PolyForm Noncommercial license is fine for this personal project; keep the credit (graph, footer, about page). Re-match everything with `node scripts/wxyc/backfill.ts > /tmp/w.sql && supabase db query --remote --yes -f /tmp/w.sql`.
+
+## Data on production right now
+
+- **Demo members:** 14 fake members (emails ending `@demo.wrapped-together.invalid`) were added for design review on 2026-12-03. **Remove them before beta testers arrive:** `supabase db query --remote --yes -f scripts/demo/remove_demo.sql`. To add them back: `scripts/demo/make_demo_sql.py`.
+- **Root:** the owner is @tyfi (`claim_root` only works for `app_settings.root_email`).
+- **Feedback and errors:** `supabase db query --remote "select at, handle, url, body from feedback order by at desc limit 20"` (and the same for `client_errors`).
+
+## Cloudflare
+
+Two Pages projects build from `main`: `wrapped-together` (current) and `our-top-ten` (old address, still accepted by Supabase auth). The old one can be deleted once nobody uses its URL. `web/wrangler.toml` names the project; both projects use root `web`, build `npm run build`, output `dist`.
+
+## Testing
+
+```bash
+cd web && npm test && npm run check && npm run build   # vitest, types, build
+supabase start && supabase db reset && supabase test db   # pgTAP (repo root)
+```
+
+- **Coverage:** 32 unit tests and 44 pgTAP tests as of 2026-12-03. The ranking maths is tested against the same fixture as the SQL views; keep them in sync.
+- **Browser checks:** we've used `playwright-core` with `channel: 'chrome'` from a scratch folder, signing in seeded users by putting a password-grant session in `localStorage` under `sb-127-auth-token`. The local seed's users all use password `localpass123`.
+- **Supabase CLI:** use version 3.5 or later. If `supabase start` fails pulling a PostgREST image, delete `supabase/.temp/rest-version` (it pins the hosted version, which may not exist as an image).
+
+## Design
+
+The impeccable skill and its design hook are installed for Claude Code (`.claude/`). The hook scans UI edits. DESIGN.md is the source of truth for the visual system; update it when you change a motif, token or component.

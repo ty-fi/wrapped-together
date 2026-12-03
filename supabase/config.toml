@@ -430,8 +430,8 @@ enabled = true
 [functions.save-list]
 verify_jwt = false
 
-# Branded sign-in emails (local). Production gets the same templates via a minimal
-# config push once wrapped-together.pages.dev is live (see docs/ARCHITECTURE.md §5).
+# Branded sign-in emails (local). Production has the same template, set by a
+# minimal config push (see AGENTS.md: never push this file whole).
 [auth.email.template.confirmation]
 subject = "Your Wrapped Together sign-in link"
 content_path = "./supabase/templates/sign-in.html"
