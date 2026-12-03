@@ -13,7 +13,7 @@ import {
 } from 'd3-force';
 import { select } from 'd3-selection';
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
-import { oklchToHex } from './colors';
+import { labToLch, oklchToHex, rgbToOklab } from './colors';
 import { groundColor, role } from './theme.svelte';
 
 export type GNode = SimulationNodeDatum & { id: string; handle: string; tile: HTMLCanvasElement | null; dist: number };
@@ -21,13 +21,24 @@ export type GNode = SimulationNodeDatum & { id: string; handle: string; tile: HT
 export type GLink = SimulationLinkDatum<GNode> & { kind: 'invite' | 'taste'; weight: number; shared: number };
 export type Layout = 'taste' | 'rings';
 
+// The graph sits on light paper (clarity first), so palette colours are darkened
+// enough to read on it: some palettes' edge colours are pale, chosen for a dark ground.
+function onPaper(hex: string, maxL = 0.55): string {
+  const n = parseInt(hex.slice(1), 16);
+  const { l, c, h } = labToLch(rgbToOklab((n >> 16) & 255, (n >> 8) & 255, n & 255));
+  return oklchToHex({ l: Math.min(l, maxL), c: Math.max(c, 0.06), h });
+}
+
 const COL = {
-  get ground() { return groundColor('loden-950'); },
-  get ring() { return groundColor('loden-800'); },
-  get ringOn() { return groundColor('loden-600'); },
+  get ground() { return groundColor('paper-50'); },
+  get ring() { return groundColor('paper-100'); },
+  get ringOn() { return groundColor('paper-300'); },
   taste: oklchToHex({ l: 0.7, c: 0.11, h: 62 }),
-  get label() { return groundColor('sage-200'); },
-  get dim() { return groundColor('loden-600'); },
+  get label() { return groundColor('paper-ink'); },
+  get halo() { return groundColor('paper-50'); },
+  get dim() { return groundColor('paper-300'); },
+  get invite() { return onPaper(role('edgeInvite')); },
+  get mark() { return onPaper(role('edgeTaste')); },
 };
 
 const DRAG_SLOP = 4; // px of movement before a press counts as a drag, not a tap
@@ -248,8 +259,8 @@ export class GraphView {
       const s = l.source as GNode, t = l.target as GNode;
       if (s.x == null || t.x == null) continue;
       const on = this.inCircle(s) && this.inCircle(t);
-      ctx.globalAlpha = on ? 0.75 : 0.2;
-      ctx.strokeStyle = role('edgeInvite');
+      ctx.globalAlpha = on ? 0.8 : 0.2;
+      ctx.strokeStyle = COL.invite;
       ctx.lineWidth = 1.5 / k;
       ctx.beginPath();
       ctx.moveTo(s.x, s.y!);
@@ -271,7 +282,7 @@ export class GraphView {
         ctx.fillRect(n.x - size / 2, n.y! - size / 2, size, size);
       }
       if (isCenter || n === this.hover || n === this.drag?.node) {
-        ctx.strokeStyle = role('edgeTaste');
+        ctx.strokeStyle = COL.mark;
         ctx.lineWidth = 2 / k;
         ctx.strokeRect(n.x - size / 2 - 3, n.y! - size / 2 - 3, size + 6, size + 6);
       }
@@ -287,6 +298,11 @@ export class GraphView {
       const show = n.id === this.center || n === this.hover || (this.inCircle(n) && inCount <= 24);
       if (!show) continue;
       const size = n.id === this.center ? 36 : 24;
+      // A paper-coloured halo keeps labels readable where they cross lines.
+      ctx.lineWidth = 3 / k;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = COL.halo;
+      ctx.strokeText(`@${n.handle}`, n.x, n.y! + size / 2 + 16 / k);
       ctx.fillStyle = COL.label;
       ctx.fillText(`@${n.handle}`, n.x, n.y! + size / 2 + 16 / k);
     }

@@ -81,6 +81,8 @@ function groundTint(): { h: number; c: number } {
 const STEPS = {
   'loden-950': [0.25, 1], 'loden-900': [0.29, 1.13], 'loden-800': [0.34, 1.27],
   'loden-600': [0.47, 1.73], 'loden-400': [0.64, 1.87], 'sage-200': [0.88, 1], 'sage-400': [0.74, 1.33],
+  // Paper: a light surface for the graph, where clarity matters more than mood.
+  'paper-50': [0.965, 0.35], 'paper-100': [0.93, 0.5], 'paper-300': [0.82, 0.9], 'paper-500': [0.6, 1.2], 'paper-ink': [0.27, 1.1],
 } as const;
 export type GroundStep = keyof typeof STEPS;
 

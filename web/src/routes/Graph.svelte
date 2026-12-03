@@ -76,6 +76,7 @@
   const circle = $derived(new Set([...dist].filter(([, d]) => d <= radius).map(([id]) => id)));
   // Circle charts rank one kind at a time.
   const CIRCLE_LABEL: Record<ListKind, string> = { albums: 'albums', songs: 'songs', artists: 'artists' };
+  const KIND_TAB: Record<ListKind, string> = { albums: 'Albums', songs: 'Songs', artists: 'Artists' };
   let circleKind = $state<ListKind>(TAB_ORDER[0]!);
   const circleData = $derived(world?.byKind[circleKind]);
   const withLists = $derived(world ? [...circle].filter((id) => circleData!.listsByUser.has(id)).length : 0);
@@ -177,24 +178,36 @@
     <p class="pad error-text">Couldn't load the graph. Reload in a minute.</p>
   {/if}
 
+  <div class="pad kinds">
+    <div class="tabs" role="tablist" aria-label="What to rank">
+      {#each TAB_ORDER as k (k)}
+        <button type="button" role="tab" aria-selected={circleKind === k} aria-controls="circle-panel" onclick={() => (circleKind = k)}>{KIND_TAB[k]}</button>
+      {/each}
+    </div>
+  </div>
+
   <div class="layout">
-    <div class="stage" bind:this={stage}>
-      <div class="layout-chips chips" role="radiogroup" aria-label="Layout">
-        <button type="button" role="radio" aria-checked={layout === 'taste'} onclick={() => (layout = 'taste')}>By taste</button>
-        <button type="button" role="radio" aria-checked={layout === 'rings'} onclick={() => (layout = 'rings')}>By steps</button>
+    <div class="stage">
+      <div class="view-tabs" role="tablist" aria-label="Arrange people">
+        <button type="button" role="tab" aria-selected={layout === 'taste'} onclick={() => (layout = 'taste')}>By taste</button>
+        <button type="button" role="tab" aria-selected={layout === 'rings'} onclick={() => (layout = 'rings')}>By steps</button>
+      </div>
+      <div class="canvas-wrap" bind:this={stage}>
+        <!-- Pointer-only view; the circle control and the list below carry the same information. -->
+        <canvas bind:this={canvas} aria-hidden="true"></canvas>
+        {#if hovered}<p class="hover" aria-hidden="true">@{hovered}</p>{/if}
       </div>
       {#if layout === 'taste' && hasWxyc}
-        <label class="wxyc">
-          <input type="checkbox" bind:checked={useWxyc} />
-          Count related artists, from the <a href="https://github.com/WXYC/semantic-index">WXYC semantic index</a>
-        </label>
+        <div class="stage-foot">
+          <label class="wxyc">
+            <input type="checkbox" bind:checked={useWxyc} />
+            <span>Count related artists, from the <a href="https://github.com/WXYC/semantic-index">WXYC semantic index</a></span>
+          </label>
+        </div>
       {/if}
-      <!-- Pointer-only view; the circle control and the list below carry the same information. -->
-      <canvas bind:this={canvas} aria-hidden="true"></canvas>
-      {#if hovered}<p class="hover" aria-hidden="true">@{hovered}</p>{/if}
     </div>
 
-    <aside class="sheet" aria-labelledby="circle-h">
+    <aside class="sheet" id="circle-panel" aria-labelledby="circle-h">
       {#if world && center}
         <div class="control">
           <h2 id="circle-h" class="line">
@@ -210,17 +223,16 @@
               <select bind:value={centerHandle}>
                 {#each world.members as m (m.id)}<option value={m.handle}>@{m.handle}</option>{/each}
               </select>
+            </label>,
+            counting
+            <label class="who">
+              <span class="visually-hidden">What counts as a step</span>
+              <select bind:value={via}>
+                <option value="invites">invites</option>
+                <option value="taste">invites and shared taste</option>
+              </select>
             </label>
           </h2>
-          <div class="chips" role="radiogroup" aria-label="What counts as a step">
-            <button type="button" role="radio" aria-checked={via === 'invites'} onclick={() => (via = 'invites')}>Invites</button>
-            <button type="button" role="radio" aria-checked={via === 'taste'} onclick={() => (via = 'taste')}>Invites + shared taste</button>
-          </div>
-          <div class="chips" role="radiogroup" aria-label="What to rank">
-            {#each TAB_ORDER as k (k)}
-              <button type="button" role="radio" aria-checked={circleKind === k} onclick={() => (circleKind = k)}>{CIRCLE_LABEL[k]}</button>
-            {/each}
-          </div>
           <p class="help-text">{circle.size} {circle.size === 1 ? 'person' : 'people'}, {withLists} with lists.{#if withLists > 0 && withLists < 3} One or two lists are driving this.{/if}</p>
         </div>
 
@@ -271,21 +283,39 @@
   }
   h1 { font-size: clamp(var(--step-44), 9vw, var(--step-72)); }
   .sub { color: var(--sage-400); max-width: 60ch; }
+  .kinds { padding-top: 0; padding-bottom: var(--s-4); }
+  .tabs { display: flex; gap: var(--s-1); border-bottom: 1px solid var(--loden-800); }
+  .tabs button {
+    background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+    padding: var(--s-2) var(--s-4); cursor: pointer;
+    font-family: var(--font-display); font-size: var(--step-28); color: var(--sage-400);
+  }
+  .tabs button:hover { color: var(--sage-200); }
+  .tabs button[aria-selected='true'] { color: var(--sage-200); border-bottom-color: var(--saddle); }
+  @media (max-width: 480px) { .tabs button { font-size: var(--step-20); padding: var(--s-2) var(--s-3); } }
   .layout { display: grid; }
   @media (min-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr) 420px; } }
-  .stage { position: relative; height: min(72vh, 720px); min-height: 380px; background: var(--loden-950); border-block: 1px solid var(--loden-800); }
-  canvas { display: block; touch-action: none; cursor: grab; }
-  .wxyc {
-    position: absolute; top: calc(var(--s-3) + 44px); left: var(--gutter); z-index: 1;
-    display: flex; gap: var(--s-2); align-items: center;
-    padding: var(--s-1) var(--s-3); border-radius: 999px; background: var(--loden-950);
-    font-size: var(--step-14); color: var(--sage-400); cursor: pointer;
+  /* The graph sits on light paper: clarity first, since the picture gets busy. */
+  .stage {
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+    height: min(72vh, 720px); min-height: 380px;
+    background: var(--paper-50); color: var(--paper-ink);
   }
-  .wxyc input { accent-color: var(--saddle); }
-  .layout-chips { position: absolute; top: var(--s-3); left: var(--gutter); z-index: 1; }
-  .layout-chips button { background: var(--loden-950); }
-  .layout-chips button[aria-checked='true'] { background: var(--sage-200); }
-  .hover { pointer-events: none; position: absolute; left: var(--s-4); bottom: var(--s-3); margin: 0; font-size: var(--step-14); color: var(--sage-400); }
+  .canvas-wrap { position: relative; min-height: 0; overflow: hidden; }
+  .view-tabs { display: flex; gap: var(--s-1); padding: 0 var(--gutter); border-bottom: 1px solid var(--paper-100); }
+  .view-tabs button {
+    background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+    min-height: 44px; padding: 0 var(--s-3); cursor: pointer;
+    font: 500 var(--step-14) var(--font-text); color: var(--paper-500);
+  }
+  .view-tabs button:hover { color: var(--paper-ink); }
+  .view-tabs button[aria-selected='true'] { color: var(--paper-ink); border-bottom-color: var(--saddle); }
+  .stage-foot { padding: var(--s-2) var(--gutter); border-top: 1px solid var(--paper-100); }
+  canvas { display: block; touch-action: none; cursor: grab; }
+  .wxyc { display: flex; gap: var(--s-2); align-items: center; min-height: 36px; font-size: var(--step-14); color: var(--paper-500); cursor: pointer; }
+  .wxyc input { accent-color: var(--saddle); width: 18px; height: 18px; margin: 0; flex: none; }
+  .wxyc a { color: var(--paper-ink); }
+  .hover { pointer-events: none; position: absolute; right: var(--s-4); top: var(--s-3); margin: 0; font-size: var(--step-14); color: var(--paper-500); }
   .sheet { background: var(--loden-900); padding: var(--s-6) var(--gutter); display: grid; gap: var(--s-6); align-content: start; }
   @media (min-width: 1000px) { .sheet { max-height: min(72vh, 720px); min-height: 380px; overflow-y: auto; padding: var(--s-6); } }
   .control { display: grid; gap: var(--s-4); }
@@ -301,14 +331,9 @@
   .who select {
     font: inherit; color: var(--saddle); background: transparent;
     border: 0; border-bottom: 2px solid var(--loden-600); padding: 0 var(--s-1); cursor: pointer; max-width: 100%;
+    field-sizing: content; /* as wide as the chosen option, where supported */
   }
   .who select:focus-visible { border-bottom-color: var(--saddle); }
-  .chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-  .chips button {
-    min-height: 36px; padding: 0 var(--s-4); border-radius: 999px; border: 1px solid var(--loden-600);
-    background: transparent; color: var(--sage-400); cursor: pointer; font-weight: 500; font-size: var(--step-14);
-  }
-  .chips button[aria-checked='true'] { background: var(--sage-200); color: var(--loden-950); border-color: var(--sage-200); }
   .ranked { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); }
   .ranked li { display: grid; grid-template-columns: 2rem 40px minmax(0, 1fr) auto; gap: var(--s-3); align-items: center; }
   .num { font-family: var(--font-display); font-size: var(--step-28); line-height: 1; text-align: right; color: var(--sage-400); }

@@ -217,6 +217,7 @@ The editor (`/me`) has a tab per kind, Artists, Songs, Albums, opening on Artist
 
 ## 8. Graph and circle charts (`/graph`)
 
+- **Surface and controls:** the graph sits on light paper (`--paper-*`, tinted from the ground) for clarity; palette edge colours are darkened to read on it (`onPaper` in `graph.ts`), and labels get a paper halo. Above it, Artists / Songs / Albums tabs pick what the circle chart ranks. On the stage, "By taste" / "By steps" tabs pick the layout, and the WXYC checkbox sits in a strip along the bottom (taste layout only). "What counts as a step" is a dropdown inside the sidebar's sentence ("Top artists within 2 of @x, counting invites").
 - **Rendering:** d3-force on a canvas, with d3-zoom (zoom only on the background). Nodes can be dragged; a press without movement is a tap. Nodes are dithered 12-cell tiles of each person's #1.
 - **Layouts** (`layout=` in the URL):
   - **By taste** (default): springs proportional to taste; charge and collision keep nodes apart.
