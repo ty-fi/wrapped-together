@@ -60,10 +60,15 @@ Deno.serve(async (req) => {
   const v = validateInvite(body, user.email);
   if ('error' in v) return json({ error: v.error }, 400);
 
-  const [{ data: profile }, { data: invite }] = await Promise.all([
+  const [{ data: profile, error: pErr }, { data: invite, error: iErr }] = await Promise.all([
     admin.from('profiles').select('handle').eq('id', user.id).maybeSingle(),
     admin.from('invites').select('code').eq('owner_id', user.id).maybeSingle(),
   ]);
+  // A failed lookup is our problem, not theirs: don't report it as "no handle".
+  if (pErr || iErr) {
+    console.error('profile/invite lookup failed', pErr ?? iErr);
+    return json({ error: "Couldn't look up your invite link. Try again in a moment, or copy your link." }, 500);
+  }
   if (!profile || !invite) return json({ error: 'Pick a handle first; then you get an invite link to send.' }, 403);
 
   // Claim sends (limits and once-a-week per address) before emailing anyone.

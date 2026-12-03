@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(60);
+select plan(62);
 
 -- Start from empty tables (the local seed is present); all of this rolls back.
 truncate public.invite_emails, public.list_save_log, public.list_items, public.lists, public.invites, public.albums, public.app_settings, public.profiles cascade;
@@ -194,6 +194,8 @@ select ok(has_table_privilege('anon', 'public.list_items', 'select'), 'anon can 
 select ok(has_table_privilege('anon', 'public.albums', 'select'), 'anon can select albums');
 select ok(has_table_privilege('authenticated', 'public.invites', 'select'), 'members can select invites (RLS limits rows)');
 select ok(not has_table_privilege('anon', 'public.invites', 'select'), 'anon cannot select invites');
+select ok(has_table_privilege('service_role', 'public.invites', 'select'), 'service role can read invites (send-invite)');
+select ok(has_table_privilege('service_role', 'public.profiles', 'select'), 'service role can read profiles (send-invite)');
 
 select * from finish();
 rollback;
