@@ -15,7 +15,7 @@
     </li>
     <li>
       <h2>Make your list</h2>
-      <p>Name your top 5 albums of the year (up to 10). If one isn't on Apple Music, use "Can't find it? Add it yourself." Reorder by dragging, then publish.</p>
+      <p>Name your top 5 albums, songs or artists of the year (up to 10 each; one list is enough). Use the tabs to switch. If something isn't there, use "Can't find it? Add it yourself." Reorder by dragging, then publish.</p>
     </li>
     <li>
       <h2>Share the poster</h2>

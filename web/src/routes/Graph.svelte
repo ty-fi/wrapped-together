@@ -10,7 +10,8 @@
   import { affinities, artistAffinities, distances, rankAlbums } from '../lib/ranking';
   import { navigate } from '../lib/router.svelte';
   import { session } from '../lib/session.svelte';
-  import { loadWorld, type World } from '../lib/world';
+  import { allItems, artistKeyOf, firstPick, loadWorld, type World } from '../lib/world';
+  import { LIST_KINDS, type ListKind } from '../../../supabase/functions/_shared/itunes';
 
   let { params }: { params: URLSearchParams } = $props();
 
@@ -39,13 +40,15 @@
       null,
   );
 
-  const taste = $derived(world ? affinities(world.items) : []); // ≥ 2 shared: counts as a step
-  const overlap = $derived(world ? affinities(world.items, 1) : []); // any overlap: pulls in the taste layout
+  // Taste counts every kind: shared albums, songs and artists (combined ids).
+  const everything = $derived(world ? allItems(world) : []);
+  const taste = $derived(world ? affinities(everything) : []); // ≥ 2 shared: counts as a step
+  const overlap = $derived(world ? affinities(everything, 1) : []); // any overlap: pulls in the taste layout
   const maxScore = $derived(Math.max(0.01, ...overlap.map((p) => p.score)));
   // WXYC: related artists count too (https://github.com/WXYC/semantic-index).
   let useWxyc = $state(p0.get('wxyc') !== 'off');
   const related = $derived(
-    world && useWxyc ? artistAffinities(world.items, (id) => world!.albums.get(id)?.artist.trim().toLowerCase(), world.wxyc) : [],
+    world && useWxyc ? artistAffinities(everything, (code) => artistKeyOf(world!, code), world.wxyc) : [],
   );
   const hasWxyc = $derived((world?.wxyc.size ?? 0) > 0);
   /** One weight per pair in 0..1: shared albums, blended with related artists when that's on. */
@@ -71,11 +74,15 @@
   const radius = $derived(Math.min(n, maxHop));
   const everyone = $derived(n >= maxHop);
   const circle = $derived(new Set([...dist].filter(([, d]) => d <= radius).map(([id]) => id)));
-  const withLists = $derived(world ? [...circle].filter((id) => world!.listsByUser.has(id)).length : 0);
+  // Circle charts rank one kind at a time.
+  const CIRCLE_LABEL: Record<ListKind, string> = { albums: 'albums', songs: 'songs', artists: 'artists' };
+  let circleKind = $state<ListKind>('albums');
+  const circleData = $derived(world?.byKind[circleKind]);
+  const withLists = $derived(world ? [...circle].filter((id) => circleData!.listsByUser.has(id)).length : 0);
 
-  const overall = $derived(world ? rankAlbums(world.items) : []);
+  const overall = $derived(circleData ? rankAlbums(circleData.items) : []);
   const overallPos = $derived(new Map(overall.map((r, i) => [r.album_id, i + 1])));
-  const ranked = $derived(world ? rankAlbums(world.items, (u) => circle.has(u)) : []);
+  const ranked = $derived(circleData ? rankAlbums(circleData.items, (u) => circle.has(u)) : []);
 
   const byHop = $derived.by(() => {
     if (!world) return [];
@@ -103,8 +110,7 @@
   async function tileFor(uid: string): Promise<HTMLCanvasElement | null> {
     const key = `${theme.id}|${theme.ground}|${uid}`;
     if (tiles.has(key)) return tiles.get(key)!;
-    const first = world?.listsByUser.get(uid)?.[0];
-    const album = first ? world?.albums.get(first) : null;
+    const album = world ? firstPick(world, uid) : null;
     if (!album) return tiles.set(key, null), null;
     try {
       const img = album.artwork_base ? await loadImage(artworkAt(album.artwork_base, 100)) : null;
@@ -192,7 +198,7 @@
       {#if world && center}
         <div class="control">
           <h2 id="circle-h" class="line">
-            Top albums within
+            Top {CIRCLE_LABEL[circleKind]} within
             <span class="stepper">
               <button type="button" aria-label="Fewer steps" disabled={radius <= 1} onclick={() => (n = Math.max(1, radius - 1))}>−</button>
               <output aria-live="polite">{everyone ? 'all' : radius}</output>
@@ -210,13 +216,18 @@
             <button type="button" role="radio" aria-checked={via === 'invites'} onclick={() => (via = 'invites')}>Invites</button>
             <button type="button" role="radio" aria-checked={via === 'taste'} onclick={() => (via = 'taste')}>Invites + shared taste</button>
           </div>
+          <div class="chips" role="radiogroup" aria-label="What to rank">
+            {#each LIST_KINDS as k (k)}
+              <button type="button" role="radio" aria-checked={circleKind === k} onclick={() => (circleKind = k)}>{CIRCLE_LABEL[k]}</button>
+            {/each}
+          </div>
           <p class="help-text">{circle.size} {circle.size === 1 ? 'person' : 'people'}, {withLists} with lists.{#if withLists > 0 && withLists < 3} One or two lists are driving this.{/if}</p>
         </div>
 
         {#if ranked.length}
           <ol class="ranked">
             {#each ranked.slice(0, shown) as r, i (r.album_id)}
-              {@const a = world.albums.get(r.album_id)!}
+              {@const a = circleData!.entries.get(r.album_id)!}
               {@const delta = overallPos.get(r.album_id)! - (i + 1)}
               <li>
                 <span class="num tabular" class:first={i === 0}>{i + 1}</span>

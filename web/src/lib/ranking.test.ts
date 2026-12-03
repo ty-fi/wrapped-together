@@ -71,3 +71,18 @@ describe('artist similarity (WXYC)', () => {
     expect(score('u', 'w')).toBe(0); // unrelated: dropped below minScore
   });
 });
+
+import { decodeEntry, encodeEntry } from './world';
+describe('combined entry ids', () => {
+  it('round-trips every kind, including negative ids, without collisions', () => {
+    const seen = new Set<number>();
+    for (const kind of ['albums', 'songs', 'artists'] as const) {
+      for (const id of [1, 2, 1097861387, -1, -2, -1000000000000]) {
+        const code = encodeEntry(kind, id);
+        expect(decodeEntry(code)).toEqual({ kind, id });
+        expect(seen.has(code)).toBe(false);
+        seen.add(code);
+      }
+    }
+  });
+});

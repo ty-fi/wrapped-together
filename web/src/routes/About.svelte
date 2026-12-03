@@ -17,18 +17,18 @@
   </section>
 
   <section>
-    <h2>Your list</h2>
-    <p>Name your top 5 albums of {LIST_YEAR}, up to 10. Albums come from Apple Music, plus <a href="https://musicbrainz.org">MusicBrainz</a> for what Apple doesn't carry, so everyone is pointing at the same record. If something isn't there (a tape, a Bandcamp-only release, your friend's band), add it by hand; it gets a generated cover, and anyone else who types the same artist and title lands on the same album.</p>
+    <h2>Your lists</h2>
+    <p>Name your top 5 of {LIST_YEAR}, up to 10, in any of three lists: albums, songs or artists. One list is enough to be in; post all three if you like. Entries come from Apple Music, plus <a href="https://musicbrainz.org">MusicBrainz</a> for what Apple doesn't carry, so everyone is pointing at the same record. If something isn't in either (a tape, a Bandcamp-only release, your friend's band), add it by hand; it gets a generated cover, and anyone else who types the same thing lands on the same entry.</p>
   </section>
 
   <section>
     <h2>The chart</h2>
-    <p>Each list hands out points: your #1 gets 10, your #2 gets 9, down to 1 point for a #10. Points add up across everyone. Ties go to the album on more lists, then the one with more #1s. A five-album list counts just as much per album as a ten-album one; it simply covers fewer albums.</p>
+    <p>There's a chart for each kind of list. Each list hands out points: your #1 gets 10, your #2 gets 9, down to 1 point for a #10. Points add up across everyone. Ties go to whatever is on more lists, then to the one with more #1s. A list of five counts just as much per entry as a list of ten; it simply covers fewer.</p>
   </section>
 
   <section>
     <h2>Taste and the graph</h2>
-    <p>Two people are close when their lists overlap, and closer still when they ranked the shared albums high. On top of that, the graph can count <em>related</em> artists, so two lists can be close without sharing a single album.</p>
+    <p>Two people are close when their lists overlap (albums, songs or artists), and closer still when they ranked what they share high. On top of that, the graph can count <em>related</em> artists, so two lists can be close without sharing a single album.</p>
     <p>Related artists come from the <a href="https://github.com/WXYC/semantic-index">WXYC semantic index</a>: 22 years of DJ sets on WXYC 89.3 FM, Chapel Hill's student-run freeform station, mined for which artists DJs keep playing back to back. When you save a list, your artists are looked up there. You can switch this off on the graph.</p>
     <p>"Top albums within n steps" re-runs the chart for just the people near someone: by invite links, or by invites plus shared taste.</p>
   </section>

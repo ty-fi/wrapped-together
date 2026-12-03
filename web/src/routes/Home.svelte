@@ -4,7 +4,7 @@
   import Cover from '../lib/Cover.svelte';
   import { coverSeed } from '../lib/customCover';
   import { rankAlbums } from '../lib/ranking';
-  import { loadWorld, type World } from '../lib/world';
+  import { firstPick, loadWorld, postedMembers, type World } from '../lib/world';
   import { session } from '../lib/session.svelte';
   import { LIST_YEAR } from '../lib/supabase';
 
@@ -12,15 +12,15 @@
   loadWorld().then((w) => (world = w), () => {});
 
   // Everyone's #1, as a patchwork. Few lists: cycle them so the field still fills.
+  // Each person's #1 from their first posted list (albums, then songs, then artists).
   const firsts = $derived.by(() => {
     if (!world) return [];
-    const ones = [...world.listsByUser.entries()]
-      .map(([uid, ids]) => ({ handle: world!.byId.get(uid)?.handle ?? '', album: world!.albums.get(ids[0]!)! }))
-      .filter((x) => x.album);
-    return ones; // each person's #1, once
+    return [...postedMembers(world)]
+      .map((uid) => ({ handle: world!.byId.get(uid)?.handle ?? '', album: firstPick(world!, uid)! }))
+      .filter((x) => x.album && x.handle);
   });
   const top = $derived(world ? rankAlbums(world.items).slice(0, 10) : []);
-  const lists = $derived(world?.listsByUser.size ?? 0);
+  const lists = $derived(world ? postedMembers(world).size : 0); // people who've posted anything
 
   // Background: the chart's #1, once the data is in (so it builds once, not grooves first).
   $effect(() => {
@@ -37,8 +37,8 @@
     <div class="band">
       <h1>Wrapped Together</h1>
       <p class="lede">
-        Everyone's favorite albums of the year, wrapped together into one chart.
-        {#if lists}{lists} {lists === 1 ? 'list' : 'lists'} in so far.{/if}
+        Everyone's favorite albums, songs and artists of the year, wrapped together into one chart.
+        {#if lists}{lists} {lists === 1 ? 'person' : 'people'} in so far.{/if}
         {#if !session.profile}It's invite only, so you'll need a friend's link.{/if}
       </p>
       {#if firsts.length}
@@ -48,7 +48,7 @@
             {#each firsts as f (f.handle)}
               <li>
                 <a href={`/u/${f.handle}`} title={`@${f.handle}: ${f.album.title}, ${f.album.artist}`}>
-                  <Cover base={f.album.artwork_base} seed={coverSeed(f.album)} px={100} alt={`@${f.handle}'s #1: ${f.album.title} by ${f.album.artist}`} />
+                  <Cover base={f.album.artwork_base} seed={coverSeed(f.album)} px={100} alt={`@${f.handle}'s #1: ${f.album.title}${f.album.artist ? ` by ${f.album.artist}` : ''}`} />
                 </a>
               </li>
             {/each}
@@ -72,7 +72,7 @@
           </li>
         {/each}
       </ol>
-      <p class="links"><a href="/chart">Full chart</a> <a href="/graph">Who's connected</a> {#if session.profile}<a href="/me">Your list</a>{/if}</p>
+      <p class="links"><a href="/chart">Full album chart</a> <a href="/chart?kind=songs">Songs</a> <a href="/chart?kind=artists">Artists</a> <a href="/graph">Who's connected</a> {#if session.profile}<a href="/me">Your lists</a>{/if}</p>
     </section>
   {:else if world}
     <section class="top">

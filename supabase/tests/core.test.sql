@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(44);
+select plan(52);
 
 -- Start from empty tables (the local seed is present); all of this rolls back.
 truncate public.list_save_log, public.list_items, public.lists, public.invites, public.albums, public.app_settings, public.profiles cascade;
@@ -75,7 +75,7 @@ select g, 'Album ' || g, 'Artist ' || g, 'https://example.com/{w}x{h}bb.jpg' fro
 set local role service_role;
 select throws_ok(
   $$ select public.replace_list('00000000-0000-0000-0000-000000000001', 2026::smallint, array[1,1,2,3,4,5,6,7,8,9]::bigint[]) $$,
-  '22023', 'need 5 to 10 distinct albums', 'duplicates rejected');
+  '22023', 'need 5 to 10 distinct entries', 'duplicates rejected');
 select lives_ok(
   $$ select public.replace_list('00000000-0000-0000-0000-000000000001', 2026::smallint, array[1,2,3,4,5,6,7,8,9,10]::bigint[]) $$,
   'owner list saved');
@@ -103,7 +103,7 @@ select lives_ok(
   'five albums is a valid list');
 select throws_ok(
   $$ select public.replace_list('00000000-0000-0000-0000-000000000002', 2027::smallint, array[1,2,3,4]::bigint[]) $$,
-  '22023', 'need 5 to 10 distinct albums', 'four albums rejected');
+  '22023', 'need 5 to 10 distinct entries', 'four albums rejected');
 select ok(
   public.upsert_custom_album('00000000-0000-0000-0000-000000000002', 'Local Band', 'Basement Tapes') < 0,
   'custom albums get negative ids');
@@ -139,6 +139,31 @@ select lives_ok($$ select public.set_profile_links('{"instagram": ""}') $$, 'emp
 set local role anon;
 select lives_ok($$ select public.submit_feedback('Could not sign in', 'me@example.com', '/me') $$, 'signed-out visitors can send feedback');
 reset role;
+
+-- Songs and artists lists --------------------------------------------------
+reset role;
+insert into public.tracks (id, title, artist, source) select 100 + g, 'Song ' || g, 'Artist ' || g, 'apple' from generate_series(1, 10) g;
+insert into public.artists (id, name, source) select 200 + g, 'Artist ' || g, 'apple' from generate_series(1, 10) g;
+set local role service_role;
+select lives_ok(
+  $$ select public.replace_list_kind('00000000-0000-0000-0000-000000000002', 2026::smallint, 'songs', array[101,102,103,104,105]::bigint[]) $$,
+  'a songs list saves alongside the albums list');
+select lives_ok(
+  $$ select public.replace_list_kind('00000000-0000-0000-0000-000000000002', 2026::smallint, 'artists', array[201,202,203,204,205,206]::bigint[]) $$,
+  'an artists list saves too');
+select is(
+  (select count(*)::int from public.lists where user_id = '00000000-0000-0000-0000-000000000002' and year = 2026),
+  3, 'one member, three lists');
+select throws_ok(
+  $$ select public.replace_list_kind('00000000-0000-0000-0000-000000000002', 2026::smallint, 'podcasts', array[1,2,3,4,5]::bigint[]) $$,
+  '22023', null, 'unknown kinds rejected');
+select ok(public.upsert_custom_track('00000000-0000-0000-0000-000000000002', 'Local Band', 'Basement Song') < 0, 'custom songs get negative ids');
+select is(public.upsert_custom_artist(null, '  local band! '), public.upsert_custom_artist(null, 'Local Band'), 'custom artists dedupe by normalised name');
+reset role;
+select is((select count(*)::int from public.album_ranking where year = 2026 and album_id is null), 0, 'album ranking ignores song and artist rows');
+select is(
+  (select count(*)::int from public.invite_preview((select code from public.invites where owner_id = '00000000-0000-0000-0000-000000000002'), 2026::smallint)),
+  1, 'invite preview returns one row when a member has several lists');
 
 -- Explicit privileges (hosted projects don't add these by default) ----------
 reset role;

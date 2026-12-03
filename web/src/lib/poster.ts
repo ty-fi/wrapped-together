@@ -206,6 +206,113 @@ export async function renderPoster(format: PosterFormat, handle: string, year: n
   return canvas;
 }
 
+// ---------------------------------------------------------------------------
+// Several lists on one poster (albums, songs, artists: whichever were checked)
+// ---------------------------------------------------------------------------
+
+export type PosterSection = { kind: 'albums' | 'songs' | 'artists'; entries: PosterAlbum[] };
+const SECTION_TITLE = { albums: 'Top albums', songs: 'Top songs', artists: 'Top artists' } as const;
+
+/** One section: the current layout. Several: the combined layout below. */
+export async function renderPosterFor(format: PosterFormat, handle: string, year: number, sections: PosterSection[], url: string) {
+  const usable = sections.filter((s) => s.entries.length > 0);
+  if (usable.length <= 1 || format === 'card') return renderPoster(format, handle, year, (usable[0] ?? sections[0]!).entries, url);
+  return renderCombined(format, handle, year, usable, url);
+}
+
+async function renderCombined(format: PosterFormat, handle: string, year: number, sections: PosterSection[], url: string) {
+  const [W, H] = SIZES[format];
+  const story = format === 'story';
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+  await fontsReady();
+  const ink = inkFor(handle);
+  const M = 48;
+
+  // Covers for every entry shown (photos; dither tiles for hand-added or art-less entries).
+  const load = (a: PosterAlbum, size: number): Promise<CoverSource> =>
+    a.artwork_base ? loadImage(artworkAt(a.artwork_base, size)).catch(() => ditherTile(null, coverSeed(a), 120, 24)) : Promise.resolve(ditherTile(null, coverSeed(a), 120, 24));
+  const lead = sections[0]!.entries[0]!;
+  const leadCover = await load(lead, 1200);
+
+  ctx.fillStyle = C.ground;
+  ctx.fillRect(0, 0, W, H);
+  ctx.textBaseline = 'alphabetic';
+
+  // 1. The headline #1 as a dithered field, then a title band.
+  const fieldH = story ? 640 : 360;
+  paintDitherField(ctx, lead.artwork_base ? leadCover : null, coverSeed(lead), ink, 0, 0, W, fieldH, { zoom: 1.15, ...hotQuadrant(leadCover) });
+  ctx.fillStyle = C.sage200;
+  ctx.font = `400 ${story ? 76 : 64}px ${DISPLAY}`;
+  ctx.fillText(fit(ctx, `@${handle}`, W - 2 * M), M, fieldH + (story ? 100 : 84));
+  ctx.fillStyle = C.sage400;
+  ctx.font = `500 ${story ? 30 : 26}px ${TEXT}`;
+  ctx.fillText(`My ${year}, wrapped`, M, fieldH + (story ? 146 : 124));
+
+  // 2. One column per list.
+  const footH = story ? 210 : 190;
+  const footTop = (story ? H - 250 : H) - footH;
+  const top = fieldH + (story ? 200 : 168);
+  const gap = 32;
+  const colW = (W - 2 * M - gap * (sections.length - 1)) / sections.length;
+  const head = story ? 52 : 46;
+  const rowH = story ? 84 : 74;
+  const cover = rowH - 18;
+  const rows = Math.max(1, Math.floor((footTop - 24 - top - head) / rowH));
+  for (const [ci, sec] of sections.entries()) {
+    const x = M + ci * (colW + gap);
+    ctx.fillStyle = C.saddle;
+    ctx.font = `400 ${story ? 36 : 32}px ${DISPLAY}`;
+    ctx.fillText(SECTION_TITLE[sec.kind], x, top + head - 18);
+    const shown = sec.entries.slice(0, Math.min(10, rows));
+    const covers = await Promise.all(shown.map((a) => load(a, 300)));
+    shown.forEach((a, i) => {
+      const y = top + head + i * rowH;
+      ctx.fillStyle = C.sage400;
+      ctx.font = `400 ${Math.round(cover * 0.62)}px ${DISPLAY}`;
+      ctx.textAlign = 'right';
+      ctx.fillText(String(i + 1), x + 34, y + cover - 8);
+      ctx.textAlign = 'left';
+      ctx.imageSmoothingEnabled = covers[i] instanceof HTMLImageElement;
+      ctx.drawImage(covers[i]!, x + 42, y, cover, cover);
+      ctx.imageSmoothingEnabled = true;
+      const tx = x + 42 + cover + 12;
+      const tw = x + colW - tx;
+      ctx.fillStyle = C.sage200;
+      ctx.font = `700 ${story ? 22 : 19}px ${TEXT}`;
+      ctx.fillText(fit(ctx, a.title, tw), tx, y + cover / 2 - (a.artist ? 2 : -6));
+      if (a.artist) {
+        ctx.fillStyle = C.sage400;
+        ctx.font = `500 ${story ? 18 : 16}px ${TEXT}`;
+        ctx.fillText(fit(ctx, a.artist, tw), tx, y + cover / 2 + 20);
+      }
+    });
+  }
+
+  // 3. Footer: QR and what it does (same as the single-list poster).
+  ctx.fillStyle = C.band;
+  ctx.fillRect(0, footTop, W, footH);
+  const qrSize = footH - 48;
+  const qy = footTop + 24;
+  ctx.drawImage(await qr(url, qrSize), M, qy, qrSize, qrSize);
+  const fx = M + qrSize + 32;
+  const fw = W - fx - M;
+  ctx.fillStyle = C.sage200;
+  ctx.font = `400 ${story ? 44 : 40}px ${DISPLAY}`;
+  ctx.fillText(fit(ctx, `@${handle}`, fw), fx, qy + 38);
+  ctx.fillStyle = C.sage400;
+  ctx.font = `500 ${story ? 22 : 20}px ${TEXT}`;
+  ctx.fillText(`My ${year}, wrapped together with friends.`, fx, qy + 74);
+  ctx.fillStyle = C.sage200;
+  ctx.font = `700 ${story ? 22 : 20}px ${TEXT}`;
+  wrap(ctx, 'Scan to make your own list: this opens my invite to Wrapped Together.', fw, 2).forEach((l, i) =>
+    ctx.fillText(l, fx, qy + 112 + i * (story ? 30 : 28)),
+  );
+  return canvas;
+}
+
 export function toBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('export failed'))), 'image/png'));
 }

@@ -4,7 +4,7 @@
   import Cover from './Cover.svelte';
   import { coverSeed } from './customCover';
   import Icon from './Icon.svelte';
-  import { draft, move, remove, SLOTS } from './draft.svelte';
+  import { cur, move, remove, SLOTS } from './draft.svelte';
   import { prefersReducedMotion } from './mosaic';
 
   let { onpickslot, fresh, target }: { onpickslot: (i: number) => void; fresh: Set<number>; target: number } = $props();
@@ -13,13 +13,13 @@
   let drag = $state<{ from: number; over: number; dy: number; startY: number; mids: number[] } | null>(null);
   let announce = $state('');
 
-  const items = $derived(draft.slots.map((s, i) => ({ s, key: s ? `a${s.id}` : `e${i}`, i })));
+  const items = $derived(cur().slots.map((s, i) => ({ s, key: s ? `a${s.id}` : `e${i}`, i })));
   const flipMs = $derived(prefersReducedMotion() ? 0 : 200);
 
   function moveAndFocus(from: number, to: number) {
     if (to < 0 || to >= SLOTS) return;
     move(from, to);
-    const s = draft.slots[to];
+    const s = cur().slots[to];
     announce = s ? `${s.title} moved to number ${to + 1}` : '';
     requestAnimationFrame(() => (listEl?.querySelectorAll<HTMLElement>('li')[to]?.querySelector('.row') as HTMLElement | null)?.focus());
   }

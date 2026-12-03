@@ -5,7 +5,8 @@
   import { coverSeed } from '../lib/customCover';
   import { dyeGradient } from '../lib/colors';
   import { affinities } from '../lib/ranking';
-  import { loadWorld, type World } from '../lib/world';
+  import { allItems, decodeEntry, loadWorld, type Entry, type World } from '../lib/world';
+  import { LIST_KINDS, type ListKind } from '../../../supabase/functions/_shared/itunes';
   import { session } from '../lib/session.svelte';
   import { LIST_YEAR } from '../lib/supabase';
   import PosterBuilder from '../lib/PosterBuilder.svelte';
@@ -22,7 +23,18 @@
   });
 
   const member = $derived(world?.byHandle.get(handle) ?? null);
-  const list = $derived(member && world ? (world.listsByUser.get(member.id) ?? []).map((id) => world!.albums.get(id)!) : []);
+  const HEADING: Record<ListKind, string> = { albums: 'Albums', songs: 'Songs', artists: 'Artists' };
+  /** Each list this person has posted, albums first. */
+  const lists = $derived(
+    member && world
+      ? LIST_KINDS.map((kind) => ({
+          kind,
+          entries: (world!.byKind[kind].listsByUser.get(member.id) ?? []).map((id) => world!.byKind[kind].entries.get(id)!).filter(Boolean) as Entry[],
+        })).filter((l) => l.entries.length > 0)
+      : [],
+  );
+  /** The headline list: their first posted one. Its #1 leads the page. */
+  const list = $derived(lists[0]?.entries ?? []);
   const inviter = $derived(member?.referred_by && world ? world.byId.get(member.referred_by) : null);
   const invited = $derived(member && world ? world.members.filter((m) => m.referred_by === member.id) : []);
   const isMe = $derived(!!member && session.profile?.id === member.id);
@@ -38,17 +50,27 @@
   );
   const gradient = $derived(dyeGradient(list.slice(0, 3).map((a) => a.colors?.[0]).filter((c) => !!c)));
 
+  // Closest taste across albums, songs and artists (shared entries of any kind).
   const matches = $derived.by(() => {
     if (!member || !world) return [];
-    return affinities(world.items, 1)
+    return affinities(allItems(world), 1)
       .filter((p) => p.a === member.id || p.b === member.id)
       .slice(0, 3)
       .map((p) => {
         const other = world!.byId.get(p.a === member.id ? p.b : p.a)!;
-        const mine = world!.listsByUser.get(member.id) ?? [];
-        const theirs = world!.listsByUser.get(other.id) ?? [];
         const shared = p.albums
-          .map((id) => ({ album: world!.albums.get(id)!, mine: mine.indexOf(id) + 1, theirs: theirs.indexOf(id) + 1 }))
+          .map((code) => {
+            const { kind, id } = decodeEntry(code);
+            const k = world!.byKind[kind];
+            return {
+              key: code,
+              album: k.entries.get(id)!,
+              kind,
+              mine: (k.listsByUser.get(member.id) ?? []).indexOf(id) + 1,
+              theirs: (k.listsByUser.get(other.id) ?? []).indexOf(id) + 1,
+            };
+          })
+          .filter((x) => x.album)
           .sort((x, y) => x.mine - y.mine);
         return { other, shared, score: p.score };
       });
@@ -100,16 +122,18 @@
     {#if !list.length}
       <section class="pad">
         <p class="sub">{isMe ? "You haven't posted a list yet." : `@${member.handle} hasn't posted a list yet.`}</p>
-        {#if isMe}<a class="btn btn-primary" href="/me">Pick your albums</a>{/if}
+        {#if isMe}<a class="btn btn-primary" href="/me">Make your first list</a>{/if}
       </section>
     {:else}
       <div class="body">
-      <section class="list" aria-label={`@${member.handle}'s albums of ${LIST_YEAR}`}>
+      <div class="lists">
+      <section class="list" aria-label={`@${member.handle}'s ${HEADING[lists[0]!.kind].toLowerCase()} of ${LIST_YEAR}`}>
+        {#if lists.length > 1}<h2 class="kind">{HEADING[lists[0]!.kind]}</h2>{/if}
         <div class="first">
           <span class="bignum" aria-hidden="true">1</span>
           <div>
             <p class="t1">{list[0]!.title}</p>
-            <p class="a1">{list[0]!.artist}</p>
+            {#if list[0]!.artist}<p class="a1">{list[0]!.artist}</p>{/if}
           </div>
         </div>
         <ol start="2">
@@ -119,12 +143,30 @@
               <div class="art"><Cover base={a.artwork_base} seed={coverSeed(a)} px={200} alt="" /></div>
               <div class="m">
                 <span class="title">{a.title}</span>
-                <span class="artist">{a.artist}</span>
+                {#if a.artist}<span class="artist">{a.artist}</span>{/if}
               </div>
             </li>
           {/each}
         </ol>
       </section>
+      {#each lists.slice(1) as l (l.kind)}
+        <section class="list more" aria-label={`@${member.handle}'s ${HEADING[l.kind].toLowerCase()} of ${LIST_YEAR}`}>
+          <h2 class="kind">{HEADING[l.kind]}</h2>
+          <ol>
+            {#each l.entries as a, i (a.id)}
+              <li>
+                <span class="num tabular" class:first-num={i === 0} aria-hidden="true">{i + 1}</span>
+                <div class="art"><Cover base={a.artwork_base} seed={coverSeed(a)} px={200} alt="" /></div>
+                <div class="m">
+                  <span class="title">{a.title}</span>
+                  {#if a.artist}<span class="artist">{a.artist}</span>{/if}
+                </div>
+              </li>
+            {/each}
+          </ol>
+        </section>
+      {/each}
+      </div>
 
       <div class="side">
       {#if matches.length}
@@ -135,9 +177,9 @@
               <li>
                 <p class="who"><a href={`/u/${m.other.handle}`}>@{m.other.handle}</a> <span>shares {m.shared.length}</span></p>
                 <div class="shared">
-                  {#each m.shared as s (s.album.id)}
+                  {#each m.shared as s (s.key)}
                     <figure>
-                      <Cover base={s.album.artwork_base} seed={coverSeed(s.album)} px={200} dither hoverDevelop alt={`${s.album.title} by ${s.album.artist}`} />
+                      <Cover base={s.album.artwork_base} seed={coverSeed(s.album)} px={200} dither hoverDevelop alt={s.album.artist ? `${s.album.title} by ${s.album.artist}` : s.album.title} />
                       <figcaption class="tabular">#{s.mine} · #{s.theirs}</figcaption>
                     </figure>
                   {/each}
@@ -158,7 +200,7 @@
       </div>
 
       {#if isMe}
-        <section class="pad"><PosterBuilder {member} albums={list} /></section>
+        <section class="pad"><PosterBuilder {member} {lists} /></section>
       {/if}
     {/if}
   </main>
@@ -208,7 +250,10 @@
     display: grid; gap: var(--s-12);
   }
   @media (min-width: 960px) { .body { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; } }
-  .list, .side, .taste, .invited { display: grid; gap: var(--s-6); align-content: start; }
+  .list, .side, .taste, .invited, .lists { display: grid; gap: var(--s-6); align-content: start; }
+  .lists { gap: var(--s-12); }
+  .kind { font-size: var(--step-28); }
+  .first-num { color: var(--saddle); }
   .side { gap: var(--s-12); }
   .first { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-4); align-items: end; }
   .bignum { font-family: var(--font-display); font-size: var(--step-120); line-height: 0.75; color: var(--saddle); }

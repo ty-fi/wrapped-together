@@ -1,16 +1,19 @@
 <script lang="ts">
   // ARIA combobox over the iTunes catalogue. Picking a result calls onpick.
   import { artworkAt } from '../../../supabase/functions/_shared/itunes';
-  import { mergeResults, searchAlbums, searchMusicBrainz, type SearchAlbum } from './itunes';
+  import { mergeResults, searchApple, searchMusicBrainz, type SearchAlbum } from './itunes';
+  import type { ListKind } from '../../../supabase/functions/_shared/itunes';
   import { LIST_YEAR } from './supabase';
 
   let {
+    kind = 'albums' as ListKind,
     onpick,
     oncustom,
     pickedIds,
     targetLabel,
     input = $bindable(null),
   }: {
+    kind?: ListKind;
     onpick: (a: SearchAlbum) => void;
     oncustom: (artist: string, title: string) => void;
     pickedIds: Set<number>;
@@ -61,7 +64,7 @@
     mbStatus = 'loading';
     timer = setTimeout(() => {
       controller = new AbortController();
-      searchAlbums(q, LIST_YEAR, controller.signal).then(
+      searchApple(kind, q, LIST_YEAR, controller.signal).then(
         (r) => {
           if (q !== term) return;
           apple = r;
@@ -77,7 +80,7 @@
     }, 250);
     mbTimer = setTimeout(() => {
       mbController = new AbortController();
-      searchMusicBrainz(q, mbController.signal).then(
+      searchMusicBrainz(q, mbController.signal, kind).then(
         (r) => {
           if (q !== term) return;
           mb = r;
@@ -96,7 +99,8 @@
   let adding = $state(false);
   let customArtist = $state('');
   let customTitle = $state('');
-  const customValid = $derived(customArtist.trim().length > 0 && customTitle.trim().length > 0);
+  const customValid = $derived(customTitle.trim().length > 0 && (kind === 'artists' || customArtist.trim().length > 0));
+  const thing = $derived(kind === 'songs' ? 'Song' : kind === 'artists' ? 'Artist' : 'Album');
 
   function openCustom() {
     adding = true;
@@ -106,7 +110,8 @@
   function submitCustom(e: SubmitEvent) {
     e.preventDefault();
     if (!customValid) return;
-    oncustom(customArtist.slice(0, 200), customTitle.slice(0, 200));
+    // Artists: the name goes in `title` (and `artist` stays empty).
+    oncustom(kind === 'artists' ? '' : customArtist.slice(0, 200), customTitle.slice(0, 200));
     customArtist = '';
     customTitle = '';
     adding = false;
@@ -156,7 +161,7 @@
     role="combobox"
     autocomplete="off"
     spellcheck="false"
-    placeholder="Album or artist"
+    placeholder={kind === 'songs' ? 'Song or artist' : kind === 'artists' ? 'Artist' : 'Album or artist'}
     aria-autocomplete="list"
     aria-controls="album-results"
     aria-expanded={open && results.length > 0}
@@ -174,7 +179,7 @@
   </p>
 
   {#if open && results.length}
-    <ul id="album-results" role="listbox" aria-label="Albums">
+    <ul id="album-results" role="listbox" aria-label={`${thing}s`}>
       {#each results as r (r.id)}
         {@const taken = pickedIds.has(r.id)}
         {@const idx = options.indexOf(r)}
@@ -242,10 +247,12 @@
 
   {#if adding}
     <form class="custom" onsubmit={submitCustom}>
-      <p class="help-text">Not on Apple Music? Add it by hand. It gets a generated cover.</p>
-      <label class="field-label" for="custom-artist">Artist</label>
-      <input id="custom-artist" class="input" maxlength="200" autocomplete="off" bind:value={customArtist} />
-      <label class="field-label" for="custom-title">Album</label>
+      <p class="help-text">Not on Apple Music or MusicBrainz? Add it by hand. It gets a generated cover.</p>
+      {#if kind !== 'artists'}
+        <label class="field-label" for="custom-artist">Artist</label>
+        <input id="custom-artist" class="input" maxlength="200" autocomplete="off" bind:value={customArtist} />
+      {/if}
+      <label class="field-label" for="custom-title">{kind === 'artists' ? 'Artist name' : thing}</label>
       <input id="custom-title" class="input" maxlength="200" autocomplete="off" bind:value={customTitle} />
       <div class="custom-actions">
         <button class="btn btn-primary" type="submit" disabled={!customValid}>Add to list</button>

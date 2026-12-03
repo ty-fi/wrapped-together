@@ -42,13 +42,29 @@ export function mbDate(d?: string): string | null {
 
 export const mbUrl = (mbid: string) => `https://musicbrainz.org/release-group/${mbid}`;
 
+export type MbSearchType = 'release-group' | 'recording' | 'artist';
+
+const clean = (q: string) => q.replace(/[+\-&|!(){}[\]^"~*?:\\/]/g, ' ').replace(/\s+/g, ' ').trim();
+
 /**
- * Albums and EPs, ranking exact artist-name matches first, then exact titles, then
- * loose matches. (A plain query mostly matches titles, so "big thief" found
- * albums named "Thief" before Big Thief's.) Lucene syntax is stripped from input.
+ * MusicBrainz search queries. Exact artist and title matches rank first (a plain
+ * query mostly matches titles, so "big thief" found albums named "Thief");
+ * Lucene syntax is stripped from input.
  */
-export function buildQuery(q: string): string {
-  const t = q.replace(/[+\-&|!(){}[\]^"~*?:\\/]/g, ' ').replace(/\s+/g, ' ').trim();
+export function buildQuery(q: string, type: MbSearchType = 'release-group'): string {
+  const t = clean(q);
+  if (type === 'artist') return `artist:"${t}"^4 OR alias:"${t}"^2 OR (${t})`;
+  if (type === 'recording') return `(artist:"${t}"^3 OR recording:"${t}"^3 OR (${t})) AND video:false`;
   return `(artist:"${t}"^4 OR releasegroup:"${t}"^2 OR (${t})) AND primarytype:(album OR ep)`;
 }
 
+export type MbRecording = {
+  id: string;
+  title: string;
+  score?: number;
+  'artist-credit'?: { name: string; joinphrase?: string }[];
+  'first-release-date'?: string;
+  releases?: { id: string; title: string; 'release-group'?: { id: string; 'primary-type'?: string } }[];
+};
+
+export type MbArtist = { id: string; name: string; score?: number; disambiguation?: string; country?: string; type?: string };

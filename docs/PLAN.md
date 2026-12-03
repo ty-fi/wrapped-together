@@ -6,16 +6,16 @@ Updated 2026-12-03. The site is live at https://wrapped-together.pages.dev and i
 
 | Area | What's there |
 |---|---|
-| Foundations | Repo `ty-fi/wrapped-together`; Cloudflare Pages from `main`; Supabase project with 7 migrations; Resend SMTP with a branded sign-in email |
+| Foundations | Repo `ty-fi/wrapped-together`; Cloudflare Pages from `main`; Supabase project with 8 migrations; Resend SMTP with a branded sign-in email |
 | Joining | Invite links, invite landing with the inviter's #1, email links that work in any browser, handle claim, root claim for the owner, recovery from joining in another tab |
-| Lists | 5–10 albums; search across Apple Music and MusicBrainz; hand-added albums; drag and keyboard reordering; drafts survive reloads; server-verified saves |
+| Lists | Albums, songs and artists, each 5–10 entries (any one list counts); search across Apple Music and MusicBrainz; hand-added albums; drag and keyboard reordering; drafts survive reloads; server-verified saves |
 | Pages | Home patchwork and chart preview, person pages with links and closest taste, "Our 2026, wrapped" chart, graph with circle charts, how it works, beta checklist, not found |
-| Sharing | Feed and story posters with a QR invite code; a link card; per-person link previews for `/i/` and `/u/` links |
+| Sharing | Feed and story posters (pick which lists go on them) with a QR invite code; a link card; per-person link previews for `/i/` and `/u/` links |
 | Taste | Shared albums plus WXYC related artists (fuzzy matched, cached, backfilled); a taste-weighted graph layout |
 | Design | Dither system, pixel refine-in, gradual muted background, four NatParksPalettes palettes, three grounds, triangle-shows style footer |
 | Beta tools | Feedback form, automatic error capture, GitHub issue form, demo-data scripts |
 | Profiles | Optional Instagram, Bluesky, Last.fm, Rate Your Music, Bandcamp and website links |
-| Tests | 32 unit tests (vitest), 44 database tests (pgTAP), browser runs of each main flow against the local stack |
+| Tests | 34 unit tests (vitest), 52 database tests (pgTAP), browser runs of each main flow against the local stack |
 
 ## Before beta testers arrive
 

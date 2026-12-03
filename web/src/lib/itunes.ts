@@ -1,10 +1,13 @@
-// Browser-side album search against the iTunes Search API (CORS: *).
-import { artworkBase, isAlbum, type ItunesCollection } from '../../../supabase/functions/_shared/itunes';
+// Browser-side search: albums, songs and artists from the iTunes Search API (CORS: *),
+// plus MusicBrainz through our proxy (see searchMusicBrainz).
+import { artworkBase, isAlbum, isArtist, isSong, type ItunesArtist, type ItunesCollection, type ItunesTrack, type ListKind } from '../../../supabase/functions/_shared/itunes';
 import { caaBase } from '../../../supabase/functions/_shared/musicbrainz';
 import { hash } from './palette';
 
+/** A search result of any kind. For artists, `title` is the name and `artist` a note (genre, place). */
 export type SearchAlbum = {
   id: number;
+  kind?: ListKind; // undefined = albums (older call sites)
   title: string;
   artist: string;
   year: number | null;
@@ -93,43 +96,136 @@ const mbCache = new Map<string, SearchAlbum[]>();
 /** A stable negative id for an unsaved MusicBrainz result (keys, selection). */
 const tempId = (mbid: string) => -(1e12 + (hash(mbid) % 1e9));
 
-export async function searchMusicBrainz(term: string, signal?: AbortSignal): Promise<SearchAlbum[]> {
+export async function searchMusicBrainz(term: string, signal?: AbortSignal, kind: ListKind = 'albums'): Promise<SearchAlbum[]> {
   const q = term.trim().toLowerCase();
   if (q.length < 2) return [];
-  const hit = mbCache.get(q);
+  const cacheKey = `${kind}|${q}`;
+  const hit = mbCache.get(cacheKey);
   if (hit) return hit;
+  const type = kind === 'songs' ? 'recording' : kind === 'artists' ? 'artist' : 'release-group';
   // Through our proxy: MusicBrainz throttles anonymous browser requests.
-  const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/search-musicbrainz?q=${encodeURIComponent(q)}`, {
+  const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/search-musicbrainz?type=${type}&q=${encodeURIComponent(q)}`, {
     signal,
     headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY },
   });
   if (!res.ok) throw new Error(`musicbrainz search ${res.status}`);
-  const rows = (await res.json()) as { mbid: string; title: string; artist: string; date: string | null }[];
+  type Row = { mbid: string; title?: string; name?: string; artist?: string; note?: string | null; date?: string | null; rg?: string | null };
+  const rows = (await res.json()) as Row[];
   const out = rows.map<SearchAlbum>((r) => ({
     id: tempId(r.mbid),
-    title: r.title,
-    artist: r.artist,
+    kind,
+    title: kind === 'artists' ? r.name ?? '' : r.title ?? '',
+    artist: kind === 'artists' ? r.note ?? '' : r.artist ?? '',
     year: r.date ? Number(r.date.slice(0, 4)) : null,
-    artwork_base: caaBase(r.mbid), // may 404: covers fall back to a generated dither
+    // Albums: their own cover; songs: their album's; artists: none (a generated dither).
+    artwork_base: kind === 'albums' ? caaBase(r.mbid) : kind === 'songs' && r.rg ? caaBase(r.rg) : null,
     explicit: false,
     source: 'musicbrainz',
     mbid: r.mbid,
     editions: [],
   }));
-  mbCache.set(q, out);
+  mbCache.set(cacheKey, out);
   return out;
 }
 
-/** Apple first; then MusicBrainz albums Apple doesn't already have (same artist + title). */
+const resultKey = (a: SearchAlbum) =>
+  a.kind === 'artists' ? normalizeTitle(a.title) : `${a.artist.toLowerCase()}\u0000${normalizeTitle(a.title)}`;
+
+/** Apple first; then MusicBrainz results Apple doesn't already have (same artist + title, or same name). */
 export function mergeResults(apple: SearchAlbum[], mb: SearchAlbum[], max = 20): SearchAlbum[] {
-  const key = (a: SearchAlbum) => `${a.artist.toLowerCase()}\u0000${normalizeTitle(a.title)}`;
-  const seen = new Set(apple.flatMap((a) => [a, ...a.editions]).map(key));
+  const seen = new Set(apple.flatMap((a) => [a, ...a.editions]).map(resultKey));
   const extra: SearchAlbum[] = [];
   for (const a of mb) {
-    const k = key(a);
+    const k = resultKey(a);
     if (seen.has(k)) continue;
     seen.add(k);
     extra.push(a);
   }
   return [...apple, ...extra.slice(0, 8)].slice(0, max);
+}
+
+// ---------------------------------------------------------------------------
+// Songs and artists (Apple)
+// ---------------------------------------------------------------------------
+
+const songCache = new Map<string, SearchAlbum[]>();
+const artistCache = new Map<string, SearchAlbum[]>();
+
+async function itunes(params: Record<string, string>, signal?: AbortSignal) {
+  const url = new URL('https://itunes.apple.com/search');
+  url.search = new URLSearchParams({ ...params, country: 'US' }).toString();
+  const res = await fetch(url, { signal });
+  if (!res.ok) throw new Error(`search failed: ${res.status}`);
+  return ((await res.json()) as { results?: Record<string, unknown>[] }).results ?? [];
+}
+
+const COVER_NOISE = /\b(karaoke|tribute|originally performed|in the style of|cover|instrumental|piano version|string (quartet|orchestra)|lullaby|8-bit)\b/i;
+const words = (x: string) => normalizeTitle(x).split(' ').filter((w) => w.length > 1);
+
+/**
+ * Apple's song search often ranks covers and karaoke versions above the original.
+ * Re-rank: results whose artist is named in the query first, cover-noise last;
+ * otherwise keep Apple's order.
+ */
+export function rankSongs(results: SearchAlbum[], query: string): SearchAlbum[] {
+  const q = new Set(words(query));
+  const score = (r: SearchAlbum) => {
+    const artist = words(r.artist);
+    const named = artist.length > 0 && artist.every((w) => q.has(w)) ? 2 : artist.some((w) => q.has(w)) ? 1 : 0;
+    const noise = COVER_NOISE.test(`${r.title} ${r.artist}`) ? -3 : 0;
+    return named + noise;
+  };
+  return results
+    .map((r, i) => ({ r, i, s: score(r) }))
+    .sort((x, y) => y.s - x.s || x.i - y.i)
+    .map(({ r }) => r);
+}
+
+/** Songs, with the same track on a single and on its album grouped as editions (album version first). */
+export async function searchSongs(term: string, listYear: number, signal?: AbortSignal): Promise<SearchAlbum[]> {
+  const q = term.trim().toLowerCase();
+  if (q.length < 2) return [];
+  const hit = songCache.get(q);
+  if (hit) return hit;
+  const raw = (await itunes({ term: q, entity: 'song', media: 'music', limit: '40' }, signal)).filter(isSong) as (ItunesTrack & { trackExplicitness?: string })[];
+  const songs = raw.map<SearchAlbum>((r) => ({
+    id: r.trackId,
+    kind: 'songs',
+    title: r.trackName,
+    artist: r.artistName,
+    year: r.releaseDate ? Number(r.releaseDate.slice(0, 4)) : null,
+    artwork_base: r.artworkUrl100 ? artworkBase(r.artworkUrl100) : null,
+    explicit: r.trackExplicitness === 'explicit',
+    source: 'apple',
+    editions: [],
+  }));
+  const out = rankSongs(groupEditions(songs, listYear), q).slice(0, 15);
+  songCache.set(q, out);
+  return out;
+}
+
+export async function searchArtists(term: string, signal?: AbortSignal): Promise<SearchAlbum[]> {
+  const q = term.trim().toLowerCase();
+  if (q.length < 2) return [];
+  const hit = artistCache.get(q);
+  if (hit) return hit;
+  const raw = (await itunes({ term: q, entity: 'musicArtist', limit: '15' }, signal)).filter(isArtist) as ItunesArtist[];
+  const out = raw.map<SearchAlbum>((r) => ({
+    id: r.artistId,
+    kind: 'artists',
+    title: r.artistName,
+    artist: r.primaryGenreName ?? '',
+    year: null,
+    artwork_base: null, // Apple has no artist photos; the saved artist gets their top album's cover
+    explicit: false,
+    source: 'apple',
+    editions: [],
+  }));
+  artistCache.set(q, out);
+  return out;
+}
+
+/** Apple search for any kind. */
+export function searchApple(kind: ListKind, term: string, listYear: number, signal?: AbortSignal) {
+  return kind === 'songs' ? searchSongs(term, listYear, signal) : kind === 'artists' ? searchArtists(term, signal) : searchAlbums(term, listYear, signal);
 }

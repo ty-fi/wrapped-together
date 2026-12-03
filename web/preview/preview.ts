@@ -33,12 +33,21 @@ export async function cardUrl(env: Env, userId: string): Promise<string | null> 
   }
 }
 
+/** Top three of the member's first posted list (albums, then songs, then artists). */
 export async function topThree(env: Env, userId: string): Promise<string[]> {
-  const rows = await rest<{ rank: number; albums: { title: string; artist: string } }[]>(
+  type Row = { kind: string; rank: number; albums: { title: string; artist: string } | null; tracks: { title: string; artist: string } | null; artists: { name: string } | null };
+  const rows = await rest<Row[]>(
     env,
-    `list_items?user_id=eq.${userId}&year=eq.${LIST_YEAR}&select=rank,albums(title,artist)&order=rank&limit=3`,
+    `list_items?user_id=eq.${userId}&year=eq.${LIST_YEAR}&rank=lte.3&select=kind,rank,albums(title,artist),tracks(title,artist),artists(name)&order=rank`,
   );
-  return rows.map((r) => `${r.rank}. ${r.albums.title}, ${r.albums.artist}`);
+  for (const kind of ['albums', 'songs', 'artists']) {
+    const mine = rows.filter((r) => r.kind === kind);
+    if (!mine.length) continue;
+    return mine.map((r) =>
+      r.artists ? `${r.rank}. ${r.artists.name}` : `${r.rank}. ${(r.albums ?? r.tracks)!.title}, ${(r.albums ?? r.tracks)!.artist}`,
+    );
+  }
+  return [];
 }
 
 function setContent(value: string): HTMLRewriterElementContentHandlers {

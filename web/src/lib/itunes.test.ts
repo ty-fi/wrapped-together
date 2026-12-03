@@ -38,3 +38,17 @@ describe('mergeResults', () => {
     expect(mergeResults(apple, mb).map((r) => r.id)).toEqual([1, -2]);
   });
 });
+
+import { rankSongs } from './itunes';
+describe('rankSongs', () => {
+  const song = (id: number, title: string, artist: string): SearchAlbum => ({ ...a(id, title, 2026, false, artist), kind: 'songs' });
+  it('puts the named artist first and pushes covers and karaoke down', () => {
+    const results = [
+      song(1, 'Vampire Empire', 'Rat Co.'),
+      song(2, 'Vampire Empire (Karaoke Version)', 'Sing King'),
+      song(3, 'Vampire Empire', 'Big Thief'),
+    ];
+    expect(rankSongs(results, 'vampire empire big thief').map((r) => r.id)).toEqual([3, 1, 2]);
+    expect(rankSongs(results, 'vampire empire').map((r) => r.id)).toEqual([1, 3, 2]); // no artist named: Apple's order, noise last
+  });
+});

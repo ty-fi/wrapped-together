@@ -3,7 +3,7 @@
   import { role } from '../lib/theme.svelte';
   import { coverSeed } from '../lib/customCover';
   import { session, signOut } from '../lib/session.svelte';
-  import { draft, add, customPick, filled, isDirty, loadDraft, persist, save, MIN_ALBUMS, SLOTS, type Pick } from '../lib/draft.svelte';
+  import { draft, cur, add, customPick, filled, isDirty, loadDraft, persist, save, LIST_KINDS, MIN_ALBUMS, SLOTS, type ListKind, type Pick } from '../lib/draft.svelte';
   import { LIST_YEAR } from '../lib/supabase';
   import EmailForm from '../lib/EmailForm.svelte';
   import ClaimHandle from '../lib/ClaimHandle.svelte';
@@ -11,32 +11,44 @@
   import RankList from '../lib/RankList.svelte';
   import InviteLink from '../lib/InviteLink.svelte';
   import LinksForm from '../lib/LinksForm.svelte';
+  import Icon from '../lib/Icon.svelte';
   import type { SearchAlbum } from '../lib/itunes';
+
+  const LABEL: Record<ListKind, string> = { albums: 'Albums', songs: 'Songs', artists: 'Artists' };
+  const NOUN: Record<ListKind, string> = { albums: 'albums', songs: 'songs', artists: 'artists' };
 
   let searchInput = $state<HTMLInputElement | null>(null);
   let target = $state(-1);
   let fresh = $state(new Set<number>());
 
   const uid = $derived(session.profile?.id);
+  const list = $derived(cur());
   const count = $derived(filled());
   const dirty = $derived(draft.loaded && isDirty());
-  const pickedIds = $derived(new Set(draft.slots.filter((s): s is Pick => !!s).map((s) => s.id)));
-  const nextEmpty = $derived(draft.slots.findIndex((s) => s === null));
-  const slotForSearch = $derived(target >= 0 && !draft.slots[target] ? target : nextEmpty);
+  const pickedIds = $derived(new Set<number>(list.slots.filter((s): s is Pick => !!s).map((s) => s.id)));
+  const nextEmpty = $derived(list.slots.findIndex((s) => s === null));
+  const slotForSearch = $derived(target >= 0 && !list.slots[target] ? target : nextEmpty);
 
   $effect(() => {
     if (uid) void loadDraft(uid);
   });
 
-  // Keep an unsaved draft locally so a reload or sign-in round trip doesn't lose it.
+  // Keep unsaved drafts locally so a reload or sign-in round trip doesn't lose them.
   $effect(() => {
     if (!uid || !draft.loaded) return;
-    JSON.stringify(draft.slots);
-    if (isDirty()) persist(uid);
+    for (const kind of LIST_KINDS) {
+      JSON.stringify(draft.lists[kind].slots);
+      if (isDirty(kind)) persist(uid, kind);
+    }
   });
 
+  function selectKind(kind: ListKind) {
+    draft.kind = kind;
+    target = -1;
+  }
+
   function onpick(a: SearchAlbum) {
-    const pick: Pick = { id: a.id, title: a.title, artist: a.artist, artwork_base: a.artwork_base, mbid: a.mbid };
+    const pick: Pick = { id: a.id, title: a.title, artist: draft.kind === 'artists' ? '' : a.artist, artwork_base: a.artwork_base, mbid: a.mbid };
     if (add(pick, slotForSearch >= 0 ? slotForSearch : undefined)) {
       fresh = new Set(fresh).add(a.id);
       target = -1;
@@ -55,13 +67,13 @@
   }
 
   function onbeforeunload(e: BeforeUnloadEvent) {
-    if (dirty && count >= MIN_ALBUMS) e.preventDefault();
+    if (LIST_KINDS.some((k) => isDirty(k) && filled(k) >= MIN_ALBUMS)) e.preventDefault();
   }
 
-  // Background: your #1, once your list has loaded (so it builds in once, gradually).
+  // Background: your #1 (from the first list that has one), once your lists have loaded.
   $effect(() => {
     if (session.ready && session.profile && !draft.loaded) return;
-    const one = draft.slots.find((s) => !!s);
+    const one = LIST_KINDS.map((k) => draft.lists[k].slots.find((s) => !!s)).find((s) => !!s);
     setBackdrop({ base: one?.artwork_base ?? null, seed: one ? coverSeed(one) : '', ink: role('me') });
   });
 
@@ -91,37 +103,53 @@
   {:else}
     <header class="head">
       <h1>@{session.profile.handle}</h1>
-      <p class="sub">Name your top {MIN_ALBUMS} albums of {LIST_YEAR} (up to {SLOTS}). <a href={`/u/${session.profile.handle}`}>See your public page</a></p>
+      <p class="sub">Name your top {MIN_ALBUMS} of {LIST_YEAR} (up to {SLOTS}): albums, songs, artists, or all three. One list is enough. <a href={`/u/${session.profile.handle}`}>See your public page</a></p>
     </header>
 
-    <div class="editor">
+    <div class="tabs" role="tablist" aria-label="Your lists">
+      {#each LIST_KINDS as k (k)}
+        {@const n = filled(k)}
+        {@const published = draft.lists[k].savedIds.length > 0}
+        <button type="button" role="tab" id={`tab-${k}`} aria-selected={draft.kind === k} aria-controls="editor-panel" onclick={() => selectKind(k)}>
+          {LABEL[k]}
+          <span class="tab-count tabular">
+            {#if published && !isDirty(k)}<Icon name="check" size={16} /><span class="visually-hidden">published</span>{:else if n}{n}/{SLOTS}{/if}
+          </span>
+        </button>
+      {/each}
+    </div>
+
+    <div class="editor" id="editor-panel" role="tabpanel" aria-labelledby={`tab-${draft.kind}`}>
       <section class="list" aria-labelledby="list-h">
         <h2 id="list-h" class="visually-hidden">Your ranking</h2>
         {#if !draft.loaded}
-          <p class="help-text" role="status">Loading your list…</p>
+          <p class="help-text" role="status">Loading your lists…</p>
         {:else}
-          <RankList {onpickslot} {fresh} {target} />
+          {#if draft.loadError}<p class="error-text" role="alert">{draft.loadError}</p>{/if}
+          {#key draft.kind}<RankList {onpickslot} {fresh} {target} />{/key}
         {/if}
       </section>
 
       <!-- One sticky column on desktop; on phones its two parts sit above and below the list. -->
       <div class="side">
-      <section class="picker" aria-label="Add albums and save">
+      <section class="picker" aria-label={`Add ${NOUN[draft.kind]} and publish`}>
         {#if count < SLOTS}
-          <AlbumSearch {onpick} {oncustom} {pickedIds} bind:input={searchInput} targetLabel={`Find #${slotForSearch + 1}`} />
+          {#key draft.kind}
+            <AlbumSearch kind={draft.kind} {onpick} {oncustom} {pickedIds} bind:input={searchInput} targetLabel={`Find #${slotForSearch + 1}`} />
+          {/key}
         {:else}
           <p class="full">That's the most a list can hold. Drag to reorder, or remove one to swap it out.</p>
         {/if}
 
         <div class="savebar" aria-live="polite">
-          <button class="btn btn-primary" type="button" disabled={count < MIN_ALBUMS || !dirty || draft.saving} onclick={() => uid && save(uid)}>
-            {draft.saving ? 'Publishing…' : count < MIN_ALBUMS ? `${count} of ${MIN_ALBUMS} needed` : dirty ? (draft.savedIds.length ? 'Update list' : `Publish ${count} albums`) : 'Published'}
+          <button class="btn btn-primary" type="button" disabled={count < MIN_ALBUMS || !dirty || list.saving} onclick={() => uid && save(uid)}>
+            {list.saving ? 'Publishing…' : count < MIN_ALBUMS ? `${count} of ${MIN_ALBUMS} needed` : dirty ? (list.savedIds.length ? `Update ${NOUN[draft.kind]}` : `Publish ${count} ${NOUN[draft.kind]}`) : 'Published'}
           </button>
-          {#if draft.error}
-            <p class="error-text" role="alert">{draft.error}</p>
-          {:else if draft.savedAt && !dirty}
+          {#if list.error}
+            <p class="error-text" role="alert">{list.error}</p>
+          {:else if list.savedAt && !dirty}
             <p class="help-text">Published. It's in the chart now.</p>
-          {:else if dirty && draft.savedIds.length}
+          {:else if dirty && list.savedIds.length}
             <p class="help-text">Unsaved changes.</p>
           {/if}
         </div>
@@ -148,6 +176,17 @@
   .sub { font-size: var(--step-20); color: var(--sage-400); }
   .head { display: grid; gap: var(--s-2); margin-bottom: var(--s-8); }
   .head .sub { font-size: var(--step-16); }
+  .tabs { display: flex; gap: var(--s-1); margin-bottom: var(--s-8); border-bottom: 1px solid var(--loden-800); }
+  .tabs button {
+    display: inline-flex; align-items: baseline; gap: var(--s-2);
+    background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+    padding: var(--s-3) var(--s-4); cursor: pointer;
+    font-family: var(--font-display); font-size: var(--step-28); color: var(--sage-400);
+  }
+  .tabs button:hover { color: var(--sage-200); }
+  .tabs button[aria-selected='true'] { color: var(--sage-200); border-bottom-color: var(--saddle); }
+  .tab-count { font-family: var(--font-text); font-size: var(--step-14); color: var(--sage-400); min-width: 2ch; }
+  @media (max-width: 480px) { .tabs button { font-size: var(--step-20); padding: var(--s-3) var(--s-2); } }
 
   .editor {
     display: grid; gap: var(--s-8);

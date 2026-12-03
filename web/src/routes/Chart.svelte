@@ -5,6 +5,7 @@
   import { coverSeed } from '../lib/customCover';
   import { rankAlbums } from '../lib/ranking';
   import { loadWorld, type World } from '../lib/world';
+  import { LIST_KINDS, type ListKind } from '../../../supabase/functions/_shared/itunes';
   import { LIST_YEAR } from '../lib/supabase';
 
   let world = $state<World | null>(null);
@@ -15,12 +16,25 @@
 
   loadWorld().then((w) => (world = w), () => (failed = true));
 
-  const ranking = $derived(world ? rankAlbums(world.items) : []);
-  const lists = $derived(world?.listsByUser.size ?? 0);
+  const LABEL: Record<ListKind, string> = { albums: 'Albums', songs: 'Songs', artists: 'Artists' };
+  // ?kind=songs|artists picks the tab (albums by default).
+  const initial = new URLSearchParams(location.search).get('kind') as ListKind | null;
+  let kind = $state<ListKind>(initial && LIST_KINDS.includes(initial) ? initial : 'albums');
+  function selectKind(k: ListKind) {
+    kind = k;
+    open = null;
+    shown = 50;
+    history.replaceState(null, '', k === 'albums' ? '/chart' : `/chart?kind=${k}`);
+  }
+
+  const data = $derived(world?.byKind[kind]);
+  const ranking = $derived(data ? rankAlbums(data.items) : []);
+  const lists = $derived(data?.listsByUser.size ?? 0);
+  const noun = $derived(kind === 'albums' ? 'albums' : kind === 'songs' ? 'songs' : 'artists');
 
   function listedBy(albumId: number) {
-    if (!world) return [];
-    return world.items
+    if (!world || !data) return [];
+    return data.items
       .filter((i) => i.album_id === albumId)
       .sort((a, b) => a.rank - b.rank)
       .map((i) => ({ handle: world!.byId.get(i.user_id)?.handle ?? '?', rank: i.rank }));
@@ -28,7 +42,7 @@
 
   $effect(() => {
     if (!world) return;
-    const first = ranking[0] && world?.albums.get(ranking[0].album_id);
+    const first = ranking[0] && data?.entries.get(ranking[0].album_id);
     setBackdrop({ base: first?.artwork_base ?? null, seed: first ? coverSeed(first) : '', ink: role('chart') });
   });
 
@@ -38,8 +52,13 @@
   <header>
     <h1>Our {LIST_YEAR}, wrapped</h1>
     {#if world}
-      <p class="sub">{LIST_YEAR} · {lists} {lists === 1 ? 'list' : 'lists'} · {ranking.length} albums. A #1 scores 10 points, a #10 scores 1.</p>
+      <p class="sub">{LIST_YEAR} · {lists} {lists === 1 ? 'list' : 'lists'} · {ranking.length} {noun}. A #1 scores 10 points, a #10 scores 1.</p>
     {/if}
+    <div class="tabs" role="tablist" aria-label="Chart">
+      {#each LIST_KINDS as k (k)}
+        <button type="button" role="tab" aria-selected={kind === k} onclick={() => selectKind(k)}>{LABEL[k]}</button>
+      {/each}
+    </div>
   </header>
 
   {#if failed}
@@ -47,20 +66,20 @@
   {:else if !world}
     <p class="help-text" role="status">Loading…</p>
   {:else if !ranking.length}
-    <p class="sub">No lists yet. The chart fills in as people post.</p>
+    <p class="sub">No {noun} lists yet. This chart fills in as people post them.</p>
   {:else}
     <table>
       <thead>
         <tr>
           <th scope="col" class="r"><span class="visually-hidden">Rank</span></th>
-          <th scope="col" colspan="2">Album</th>
+          <th scope="col" colspan="2">{LABEL[kind].slice(0, -1)}</th>
           <th scope="col" class="n">Points</th>
           <th scope="col" class="n">Lists</th>
         </tr>
       </thead>
       <tbody>
         {#each ranking.slice(0, shown) as row, i (row.album_id)}
-          {@const a = world.albums.get(row.album_id)!}
+          {@const a = data!.entries.get(row.album_id)!}
           <tr
             class:open={open === row.album_id}
             onpointerenter={() => (hot = row.album_id)}
@@ -77,7 +96,7 @@
                 onclick={() => (open = open === row.album_id ? null : row.album_id)}
               >
                 <span class="title">{a.title}</span>
-                <span class="artist">{a.artist}</span>
+                {#if a.artist}<span class="artist">{a.artist}</span>{/if}
               </button>
               {#if open === row.album_id}
                 <p class="who">
@@ -105,6 +124,14 @@
     display: grid; gap: var(--s-8);
   }
   header { display: grid; gap: var(--s-3); }
+  .tabs { display: flex; gap: var(--s-1); margin-top: var(--s-3); border-bottom: 1px solid var(--loden-800); }
+  .tabs button {
+    background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+    padding: var(--s-2) var(--s-4); cursor: pointer;
+    font-family: var(--font-display); font-size: var(--step-20); color: var(--sage-400);
+  }
+  .tabs button:hover { color: var(--sage-200); }
+  .tabs button[aria-selected='true'] { color: var(--sage-200); border-bottom-color: var(--saddle); }
   h1 { font-size: clamp(var(--step-44), 9vw, var(--step-72)); }
   .sub { color: var(--sage-400); font-size: var(--step-16); max-width: 60ch; }
   table { width: 100%; border-collapse: collapse; }

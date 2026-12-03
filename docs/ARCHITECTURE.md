@@ -62,9 +62,9 @@ As built (December 2026). Operating notes and gotchas live in [AGENTS.md](../AGE
 | `/` | public | Dithered patchwork of everyone's #1; "Our 2026, wrapped, so far" (top 10) |
 | `/i/:code` | public | Invite landing: who invited you and their #1; email sign-in |
 | `/auth/callback` | — | Verifies the email link, then picking a handle (claim) or on to `/me` |
-| `/me` | member | Editor, publish, invite link, social links, poster link |
-| `/u/:handle` | public | Person page: list, links, inviter, closest taste, poster builder (own page) |
-| `/chart` | public | "Our 2026, wrapped": full ranking, expandable "who listed it" |
+| `/me` | member | Editor with Albums, Songs and Artists tabs, publish, invite link, social links, poster link |
+| `/u/:handle` | public | Person page: each posted list, links, inviter, closest taste, poster builder (own page) |
+| `/chart` | public | "Our 2026, wrapped": a ranking per kind (`?kind=songs`), expandable "who listed it" |
 | `/graph` | public | Taste/steps graph, circle charts |
 | `/about`, `/beta` | public | How it works; the beta-tester checklist |
 
@@ -79,13 +79,14 @@ Migrations in `supabase/migrations/`, in order:
 5. `wxyc_match_score`.
 6. `musicbrainz`.
 7. `profile_links`.
+8. `songs_and_artists`: `tracks`, `artists`, and a `kind` on lists.
 
 | Table | Purpose |
 |---|---|
 | `profiles` | `id` (= auth user), `handle` (citext, `^[a-z0-9_]{2,20}$`), `referred_by`, `is_admin`, `links` (jsonb handles), `created_at` |
 | `invites` | One 8-character Crockford-base32 code per member; readable only by its owner |
-| `albums` | One row per album, whatever the source (below) |
-| `lists`, `list_items` | One list per member per year; ranks 1–10, albums distinct, 5–10 items |
+| `albums`, `tracks`, `artists` | One row per album, song or artist, whatever the source (below). Tracks and artists use their own negative-id sequences |
+| `lists`, `list_items` | Up to three lists per member per year, keyed by `kind` (`albums`, `songs`, `artists`). Each item fills exactly one of `album_id`, `track_id`, `artist_id`; ranks 1–10, entries distinct, 5–10 items. Any one list makes a member "in" |
 | `artist_wxyc` | Per artist name: WXYC id, name, community, top-50 neighbours, `match_score` |
 | `client_errors`, `feedback` | Beta tools; no read access except SQL by the owner |
 | `app_settings` | Private settings (`root_email`) |
@@ -101,6 +102,7 @@ Migrations in `supabase/migrations/`, in order:
 
 **Views** (security invoker):
 
+- `album_ranking` and `affinity_edges` count album lists only; the client ranks songs and artists itself (`world.byKind`).
 - `album_ranking`: Borda count, `points = Σ(11 − rank)`, with `mentions`, `firsts`, `avg_rank`.
 - `affinity_edges`: pairs sharing ≥ 2 albums, `score = Σ(11 − ra)(11 − rb)/100`.
 - `referral_edges`: child to parent.
@@ -113,12 +115,12 @@ The client mirrors these in `lib/ranking.ts`, and tests use the same fixtures as
 |---|---|---|
 | `claim_root(handle)` | signed in | Creates the root profile; only for `app_settings.root_email`, only once |
 | `claim_profile(handle, code)` | signed in | Joins under the code's owner; issues the new member's own code |
-| `invite_preview(code, year)` | anyone | Inviter's handle and #1 album; the only public view of a code |
+| `invite_preview(code, year)` | anyone | Inviter's handle and #1 album (albums list only); the only public view of a code |
 | `set_profile_links(links)` | signed in | Validates each handle (or https website) and stores them |
 | `update_album_colors(id, colors)` | signed in | Fills `albums.colors` once, shape-checked |
 | `submit_feedback`, `log_client_error` | anyone | Beta tools, length- and rate-limited |
 | `admin_remove_profile(id)` | admins | Removes a member; their invitees move up to the removed member's inviter |
-| `replace_list`, `upsert_custom_album`, `upsert_external_album` | service role only | Used by `save-list` |
+| `replace_list_kind(user, year, kind, ids)` (`replace_list` = albums), `upsert_custom_album`, `upsert_external_album`, `upsert_custom_track`, `upsert_mb_track`, `upsert_custom_artist`, `upsert_mb_artist` | service role only | Used by `save-list` |
 
 **Access:** RLS gives public read on profiles, albums, lists, list items and `artist_wxyc`; owner-only read on invites; and no direct writes for `anon` or `authenticated`. Grants are explicit in migrations, because hosted Supabase doesn't add them by default.
 
@@ -130,21 +132,23 @@ Both run with `verify_jwt = false` (set in `config.toml`). `save-list` checks th
 
 ### `save-list`
 
-`POST { year: 2026, items: Item[5..10] }`, where an `Item` is `{ id }` (an Apple id, or a negative id already saved here), `{ mbid }`, or `{ custom: { artist, title } }`. The older `{ album_ids }` payload is still accepted.
+`POST { year: 2026, kind?: 'albums' | 'songs' | 'artists', items: Item[5..10] }` (kind defaults to albums), where an `Item` is `{ id }` (an Apple id, or a negative id already saved here), `{ mbid }`, `{ custom: { artist, title } }`, or for artists `{ custom: { name } }`. The older `{ album_ids }` payload is still accepted.
+
+Songs use iTunes track ids and MusicBrainz recordings (art from the recording's release group); artists use iTunes artist ids (art borrowed from their first album) and MusicBrainz artists (no art; a generated dither).
 
 1. Validates the payload (`_shared/itunes.ts#validateItems`): 5–10 items, no duplicates, sane ids and lengths.
 2. **Apple:** one batched `itunes.apple.com/lookup`; Apple's data is stored, never the client's.
 3. **Already-saved negative ids** must exist in `albums`.
 4. **MusicBrainz:** looks up each release group with an identifying User-Agent, spaced about 1.1s apart, retrying 503s at 1.2s and then 2.5s. It checks the Cover Art Archive for a front cover, then calls `upsert_external_album`.
 5. **Custom:** `upsert_custom_album` (find or create by match key).
-6. Calls `replace_list` (one transaction, rate-limited), then returns the saved albums.
+6. Calls `replace_list_kind` (one transaction, rate-limited), then returns `{ kind, entries }` (plus `albums` for album lists).
 7. **After responding** (`EdgeRuntime.waitUntil`), looks up new or stale artists in WXYC (§7.2).
 
 ### `search-musicbrainz`
 
-`GET ?q=…`. A proxy, because MusicBrainz throttles anonymous browser requests (503 "busy").
+`GET ?q=…&type=release-group|recording|artist`. A proxy, because MusicBrainz throttles anonymous browser requests (503 "busy").
 
-- **Query:** `(artist:"q"^4 OR releasegroup:"q"^2 OR (q)) AND primarytype:(album OR ep)`, with search-syntax characters stripped from input (`_shared/musicbrainz.ts#buildQuery`).
+- **Query:** for albums `(artist:"q"^4 OR releasegroup:"q"^2 OR (q)) AND primarytype:(album OR ep)`; songs and artists have their own boosts (`buildQuery`), with search-syntax characters stripped from input (`_shared/musicbrainz.ts#buildQuery`).
 - **Filtering:** compilations, live albums, remixes, DJ mixes and demos are removed, as are results scoring under 50.
 - **Caching and retries:** results are cached for 10 minutes in memory and retried once on 503.
 - **Limit:** Supabase's outbound IPs are shared, so occasional "busy" answers still happen. The client then shows Apple's results alone.
@@ -166,7 +170,9 @@ friend opens /i/K7Q2MX9A  → invite_preview: "@sam invited you" + Sam's #1
 - **Recovering from a join in another tab:** if a claim fails, the app reloads the profile first, and signed-in tabs without a profile re-check when they regain focus.
 - **Failed profile lookups** show the real error; they're never treated as "no profile".
 
-## 6. Album search (client, `lib/itunes.ts`, `AlbumSearch.svelte`)
+## 6. Search (client, `lib/itunes.ts`, `AlbumSearch.svelte`)
+
+The editor (`/me`) has a tab per kind; `AlbumSearch` takes a `kind`. Song results are re-ranked (`rankSongs`) so the named artist comes first and karaoke, tribute and cover versions sink. Drafts are kept per kind in localStorage.
 
 - **Apple** (browser → iTunes Search, CORS allowed): 250ms debounce, aborted on new input, cached per term. Singles are filtered out. Editions are grouped by artist plus normalised title. List-year releases sort first.
 - **MusicBrainz** (browser → `search-musicbrainz`): 700ms debounce. Results Apple already has (same artist and normalised title) are dropped; up to 8 extras are appended, tagged.
@@ -177,7 +183,7 @@ friend opens /i/K7Q2MX9A  → invite_preview: "@sam invited you" + Sam's #1
 
 ### 7.1 Shared albums
 
-`affinities()` in `lib/ranking.ts`: per pair, `Σ(11 − ra)(11 − rb)/100` over shared albums. The person page's "Closest taste" uses pairs with ≥ 1 shared album. In the graph, steps can count pairs with ≥ 2.
+`affinities()` in `lib/ranking.ts`: per pair, `Σ(11 − ra)(11 − rb)/100` over shared entries. Albums, songs and artists are pooled with combined ids (`encodeEntry`: id × 3 + kind) so they never collide. The person page's "Closest taste" uses pairs with ≥ 1 shared album. In the graph, steps can count pairs with ≥ 2.
 
 ### 7.2 Related artists (WXYC semantic index)
 
@@ -196,12 +202,13 @@ friend opens /i/K7Q2MX9A  → invite_preview: "@sam invited you" + Sam's #1
   - **By taste** (default): springs proportional to taste; charge and collision keep nodes apart.
   - **By steps:** nodes are held on rings by hop distance from the centre person.
 - **Lines:** only invite links are drawn, as solid lines in the palette's invite color. Taste links pull but aren't drawn.
-- **Circle charts:** "Top albums within n of @x". Breadth-first search over invites (or invites plus pairs with ≥ 2 shared albums); a Borda ranking over just those people; +/− against the overall chart. URL state: `center`, `n`, `via`, `layout`, `wxyc`.
+- **Circle charts:** "Top albums (or songs, or artists) within n of @x", chosen with chips. Breadth-first search over invites (or invites plus pairs with ≥ 2 shared albums); a Borda ranking over just those people; +/− against the overall chart. URL state: `center`, `n`, `via`, `layout`, `wxyc`.
 - **Accessibility:** a text list of the people in the circle, grouped by step. The canvas is `aria-hidden`.
 
 ## 9. Poster (`lib/poster.ts`, `PosterBuilder.svelte`)
 
 - **Process:** canvas 2D, using the current ground, palette ink and fonts (waits for `document.fonts`). Covers come from mzstatic or the Cover Art Archive with CORS, so the canvas stays exportable.
+- **What's on it:** checkboxes for each posted list, and a Refresh button. One list draws the single-list layout; two or three draw `renderCombined` (one column per list). The card always uses the first list.
 - **Formats:** feed 1080×1350, story 1080×1920, plus a 1200×630 card for link previews (DESIGN.md §7).
 - **Share:** `navigator.share({ files })` where supported, otherwise Download.
 - **Upload:** the chosen format and the card go to Storage at `posters/<user_id>/2026-<format>.png`.

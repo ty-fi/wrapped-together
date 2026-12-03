@@ -117,7 +117,7 @@ One element per screen may bleed off the edge: the #1 cover on a person page (ro
 | **Closest taste** | Up to three people with shared albums as dithered tiles, labelled with both ranks. |
 | **Chart table** | Rank, dithered cover (photo on hover), title and artist, points, lists. Rows expand to show who listed it. |
 | **Graph** | Canvas. Dithered node tiles; **solid invite lines only** (taste pulls but isn't drawn). "By taste" and "By steps" chips, a WXYC toggle, drag, tap to recenter, a circle control in a side sheet, and a text list of people by step. |
-| **Poster builder** | Feed 4:5 and Story 9:16 chips, a live canvas preview, Share (where supported) and Download. |
+| **Poster builder** | "What's on it" checkboxes (one per posted list) with Refresh; Feed 4:5 and Story 9:16 chips, a live canvas preview, Share (where supported) and Download. |
 | **Footer** | Credit line ("made by @tyfi. it's on github…"), how-it-works and beta links, feedback form, palette swatches, ground switch, and credits. |
 
 States: loading (pixel refine-in), empty (copy in the product voice), error (what happened and what to do), signed-out.
@@ -144,7 +144,7 @@ Feed (1080×1350):
 └───────────────────────────────┘
 ```
 
-No gradient on the poster (dye is kept for the person-page header). Story (1080×1920) uses the same stack, with the footer ending above the bottom 250px the story UI covers. A 1200×630 card (the #1 field plus handle and ranks 1–4) is rendered and uploaded for link previews. Lists of 5–9 albums lay out the same, with shorter lists.
+No gradient on the poster (dye is kept for the person-page header). Story (1080×1920) uses the same stack, with the footer ending above the bottom 250px the story UI covers. A 1200×630 card (the #1 field plus handle and ranks 1–4) is rendered and uploaded for link previews. Lists of 5–9 albums lay out the same, with shorter lists. With songs or artists ticked too, the list panel becomes one column per list, each headed "Top albums", "Top songs" or "Top artists" in the display face; artists have no second line.
 
 ## 8. Voice
 

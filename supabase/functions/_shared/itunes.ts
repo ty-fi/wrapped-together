@@ -53,7 +53,17 @@ export function toAlbumRow(r: ItunesCollection): AlbumRow {
 export const MIN_ALBUMS = 5;
 export const MAX_ALBUMS = 10;
 
-export type ListItem = { id: number } | { mbid: string } | { custom: { artist: string; title: string } };
+export type ListKind = 'albums' | 'songs' | 'artists';
+export const LIST_KINDS: ListKind[] = ['albums', 'songs', 'artists'];
+
+/** Albums and songs: artist + title; artists: name. */
+export type ListItem =
+  | { id: number }
+  | { mbid: string }
+  | { custom: { artist: string; title: string } }
+  | { custom: { name: string } };
+
+const MBID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** Same normalisation as public.album_match_key in SQL. */
 export function matchKey(artist: string, title: string): string {
@@ -61,38 +71,91 @@ export function matchKey(artist: string, title: string): string {
   return `${norm(artist)}|${norm(title)}`;
 }
 
-/** Validates the save-list payload. Returns an error string, or null when valid. */
-export function validateItems(items: unknown): string | null {
+/** Validates the save-list payload for one list. Returns an error string, or null when valid. */
+export function validateItems(items: unknown, kind: ListKind = 'albums'): string | null {
+  const noun = kind === 'albums' ? 'albums' : kind === 'songs' ? 'songs' : 'artists';
   if (!Array.isArray(items) || items.length < MIN_ALBUMS || items.length > MAX_ALBUMS) {
-    return `Pick between ${MIN_ALBUMS} and ${MAX_ALBUMS} albums.`;
+    return `Pick between ${MIN_ALBUMS} and ${MAX_ALBUMS} ${noun}.`;
   }
   const seen = new Set<string>();
   for (const it of items as Record<string, unknown>[]) {
     let key: string;
     if (it && typeof it === 'object' && 'mbid' in it) {
-      if (typeof it.mbid !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(it.mbid)) return 'That MusicBrainz id looks wrong.';
+      if (typeof it.mbid !== 'string' || !MBID_RE.test(it.mbid)) return 'That MusicBrainz id looks wrong.';
       key = `mb:${it.mbid}`;
     } else if (it && typeof it === 'object' && 'id' in it) {
-      // > 0: an Apple Music album; < 0: one already saved here (custom or MusicBrainz).
-      if (!Number.isSafeInteger(it.id) || it.id === 0) return 'Album ids must be whole numbers.';
+      // > 0: an Apple Music id; < 0: one already saved here (custom or MusicBrainz).
+      if (!Number.isSafeInteger(it.id) || it.id === 0) return 'Ids must be whole numbers.';
       key = `id:${it.id}`;
     } else if (it && typeof it === 'object' && it.custom && typeof it.custom === 'object') {
       const c = it.custom as Record<string, unknown>;
-      if (typeof c.artist !== 'string' || typeof c.title !== 'string') return 'Custom albums need an artist and a title.';
-      const a = c.artist.trim(), t = c.title.trim();
-      if (!a || !t || a.length > 200 || t.length > 200) return 'Custom albums need an artist and a title (up to 200 characters).';
-      key = `custom:${matchKey(a, t)}`;
+      if (kind === 'artists') {
+        if (typeof c.name !== 'string' || !c.name.trim() || c.name.trim().length > 200) return 'Hand-added artists need a name (up to 200 characters).';
+        key = `custom:${matchKey(c.name, '')}`;
+      } else {
+        if (typeof c.artist !== 'string' || typeof c.title !== 'string') return 'Hand-added entries need an artist and a title.';
+        const a = c.artist.trim(), t = c.title.trim();
+        if (!a || !t || a.length > 200 || t.length > 200) return 'Hand-added entries need an artist and a title (up to 200 characters).';
+        key = `custom:${matchKey(a, t)}`;
+      }
     } else {
-      return 'Each item must be an album id, a MusicBrainz id, or a custom album.';
+      return 'Each entry must be an id, a MusicBrainz id, or a hand-added entry.';
     }
-    if (seen.has(key)) return 'The same album is on the list twice.';
+    if (seen.has(key)) return `The same ${noun.slice(0, -1)} is on the list twice.`;
     seen.add(key);
   }
   return null;
 }
 
-/** Legacy payload: exactly-10 album ids. Kept so an old cached page can still save. */
+/** Legacy payload: album ids only. Kept so an old cached page can still save. */
 export function validateAlbumIds(ids: unknown): string | null {
   if (!Array.isArray(ids)) return 'album_ids must be an array';
   return validateItems(ids.map((id) => ({ id })));
+}
+
+// --- Songs ---------------------------------------------------------------
+
+export type ItunesTrack = {
+  wrapperType?: string;
+  kind?: string;
+  trackId: number;
+  trackName: string;
+  artistName: string;
+  collectionName?: string;
+  releaseDate?: string;
+  artworkUrl100?: string;
+  trackViewUrl?: string;
+};
+
+export const isSong = (r: Partial<ItunesTrack>): r is ItunesTrack =>
+  r.wrapperType === 'track' && r.kind === 'song' && typeof r.trackId === 'number';
+
+export type TrackRow = {
+  id: number; title: string; artist: string; album_title: string | null;
+  release_date: string | null; artwork_base: string | null; url: string | null;
+};
+
+export function toTrackRow(r: ItunesTrack): TrackRow {
+  return {
+    id: r.trackId,
+    title: r.trackName,
+    artist: r.artistName,
+    album_title: r.collectionName ?? null,
+    release_date: r.releaseDate ? r.releaseDate.slice(0, 10) : null,
+    artwork_base: r.artworkUrl100 ? artworkBase(r.artworkUrl100) : null,
+    url: r.trackViewUrl ? r.trackViewUrl.replace(/&uo=\d+$|\?uo=\d+$/, '') : null,
+  };
+}
+
+// --- Artists -------------------------------------------------------------
+
+export type ItunesArtist = { wrapperType?: string; artistId: number; artistName: string; artistLinkUrl?: string; primaryGenreName?: string };
+
+export const isArtist = (r: Partial<ItunesArtist>): r is ItunesArtist =>
+  r.wrapperType === 'artist' && typeof r.artistId === 'number';
+
+export type ArtistRow = { id: number; name: string; artwork_base: string | null; url: string | null };
+
+export function toArtistRow(r: ItunesArtist, art: string | null): ArtistRow {
+  return { id: r.artistId, name: r.artistName, artwork_base: art, url: r.artistLinkUrl ? r.artistLinkUrl.replace(/\?.*$/, '') : null };
 }
