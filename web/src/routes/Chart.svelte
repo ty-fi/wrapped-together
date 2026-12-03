@@ -5,7 +5,7 @@
   import { coverSeed } from '../lib/customCover';
   import { rankAlbums } from '../lib/ranking';
   import { loadWorld, type World } from '../lib/world';
-  import { LIST_KINDS, type ListKind } from '../../../supabase/functions/_shared/itunes';
+  import { LIST_KINDS, TAB_ORDER, type ListKind } from '../../../supabase/functions/_shared/itunes';
   import { LIST_YEAR } from '../lib/supabase';
 
   let world = $state<World | null>(null);
@@ -17,14 +17,14 @@
   loadWorld().then((w) => (world = w), () => (failed = true));
 
   const LABEL: Record<ListKind, string> = { albums: 'Albums', songs: 'Songs', artists: 'Artists' };
-  // ?kind=songs|artists picks the tab (albums by default).
+  // ?kind=songs|albums picks the tab (the first in TAB_ORDER, artists, by default).
   const initial = new URLSearchParams(location.search).get('kind') as ListKind | null;
-  let kind = $state<ListKind>(initial && LIST_KINDS.includes(initial) ? initial : 'albums');
+  let kind = $state<ListKind>(initial && LIST_KINDS.includes(initial) ? initial : TAB_ORDER[0]!);
   function selectKind(k: ListKind) {
     kind = k;
     open = null;
     shown = 50;
-    history.replaceState(null, '', k === 'albums' ? '/chart' : `/chart?kind=${k}`);
+    history.replaceState(null, '', k === TAB_ORDER[0] ? '/chart' : `/chart?kind=${k}`);
   }
 
   const data = $derived(world?.byKind[kind]);
@@ -55,7 +55,7 @@
       <p class="sub">{LIST_YEAR} · {lists} {lists === 1 ? 'list' : 'lists'} · {ranking.length} {noun}. A #1 scores 10 points, a #10 scores 1.</p>
     {/if}
     <div class="tabs" role="tablist" aria-label="Chart">
-      {#each LIST_KINDS as k (k)}
+      {#each TAB_ORDER as k (k)}
         <button type="button" role="tab" aria-selected={kind === k} onclick={() => selectKind(k)}>{LABEL[k]}</button>
       {/each}
     </div>

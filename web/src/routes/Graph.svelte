@@ -11,7 +11,7 @@
   import { navigate } from '../lib/router.svelte';
   import { session } from '../lib/session.svelte';
   import { allItems, artistKeyOf, firstPick, loadWorld, type World } from '../lib/world';
-  import { LIST_KINDS, type ListKind } from '../../../supabase/functions/_shared/itunes';
+  import { TAB_ORDER, type ListKind } from '../../../supabase/functions/_shared/itunes';
 
   let { params }: { params: URLSearchParams } = $props();
 
@@ -76,7 +76,7 @@
   const circle = $derived(new Set([...dist].filter(([, d]) => d <= radius).map(([id]) => id)));
   // Circle charts rank one kind at a time.
   const CIRCLE_LABEL: Record<ListKind, string> = { albums: 'albums', songs: 'songs', artists: 'artists' };
-  let circleKind = $state<ListKind>('albums');
+  let circleKind = $state<ListKind>(TAB_ORDER[0]!);
   const circleData = $derived(world?.byKind[circleKind]);
   const withLists = $derived(world ? [...circle].filter((id) => circleData!.listsByUser.has(id)).length : 0);
 
@@ -217,7 +217,7 @@
             <button type="button" role="radio" aria-checked={via === 'taste'} onclick={() => (via = 'taste')}>Invites + shared taste</button>
           </div>
           <div class="chips" role="radiogroup" aria-label="What to rank">
-            {#each LIST_KINDS as k (k)}
+            {#each TAB_ORDER as k (k)}
               <button type="button" role="radio" aria-checked={circleKind === k} onclick={() => (circleKind = k)}>{CIRCLE_LABEL[k]}</button>
             {/each}
           </div>

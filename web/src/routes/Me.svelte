@@ -4,7 +4,7 @@
   import { role } from '../lib/theme.svelte';
   import { coverSeed } from '../lib/customCover';
   import { session, signOut } from '../lib/session.svelte';
-  import { draft, cur, add, customPick, filled, isDirty, loadDraft, persist, save, LIST_KINDS, MIN_ALBUMS, SLOTS, type ListKind, type Pick } from '../lib/draft.svelte';
+  import { draft, cur, add, customPick, filled, isDirty, loadDraft, persist, save, LIST_KINDS, TAB_ORDER, MIN_ALBUMS, SLOTS, type ListKind, type Pick } from '../lib/draft.svelte';
   import { LIST_YEAR } from '../lib/supabase';
   import EmailForm from '../lib/EmailForm.svelte';
   import ClaimHandle from '../lib/ClaimHandle.svelte';
@@ -119,7 +119,7 @@
     </header>
 
     <div class="tabs" role="tablist" aria-label="Your lists">
-      {#each LIST_KINDS as k (k)}
+      {#each TAB_ORDER as k (k)}
         {@const n = filled(k)}
         {@const published = draft.lists[k].savedIds.length > 0}
         <button type="button" role="tab" id={`tab-${k}`} aria-selected={draft.kind === k} aria-controls="editor-panel" onclick={() => selectKind(k)}>

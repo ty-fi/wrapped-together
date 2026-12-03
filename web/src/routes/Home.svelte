@@ -72,7 +72,7 @@
           </li>
         {/each}
       </ol>
-      <p class="links"><a href="/chart">Full album chart</a> <a href="/chart?kind=songs">Songs</a> <a href="/chart?kind=artists">Artists</a> <a href="/graph">Who's connected</a> {#if session.profile}<a href="/me">Your lists</a>{/if}</p>
+      <p class="links"><a href="/chart?kind=albums">Full album chart</a> <a href="/chart">Artists</a> <a href="/chart?kind=songs">Songs</a> <a href="/graph">Who's connected</a> {#if session.profile}<a href="/me">Your lists</a>{/if}</p>
     </section>
   {:else if world}
     <section class="top">

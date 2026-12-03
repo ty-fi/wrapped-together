@@ -64,7 +64,7 @@ As built (December 2026). Operating notes and gotchas live in [AGENTS.md](../AGE
 | `/auth/callback` | — | Verifies the email link, then picking a handle (claim) or on to `/me` |
 | `/me` | member | Editor with Albums, Songs and Artists tabs, publish; "Invite friends" section (invite link with Copy, Share and Email an invite, and the poster builder); invite link, social links, poster link |
 | `/u/:handle` | public | Person page: each posted list, links, inviter, closest taste, poster builder (own page) |
-| `/chart` | public | "Our 2026, wrapped": a ranking per kind (`?kind=songs`), expandable "who listed it" |
+| `/chart` | public | "Our 2026, wrapped": a ranking per kind, tabs Artists, Songs, Albums (`/chart` is artists; `?kind=songs`, `?kind=albums`), expandable "who listed it" |
 | `/graph` | public | Taste/steps graph, circle charts |
 | `/about`, `/beta` | public | How it works; the beta-tester checklist |
 
@@ -188,7 +188,7 @@ friend opens /i/K7Q2MX9A  → invite_preview: "@sam invited you" + Sam's #1
 
 ## 6. Search (client, `lib/itunes.ts`, `AlbumSearch.svelte`)
 
-The editor (`/me`) has a tab per kind; `AlbumSearch` takes a `kind`. Song results are re-ranked (`rankSongs`) so the named artist comes first and karaoke, tribute and cover versions sink. Drafts are kept per kind in localStorage.
+The editor (`/me`) has a tab per kind, Artists, Songs, Albums, opening on Artists (`TAB_ORDER` in `_shared/itunes.ts`; `LIST_KINDS` is the storage order and must not change); `AlbumSearch` takes a `kind`. Song results are re-ranked (`rankSongs`) so the named artist comes first and karaoke, tribute and cover versions sink. Drafts are kept per kind in localStorage.
 
 - **Apple** (browser → iTunes Search, CORS allowed): 250ms debounce, aborted on new input, cached per term. Singles are filtered out. Editions are grouped by artist plus normalised title. List-year releases sort first.
 - **MusicBrainz** (browser → `/api/musicbrainz`): 700ms debounce. Results Apple already has (same artist and normalised title) are dropped; up to 8 extras are appended, tagged.

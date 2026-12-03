@@ -54,7 +54,10 @@ export const MIN_ALBUMS = 5;
 export const MAX_ALBUMS = 10;
 
 export type ListKind = 'albums' | 'songs' | 'artists';
+// Storage order: positions here are part of combined entry ids (web/src/lib/world.ts), so never reorder it.
 export const LIST_KINDS: ListKind[] = ['albums', 'songs', 'artists'];
+/** Display order for tabs and chips, and the first one is the default. Safe to change. */
+export const TAB_ORDER: ListKind[] = ['artists', 'songs', 'albums'];
 
 /** Albums and songs: artist + title; artists: name. */
 export type ListItem =

@@ -1,7 +1,7 @@
 // The member's working lists, one per kind (albums, songs, artists): up to ten
 // slots each (five to publish), saved-state tracking, local draft persistence.
 import { supabase, LIST_YEAR } from './supabase';
-import { artworkAt, MIN_ALBUMS, LIST_KINDS, type ListKind } from '../../../supabase/functions/_shared/itunes';
+import { artworkAt, MIN_ALBUMS, LIST_KINDS, TAB_ORDER, type ListKind } from '../../../supabase/functions/_shared/itunes';
 import { extractColors, type Lch } from './colors';
 import { loadImage } from './mosaic';
 import { refreshWorld } from './world';
@@ -14,7 +14,7 @@ import { reportError } from './telemetry';
  */
 export type Pick = { id: number; title: string; artist: string; artwork_base: string | null; colors?: Lch[] | null; custom?: boolean; mbid?: string };
 
-export { MIN_ALBUMS, LIST_KINDS };
+export { MIN_ALBUMS, LIST_KINDS, TAB_ORDER };
 export type { ListKind };
 export const SLOTS = 10;
 const CUSTOM_TEMP = -1e12;
@@ -29,7 +29,7 @@ type ListState = { slots: (Pick | null)[]; savedIds: number[]; saving: boolean; 
 const emptyList = (): ListState => ({ slots: Array<Pick | null>(SLOTS).fill(null), savedIds: [], saving: false, error: '', savedAt: null });
 
 export const draft = $state({
-  kind: 'albums' as ListKind,
+  kind: TAB_ORDER[0]! as ListKind,
   loaded: false,
   loadError: '',
   lists: { albums: emptyList(), songs: emptyList(), artists: emptyList() } as Record<ListKind, ListState>,
