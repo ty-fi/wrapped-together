@@ -14,10 +14,31 @@
   let textarea = $state<HTMLTextAreaElement | null>(null);
   let trigger = $state<HTMLButtonElement | null>(null);
 
+  // The design-directions board (a Cloudflare preview of the design/options branch).
+  const DESIGN_BOARD = 'https://design-options.wrapped-together.pages.dev/design/';
+
+  // Until someone has opened the panel once, the button arrives a moment after the
+  // page and sends out two slow rings to say it's there. After that it just sits.
+  const SEEN_KEY = 'wt.feedback.seen';
+  let seen = $state(true);
+  try {
+    seen = localStorage.getItem(SEEN_KEY) === '1';
+  } catch {
+    /* private mode: no nudge */
+  }
+
   // Focus the text box whenever the panel opens (from here or from the footer link).
   $effect(() => {
     if (feedbackPanel.open) {
       untrack(() => {
+        if (!seen) {
+          seen = true;
+          try {
+            localStorage.setItem(SEEN_KEY, '1');
+          } catch {
+            /* ignore */
+          }
+        }
         if (status === 'sent') status = 'idle';
       });
       void tick().then(() => textarea?.focus());
@@ -69,6 +90,7 @@
       </div>
     {:else}
       <form onsubmit={send}>
+        <p class="intro">This site is in beta, and your notes shape it. Also open: <a href={DESIGN_BOARD} target="_blank" rel="noopener">help pick its look from four design directions</a>.</p>
         <label class="field-label" for="fb-body">What's broken, confusing, or missing? Ideas welcome too.</label>
         <textarea id="fb-body" class="input" rows="5" maxlength="4000" bind:value={body} bind:this={textarea}></textarea>
         {#if !session.profile}
@@ -84,8 +106,8 @@
     {/if}
   </div>
 {:else}
-  <button class="fab" type="button" bind:this={trigger} onclick={() => (feedbackPanel.open = true)}>
-    <Icon name="note" size={18} />Feedback
+  <button class="fab" class:nudge={!seen} type="button" bind:this={trigger} onclick={() => (feedbackPanel.open = true)}>
+    <Icon name="note" size={18} />Feedback<span class="beta-pill">beta</span>
   </button>
 {/if}
 
@@ -105,6 +127,23 @@
     transition: border-color 120ms var(--ease-out), color 120ms var(--ease-out);
   }
   .fab:hover { border-color: var(--saddle); color: var(--sage-200); }
+  .fab .beta-pill { margin-left: calc(-1 * var(--s-1)); }
+
+  /* First visits only: rise in after the page settles, then two slow saddle rings. */
+  .fab.nudge { animation: fab-in 600ms var(--ease-out) 1200ms both; }
+  .fab.nudge::after {
+    content: ''; position: absolute; inset: -1px; border-radius: inherit;
+    border: 2px solid var(--saddle); pointer-events: none; opacity: 0;
+    animation: fab-ring 1800ms cubic-bezier(0.25, 0.5, 0.4, 1) 2000ms 2;
+  }
+  @keyframes fab-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  @keyframes fab-ring {
+    0% { opacity: 0.9; transform: scale(1); }
+    55% { opacity: 0.45; }
+    100% { opacity: 0; transform: scale(1.25, 1.7); }
+  }
+  .intro { font-size: var(--step-14); color: var(--sage-400); }
+  .intro a { color: var(--saddle); }
   .panel {
     width: min(24rem, calc(100vw - 2 * var(--s-4)));
     display: grid; gap: var(--s-3);
@@ -125,5 +164,8 @@
   textarea.input { min-height: 7rem; padding: var(--s-3) var(--s-4); resize: vertical; line-height: 1.5; }
   .actions { display: flex; gap: var(--s-2); flex-wrap: wrap; }
   .sent { color: var(--sage-200); }
-  @media (prefers-reduced-motion: reduce) { .fab { transition: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .fab { transition: none; }
+    .fab.nudge, .fab.nudge::after { animation: none; }
+  }
 </style>
