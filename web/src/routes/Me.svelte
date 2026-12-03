@@ -85,7 +85,7 @@
   // Background: your #1 (from the first list that has one), once your lists have loaded.
   $effect(() => {
     if (session.ready && session.profile && !draft.loaded) return;
-    const one = LIST_KINDS.map((k) => draft.lists[k].slots.find((s) => !!s)).find((s) => !!s);
+    const one = TAB_ORDER.map((k) => draft.lists[k].slots.find((s) => !!s)).find((s) => !!s);
     setBackdrop({ base: one?.artwork_base ?? null, seed: one ? coverSeed(one) : '', ink: role('me') });
   });
 

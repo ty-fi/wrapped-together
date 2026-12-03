@@ -7,25 +7,35 @@
   import { firstPick, loadWorld, postedMembers, type World } from '../lib/world';
   import { session } from '../lib/session.svelte';
   import { LIST_YEAR } from '../lib/supabase';
+  import { TAB_ORDER, type ListKind } from '../../../supabase/functions/_shared/itunes';
 
   let world = $state<World | null>(null);
   loadWorld().then((w) => (world = w), () => {});
 
   // Everyone's #1, as a patchwork. Few lists: cycle them so the field still fills.
-  // Each person's #1 from their first posted list (albums, then songs, then artists).
+  // Each person's #1 from their first posted list (artists, then songs, then albums).
   const firsts = $derived.by(() => {
     if (!world) return [];
     return [...postedMembers(world)]
       .map((uid) => ({ handle: world!.byId.get(uid)?.handle ?? '', album: firstPick(world!, uid)! }))
       .filter((x) => x.album && x.handle);
   });
-  const top = $derived(world ? rankAlbums(world.items).slice(0, 10) : []);
+  // The chart preview has a tab per kind, artists first (no points: just the order).
+  const LABEL: Record<ListKind, string> = { artists: 'Artists', songs: 'Songs', albums: 'Albums' };
+  const NOUN: Record<ListKind, string> = { artists: 'artist', songs: 'song', albums: 'album' };
+  let kind = $state<ListKind>(TAB_ORDER[0]!);
+  const topOf = (w: World, k: ListKind) => rankAlbums(w.byKind[k].items).slice(0, 10);
+  const top = $derived(world ? topOf(world, kind) : []);
+  const chartHref = $derived(kind === TAB_ORDER[0] ? '/chart' : `/chart?kind=${kind}`);
   const lists = $derived(world ? postedMembers(world).size : 0); // people who've posted anything
 
-  // Background: the chart's #1, once the data is in (so it builds once, not grooves first).
+  // Background: the #1 of the first kind anyone has posted (artists first), set once
+  // when the data is in, so switching tabs doesn't rebuild the field.
   $effect(() => {
     if (!world) return;
-    const first = top[0] && world?.albums.get(top[0].album_id);
+    const k = TAB_ORDER.find((x) => world!.byKind[x].items.length) ?? TAB_ORDER[0]!;
+    const row = topOf(world, k)[0];
+    const first = row && world.byKind[k].entries.get(row.album_id);
     setBackdrop({ base: first?.artwork_base ?? null, seed: first ? coverSeed(first) : '', ink: role('home') });
   });
 
@@ -58,21 +68,29 @@
     </div>
   </section>
 
-  {#if top.length}
+  {#if world && lists}
     <section class="top" aria-labelledby="top-h">
       <h2 id="top-h">Our {LIST_YEAR}, wrapped, so far</h2>
-      <ol>
-        {#each top as row, i (row.album_id)}
-          {@const a = world!.albums.get(row.album_id)!}
-          <li>
-            <span class="num tabular" class:first={i === 0} aria-hidden="true">{i + 1}</span>
-            <div class="art"><Cover base={a.artwork_base} seed={coverSeed(a)} px={200} alt="" /></div>
-            <span class="m"><span class="t">{a.title}</span><span class="a">{a.artist}</span></span>
-            <span class="pts tabular">{row.points} pts</span>
-          </li>
+      <div class="tabs" role="tablist" aria-label="Chart">
+        {#each TAB_ORDER as k (k)}
+          <button type="button" role="tab" aria-selected={kind === k} onclick={() => (kind = k)}>{LABEL[k]}</button>
         {/each}
-      </ol>
-      <p class="links"><a href="/chart?kind=albums">Full album chart</a> <a href="/chart">Artists</a> <a href="/chart?kind=songs">Songs</a> <a href="/graph">Who's connected</a> {#if session.profile}<a href="/me">Your lists</a>{/if}</p>
+      </div>
+      {#if top.length}
+        <ol>
+          {#each top as row, i (row.album_id)}
+            {@const a = world.byKind[kind].entries.get(row.album_id)!}
+            <li>
+              <span class="num tabular" class:first={i === 0} aria-hidden="true">{i + 1}</span>
+              <div class="art"><Cover base={a.artwork_base} seed={coverSeed(a)} px={200} alt="" /></div>
+              <span class="m"><span class="t">{a.title}</span>{#if a.artist}<span class="a">{a.artist}</span>{/if}</span>
+            </li>
+          {/each}
+        </ol>
+      {:else}
+        <p class="lede quiet">No {NOUN[kind]} lists yet. {#if session.profile}<a href="/me">Post yours</a>.{/if}</p>
+      {/if}
+      <p class="links"><a href={chartHref}>Full {NOUN[kind]} chart</a> <a href="/graph">Who's connected</a> {#if session.profile}<a href="/me">Your lists</a>{/if}</p>
     </section>
   {:else if world}
     <section class="top">
@@ -111,12 +129,20 @@
   }
   h2 { font-size: var(--step-44); }
   ol { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); }
-  li { display: grid; grid-template-columns: 3rem 56px minmax(0, 1fr) auto; gap: var(--s-4); align-items: center; }
+  li { display: grid; grid-template-columns: 3rem 56px minmax(0, 1fr); gap: var(--s-4); align-items: center; }
   .num { font-family: var(--font-display); font-size: var(--step-44); line-height: 1; text-align: right; color: var(--sage-400); }
   .num.first { color: var(--saddle); }
   .m { display: grid; min-width: 0; }
   .t { font-weight: 500; }
   .a { font-size: var(--step-14); color: var(--sage-400); }
-  .pts { color: var(--sage-400); font-size: var(--step-14); }
+  .tabs { display: flex; gap: var(--s-1); border-bottom: 1px solid var(--loden-800); }
+  .tabs button {
+    background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+    min-height: 44px; padding: 0 var(--s-4); cursor: pointer;
+    font-family: var(--font-display); font-size: var(--step-28); color: var(--sage-400);
+  }
+  .tabs button:hover { color: var(--sage-200); }
+  .tabs button[aria-selected='true'] { color: var(--sage-200); border-bottom-color: var(--saddle); }
+  @media (max-width: 480px) { .tabs button { font-size: var(--step-20); padding: 0 var(--s-3); } }
   .links { display: flex; flex-wrap: wrap; gap: var(--s-6); font-weight: 500; }
 </style>

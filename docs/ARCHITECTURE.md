@@ -33,7 +33,7 @@ As built (December 2026). Operating notes and gotchas live in [AGENTS.md](../AGE
 | Access | Invite link required to join; @tyfi is the root. Reading is public. |
 | Sign-in | Email magic link via Resend SMTP from `noreply@wrapped.tyfi.computer`; branded template; token-hash links verified by the app |
 | Invites | Invite links (Copy, Share, or emailed by `send-invite`); posters carry the link as a QR code |
-| Lists | Artists, songs and albums (tabs in that order, artists first), 5–10 each, any one counts. Sources: Apple Music, members' existing entries, MusicBrainz, hand-added |
+| Lists | Artists, songs and albums (tabs in that order, artists first; wherever the site shows someone's "first" list, it's in that order too: home #1s, the lead list on person pages and posters, link previews), 5–10 each, any one counts. Sources: Apple Music, members' existing entries, MusicBrainz, hand-added |
 | Taste | Shared entries plus WXYC related artists |
 | Year | 2026 lists; any release year may be listed |
 
@@ -62,7 +62,7 @@ As built (December 2026). Operating notes and gotchas live in [AGENTS.md](../AGE
 
 | Route | Who | What |
 |---|---|---|
-| `/` | public | Dithered patchwork of everyone's #1; "Our 2026, wrapped, so far" (top 10) |
+| `/` | public | "Wrapped, Together" hero over the background field, everyone's #1 (artists first), and "Our 2026, wrapped, so far": top 10 per kind in Artists / Songs / Albums tabs (order only, no points) |
 | `/i/:code` | public | Invite landing: who invited you and their #1; email sign-in |
 | `/auth/callback` | — | Verifies the email link, then picking a handle (claim) or on to `/me` |
 | `/me` | member | Editor with Albums, Songs and Artists tabs, publish; "Invite friends" section (invite link with Copy, Share and Email an invite, and the poster builder); invite link, social links, poster link |

@@ -40,7 +40,7 @@ export async function topThree(env: Env, userId: string): Promise<string[]> {
     env,
     `list_items?user_id=eq.${userId}&year=eq.${LIST_YEAR}&rank=lte.3&select=kind,rank,albums(title,artist),tracks(title,artist),artists(name)&order=rank`,
   );
-  for (const kind of ['albums', 'songs', 'artists']) {
+  for (const kind of ['artists', 'songs', 'albums']) { // display order: artists first
     const mine = rows.filter((r) => r.kind === kind);
     if (!mine.length) continue;
     return mine.map((r) =>

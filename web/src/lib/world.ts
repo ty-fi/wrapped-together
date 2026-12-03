@@ -3,7 +3,7 @@
 import { supabase, LIST_YEAR } from './supabase';
 import type { Lch } from './colors';
 import type { Item, WxycArtist } from './ranking';
-import { LIST_KINDS, type ListKind } from '../../../supabase/functions/_shared/itunes';
+import { LIST_KINDS, TAB_ORDER, type ListKind } from '../../../supabase/functions/_shared/itunes';
 
 export type Member = { id: string; handle: string; referred_by: string | null; created_at: string; links: Record<string, string> };
 export type Album = { id: number; title: string; artist: string; artwork_base: string | null; release_date: string | null; colors: Lch[] | null; apple_url: string | null; source: 'apple' | 'custom' };
@@ -144,8 +144,9 @@ export function artistKeyOf(w: World, code: number): string | undefined {
 }
 
 /** A member's #1 from their first published list (albums, then songs, then artists). */
+/** A member's #1 from their first posted list, in display order (artists, songs, albums). */
 export function firstPick(w: World, uid: string): (Entry & { kind: ListKind }) | undefined {
-  for (const kind of LIST_KINDS) {
+  for (const kind of TAB_ORDER) {
     const id = w.byKind[kind].listsByUser.get(uid)?.[0];
     const e = id !== undefined ? w.byKind[kind].entries.get(id) : undefined;
     if (e) return { ...e, kind };

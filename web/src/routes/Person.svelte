@@ -6,7 +6,7 @@
   import { coverSeed } from '../lib/customCover';
   import { affinities } from '../lib/ranking';
   import { allItems, decodeEntry, loadWorld, type Entry, type World } from '../lib/world';
-  import { LIST_KINDS, type ListKind } from '../../../supabase/functions/_shared/itunes';
+  import { TAB_ORDER, type ListKind } from '../../../supabase/functions/_shared/itunes';
   import { session } from '../lib/session.svelte';
   import { LIST_YEAR } from '../lib/supabase';
   import PosterBuilder from '../lib/PosterBuilder.svelte';
@@ -24,10 +24,10 @@
 
   const member = $derived(world?.byHandle.get(handle) ?? null);
   const HEADING: Record<ListKind, string> = { albums: 'Albums', songs: 'Songs', artists: 'Artists' };
-  /** Each list this person has posted, albums first. */
+  /** Each list this person has posted, in display order (artists, songs, albums). */
   const lists = $derived(
     member && world
-      ? LIST_KINDS.map((kind) => ({
+      ? TAB_ORDER.map((kind) => ({
           kind,
           entries: (world!.byKind[kind].listsByUser.get(member.id) ?? []).map((id) => world!.byKind[kind].entries.get(id)!).filter(Boolean) as Entry[],
         })).filter((l) => l.entries.length > 0)
