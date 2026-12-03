@@ -152,7 +152,7 @@ Songs use iTunes track ids and MusicBrainz recordings (art from the recording's 
 
 1. Validates the request (`_shared/invite-email.ts#validateInvite`): real-looking addresses, de-duplicated, your own address skipped.
 2. Fingerprints each address with HMAC-SHA256 (key: `INVITE_HASH_KEY`, else the service-role key) and calls `claim_invite_sends`, which applies the limits and records the sends before anything goes out.
-3. Sends one email per friend through Resend's batch API (`RESEND_API_KEY`, the same key as the Auth SMTP password), from `Wrapped Together <noreply@wrapped-together.pages.dev>`. Subject "@handle invited you to Wrapped Together"; the note is HTML-escaped; `reply_to` is the member's address only if they ticked "Let them reply to my email address".
+3. Sends one email per friend through Resend's batch API (`RESEND_API_KEY`, the same key as the Auth SMTP password), from `Wrapped Together <noreply@wrapped.tyfi.computer>` (the domain verified in Resend; `INVITE_FROM` overrides it). Subject "@handle invited you to Wrapped Together"; the note is HTML-escaped; `reply_to` is the member's address only if they ticked "Let them reply to my email address".
 4. If Resend fails, the claims are deleted so the member's limit isn't used up.
 5. Answers `{ sent, skipped }`. Without `RESEND_API_KEY` it answers 503 ("Invite emails aren't set up yet").
 

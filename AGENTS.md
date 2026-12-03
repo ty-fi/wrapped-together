@@ -29,7 +29,7 @@ Check after each step: query the live REST API with the publishable key, curl th
 
 This is how the auth URLs and the email template were set.
 
-**Email:** custom SMTP through Resend is on (sender "Wrapped Together"). Supabase only allows custom templates with custom SMTP. The template is `supabase/templates/sign-in.html`; its link is `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email`, verified in `session.svelte.ts`. If you change how sign-in is handled, keep the deployed site able to verify `token_hash` **before** pushing a template that relies on it.
+**Email:** custom SMTP through Resend is on (sender "Wrapped Together" <noreply@wrapped.tyfi.computer>; `wrapped.tyfi.computer` is the domain verified in Resend, and every sender address must be on it). Supabase only allows custom templates with custom SMTP. The template is `supabase/templates/sign-in.html`; its link is `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email`, verified in `session.svelte.ts`. If you change how sign-in is handled, keep the deployed site able to verify `token_hash` **before** pushing a template that relies on it.
 
 ## External services
 

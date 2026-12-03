@@ -12,7 +12,9 @@ import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import { renderInviteEmail, validateInvite } from '../_shared/invite-email.ts';
 
 const SITE = Deno.env.get('SITE_URL') ?? 'https://wrapped-together.pages.dev';
-const FROM = 'Wrapped Together <noreply@wrapped-together.pages.dev>';
+// Resend only sends from verified domains; wrapped.tyfi.computer is the verified one
+// (pages.dev can't be verified: its DNS belongs to Cloudflare). Matches the sign-in email.
+const FROM = Deno.env.get('INVITE_FROM') ?? 'Wrapped Together <noreply@wrapped.tyfi.computer>';
 const YEAR = 2026;
 // Overridable so local tests can point at a stand-in instead of emailing anyone.
 const RESEND_URL = Deno.env.get('RESEND_API_URL') ?? 'https://api.resend.com/emails/batch';
