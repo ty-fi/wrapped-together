@@ -87,7 +87,7 @@
   {:else if !session.auth}
     <section class="gate">
       <h1>Sign in</h1>
-      <p class="sub">Members sign in with a link sent by email. New here? You'll need an invite link from someone already in.</p>
+      <p class="sub">Members sign in with a link sent by email. New here? During the beta, you'll need an invite link from someone already in.</p>
       <EmailForm />
     </section>
   {:else if session.profileError}

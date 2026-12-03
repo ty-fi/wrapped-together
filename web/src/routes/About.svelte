@@ -13,7 +13,7 @@
 
   <section>
     <h2>Invites</h2>
-    <p>You can only join through someone's invite link, and everyone gets their own link once they're in. The graph remembers who brought in whom, so the group grows as a tree from the first member.</p>
+    <p>During the beta, you can only join through someone's invite link (it may open up later), and everyone gets their own link once they're in. The graph remembers who brought in whom, so the group grows as a tree from the first member.</p>
   </section>
 
   <section>
