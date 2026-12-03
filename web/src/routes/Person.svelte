@@ -118,7 +118,7 @@
                 <div class="shared">
                   {#each m.shared as s (s.album.id)}
                     <figure>
-                      <Cover base={s.album.artwork_base} seed={coverSeed(s.album)} px={200} grid={10} hoverDevelop alt={`${s.album.title} by ${s.album.artist}`} />
+                      <Cover base={s.album.artwork_base} seed={coverSeed(s.album)} px={200} dither hoverDevelop alt={`${s.album.title} by ${s.album.artist}`} />
                       <figcaption class="tabular">#{s.mine} · #{s.theirs}</figcaption>
                     </figure>
                   {/each}

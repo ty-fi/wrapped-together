@@ -1,7 +1,6 @@
 <script lang="ts">
   import { artworkAt } from '../../../supabase/functions/_shared/itunes';
   import { backdrop } from './backdrop.svelte';
-  import { customCover } from './customCover';
   import { drawDither } from './dither';
   import { loadImage, type CoverSource } from './mosaic';
 
@@ -10,7 +9,7 @@
   let token = 0;
 
   function paint() {
-    if (canvas && !backdrop.hidden) drawDither(canvas, source, { ink: backdrop.ink });
+    if (canvas && !backdrop.hidden) drawDither(canvas, source, { ink: backdrop.ink, seed: backdrop.seed });
   }
 
   $effect(() => {
@@ -20,7 +19,7 @@
     const mine = ++token;
     const load: Promise<CoverSource | null> = base
       ? loadImage(artworkAt(base, 300)).catch(() => null)
-      : Promise.resolve(seed ? customCover(seed) : null);
+      : Promise.resolve(null);
     load.then((src) => {
       if (mine !== token) return;
       source = src;

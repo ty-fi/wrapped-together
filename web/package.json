@@ -13,9 +13,6 @@
   },
   "dependencies": {
     "@fontsource/redaction": "5.3.0",
-    "@fontsource/redaction-20": "5.3.0",
-    "@fontsource/redaction-50": "5.3.0",
-    "@fontsource/redaction-100": "5.3.0",
     "@fontsource/schibsted-grotesk": "5.3.0",
     "@supabase/supabase-js": "2.120.0",
     "d3-force": "3.0.1",

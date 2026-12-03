@@ -3,7 +3,6 @@
   import { CHAMONIX, CHAMONIX_LIST, hash } from '../lib/palette';
   import Cover from '../lib/Cover.svelte';
   import { coverSeed } from '../lib/customCover';
-  import DevelopTitle from '../lib/DevelopTitle.svelte';
   import { rankAlbums } from '../lib/ranking';
   import { loadWorld, type World } from '../lib/world';
   import { session } from '../lib/session.svelte';
@@ -36,11 +35,11 @@
   <section class="hero">
     <div class="patch" aria-hidden="true">
       {#each firsts as f, i (i)}
-        <div class="tile"><Cover base={f.album.artwork_base} seed={coverSeed(f.album)} px={200} grid={12} crop={{ zoom: 2.2, fx: 0.5, fy: 0.5 }} /></div>
+        <div class="tile"><Cover base={f.album.artwork_base} seed={coverSeed(f.album)} px={300} dither crop={{ zoom: 1.35 }} /></div>
       {/each}
     </div>
     <div class="band">
-      <DevelopTitle text="Wrapped Together" />
+      <h1>Wrapped Together</h1>
       <p class="lede">
         Everyone's favorite albums of the year, wrapped together into one chart.
         {#if lists}{lists} {lists === 1 ? 'list' : 'lists'} in so far.{/if}

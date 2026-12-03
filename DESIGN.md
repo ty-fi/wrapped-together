@@ -59,15 +59,17 @@ After the triangle-shows.net poster ripple: each page's featured cover (or, with
 
 ## 4. Signature motifs
 
-### 4.1 Mosaic: zoomed, pixelated cover art
+### 4.1 Dither (replaced the pixel mosaic, 2026-12-03)
 
-A cover is downsampled to an N×N grid (N = 6 to 32), drawn with `image-rendering: pixelated` or `imageSmoothingEnabled = false`, and cropped to 150–400%. At that zoom it reads as a field of colored tiles instead of a picture. Uses:
+Covers are shown as two-tone ordered dithers instead of pixel mosaics: the cover's luminance is auto-levelled (2nd–98th percentile stretched to full range), passed through a gentle S-curve, and thresholded against an 8×8 Bayer matrix into square pins in a Chamonix ink on the loden ground. Coverage is clamped to 4–80% of cells so bright or flat covers keep their structure instead of filling in as a solid grid of pins. Ink is chosen per album from its artist and title (sand, yellow, blue, red, olive; teal is too dark to read as pins).
 
-- **Home hero:** every member's #1 cover, each as a 12×12 mosaic, tiled edge to edge into one large patchwork. No gaps, no rounded corners.
-- **Graph nodes:** a 6×6 mosaic of the person's #1.
-- **Poster:** the #1 cover as a 16×16 mosaic, cropped to its most saturated quadrant and filling the top 55% of the poster.
+- **Home patchwork:** everyone's #1, dithered, edge to edge.
+- **Chart rows and taste matches:** dithered at rest; the photo fades in on hover or focus.
+- **Person page #1, invite page, newly added albums:** start dithered, then the photo fades in over 600ms, like a print developing (instant with reduced motion).
+- **Graph nodes, posters:** dithered tiles; the poster's #1 is a large dithered field in the member's ink.
+- **Custom albums:** a seeded soft picture, dithered the same way, so they sit naturally beside real covers.
 
-**Signature interaction, "develop":** a mosaic sharpens into the real cover by stepping through grid sizes 6 → 12 → 24 → 48 → full resolution over about 420ms. It's used when you add an album to your list, when a person page loads their #1, and when you hover or focus a chart row. It's the one authored motion moment on the site, and everything else is quiet. With `prefers-reduced-motion`, it jumps straight to full resolution.
+The pixel-font title animation (Redaction 100 → 20 → regular) and those font cuts were removed with it.
 
 ### 4.2 Dye: gradients from the covers
 

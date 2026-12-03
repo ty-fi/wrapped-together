@@ -4,9 +4,9 @@
   import { onMount, untrack } from 'svelte';
   import { artworkAt } from '../../../supabase/functions/_shared/itunes';
   import Cover from '../lib/Cover.svelte';
-  import { coverSeed, customCover } from '../lib/customCover';
+  import { coverSeed, ditherTile } from '../lib/customCover';
   import { GraphView, type GLink, type GNode, type Layout } from '../lib/graph';
-  import { drawMosaic, loadImage } from '../lib/mosaic';
+  import { loadImage } from '../lib/mosaic';
   import { affinities, artistAffinities, distances, rankAlbums } from '../lib/ranking';
   import { navigate } from '../lib/router.svelte';
   import { session } from '../lib/session.svelte';
@@ -105,9 +105,8 @@
     const album = first ? world?.albums.get(first) : null;
     if (!album) return tiles.set(uid, null), null;
     try {
-      const img = album.artwork_base ? await loadImage(artworkAt(album.artwork_base, 100)) : customCover(coverSeed(album));
-      const c = document.createElement('canvas');
-      drawMosaic(c, img, 6);
+      const img = album.artwork_base ? await loadImage(artworkAt(album.artwork_base, 100)) : null;
+      const c = ditherTile(img, coverSeed(album), 48, 12);
       tiles.set(uid, c);
       return c;
     } catch {

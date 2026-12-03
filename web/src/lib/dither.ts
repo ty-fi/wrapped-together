@@ -1,9 +1,10 @@
-// Two-tone pin-matrix background, after the triangle-shows.net poster ripple:
-// a picture becomes tone, tone is contrast-stretched around mid-grey, and an 8×8
-// ordered (Bayer) dither decides which cells of a fine grid get a square pin.
-// Ordered rather than error-diffused: a fixed matrix gives the even mechanical
-// texture of a printed screen.
+// Two-tone ordered dither, after the triangle-shows.net poster ripple: a picture
+// becomes tone, tone is levelled and contrast-stretched, and an 8×8 Bayer matrix
+// decides which cells of a fine grid get a square pin. Ordered rather than
+// error-diffused: a fixed matrix gives the even mechanical texture of a printed
+// screen. Used for the page background, album covers, graph nodes and posters.
 import type { CoverSource } from './mosaic';
+import { hash } from './palette';
 
 const BAYER_8 = [
   [0, 32, 8, 40, 2, 34, 10, 42],
@@ -16,27 +17,27 @@ const BAYER_8 = [
   [63, 31, 55, 23, 61, 29, 53, 21],
 ];
 
-export type DitherOptions = {
-  pitch?: number; // cell size in CSS px
-  pin?: number; // inked square inside a cell
-  gain?: number; // contrast stretch around mid-grey before dithering
-  ink: string;
-  alpha?: number;
-};
+// Coverage is kept inside these bounds so no area turns into a solid, featureless
+// grid of pins (bright covers did, before) or into nothing at all.
+const MIN_COVER = 0.04;
+const MAX_COVER = 0.8;
 
-/** Tone grid (0..1, bright = inked) from a picture, cover-fit to the field. */
-function toneFromSource(src: CoverSource, cols: number, rows: number): Float32Array {
+export type Fit = { zoom?: number; fx?: number; fy?: number };
+
+/** Luminance (0..1) of `src`, cover-fit onto a cols×rows grid. */
+export function toneOf(src: CoverSource, cols: number, rows: number, fit: Fit = {}): Float32Array {
   const c = document.createElement('canvas');
   c.width = cols;
   c.height = rows;
   const ctx = c.getContext('2d', { willReadFrequently: true })!;
   const sw = src instanceof HTMLImageElement ? src.naturalWidth : src.width;
   const sh = src instanceof HTMLImageElement ? src.naturalHeight : src.height;
-  // Oversized crop, as in the rest of the design: fill the field, then some.
-  const scale = Math.max(cols / sw, rows / sh) * 1.15;
+  const scale = Math.max(cols / sw, rows / sh) * Math.max(1, fit.zoom ?? 1);
   const dw = sw * scale, dh = sh * scale;
-  ctx.imageSmoothingEnabled = sw > cols;
-  ctx.drawImage(src, (cols - dw) / 2, (rows - dh) / 2, dw, dh);
+  const fx = fit.fx ?? 0.5, fy = fit.fy ?? 0.5;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, Math.min(0, Math.max(cols - dw, cols / 2 - fx * dw)), Math.min(0, Math.max(rows - dh, rows / 2 - fy * dh)), dw, dh);
   const { data } = ctx.getImageData(0, 0, cols, rows);
   const out = new Float32Array(cols * rows);
   for (let i = 0; i < out.length; i++) {
@@ -45,25 +46,81 @@ function toneFromSource(src: CoverSource, cols: number, rows: number): Float32Ar
   return out;
 }
 
-/** Fallback when a page has no cover: a record's grooves, seen close up from one corner. */
-function toneFromGrooves(cols: number, rows: number): Float32Array {
+/** Auto-levels: stretch the 2nd–98th percentile of this image to 0..1. */
+export function levels(tone: Float32Array): Float32Array {
+  const sorted = Float32Array.from(tone).sort();
+  const lo = sorted[Math.floor(sorted.length * 0.02)] ?? 0;
+  const hi = sorted[Math.floor(sorted.length * 0.98)] ?? 1;
+  const span = Math.max(0.08, hi - lo); // a nearly flat image stays nearly flat, not noise
+  return tone.map((t) => Math.min(1, Math.max(0, (t - lo) / span)));
+}
+
+/** Share of cells to ink for a levelled tone: gentle S-curve, bounded so it never goes solid. */
+export function coverage(t: number, gain = 1.5): number {
+  const s = Math.min(1, Math.max(0, 0.5 + (t - 0.5) * gain));
+  return MIN_COVER + (MAX_COVER - MIN_COVER) * s;
+}
+
+/** Ink pins for a tone grid. Bright tone = more ink (ink is the light colour on a dark ground). */
+export function paintPins(
+  ctx: CanvasRenderingContext2D,
+  tone: Float32Array,
+  cols: number,
+  rows: number,
+  opts: { pitch: number; pin: number; ink: string; alpha?: number; x?: number; y?: number; gain?: number },
+) {
+  const { pitch, pin, ink, alpha = 1, x = 0, y = 0, gain } = opts;
+  const off = (pitch - pin) / 2;
+  ctx.save();
+  ctx.fillStyle = ink;
+  ctx.globalAlpha = alpha;
+  for (let r = 0; r < rows; r++) {
+    const brow = BAYER_8[r & 7]!;
+    for (let c = 0; c < cols; c++) {
+      if (coverage(tone[r * cols + c]!, gain) * 64 > brow[c & 7]! + 0.5) {
+        ctx.fillRect(x + c * pitch + off, y + r * pitch + off, pin, pin);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+/** A record's grooves, seen close up from one corner: the fallback picture. */
+export function grooves(cols: number, rows: number): Float32Array {
   const out = new Float32Array(cols * rows);
-  const cx = cols * 1.05, cy = rows * 1.1; // centre just off the bottom-right
-  const groove = 7; // cells between grooves
+  const cx = cols * 1.05, cy = rows * 1.1;
+  const groove = 7;
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < cols; x++) {
       const r = Math.hypot(x - cx, y - cy);
-      const angle = Math.atan2(y - cy, x - cx);
-      const sheen = 0.5 + 0.5 * Math.cos(angle * 2 + 0.6); // light catching the vinyl
-      const wave = 0.5 + 0.5 * Math.sin((r / groove) * Math.PI * 2);
-      out[y * cols + x] = 0.2 + 0.55 * wave * sheen;
+      const sheen = 0.5 + 0.5 * Math.cos(Math.atan2(y - cy, x - cx) * 2 + 0.6);
+      out[y * cols + x] = 0.15 + 0.7 * (0.5 + 0.5 * Math.sin((r / groove) * Math.PI * 2)) * sheen;
     }
   }
   return out;
 }
 
-export function drawDither(canvas: HTMLCanvasElement, src: CoverSource | null, opts: DitherOptions) {
-  const { pitch = 4, pin = 2, gain = 2.2, ink, alpha = 0.32 } = opts;
+/** A seeded soft picture for custom albums (no artwork): two light sources on a dark ground. */
+export function seededTone(seed: string, cols: number, rows: number): Float32Array {
+  let h = hash(seed);
+  const rnd = () => ((h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0), h / 0xffffffff);
+  const lights = Array.from({ length: 2 }, () => ({ x: rnd() * cols, y: rnd() * rows, r: (0.35 + rnd() * 0.45) * cols }));
+  const rings = 3 + Math.floor(rnd() * 5);
+  const out = new Float32Array(cols * rows);
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      let t = 0;
+      for (const l of lights) t += Math.max(0, 1 - Math.hypot(x - l.x, y - l.y) / l.r);
+      const d = Math.hypot(x - lights[0]!.x, y - lights[0]!.y) / cols;
+      out[y * cols + x] = Math.min(1, t * (0.75 + 0.25 * Math.cos(d * rings * Math.PI * 2)));
+    }
+  }
+  return out;
+}
+
+/** Full-viewport background field. */
+export function drawDither(canvas: HTMLCanvasElement, src: CoverSource | null, opts: { ink: string; alpha?: number; seed?: string }) {
+  const pitch = 4, pin = 2;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
@@ -75,19 +132,9 @@ export function drawDither(canvas: HTMLCanvasElement, src: CoverSource | null, o
   const cols = Math.ceil(w / pitch), rows = Math.ceil(h / pitch);
   let tone: Float32Array;
   try {
-    tone = src ? toneFromSource(src, cols, rows) : toneFromGrooves(cols, rows);
+    tone = src ? levels(toneOf(src, cols, rows, { zoom: 1.15 })) : opts.seed ? seededTone(opts.seed, cols, rows) : grooves(cols, rows);
   } catch {
-    tone = toneFromGrooves(cols, rows); // e.g. a tainted canvas; never leave the page bare
+    tone = grooves(cols, rows); // e.g. a tainted canvas: never leave the page bare
   }
-  ctx.fillStyle = ink;
-  ctx.globalAlpha = alpha;
-  const off = (pitch - pin) / 2;
-  for (let y = 0; y < rows; y++) {
-    const brow = BAYER_8[y & 7]!;
-    for (let x = 0; x < cols; x++) {
-      const t = Math.min(1, Math.max(0, 0.5 + (tone[y * cols + x]! - 0.5) * gain));
-      if (t * 64 > brow[x & 7]!) ctx.fillRect(x * pitch + off, y * pitch + off, pin, pin);
-    }
-  }
-  ctx.globalAlpha = 1;
+  paintPins(ctx, tone, cols, rows, { pitch, pin, ink: opts.ink, alpha: opts.alpha ?? 0.42 });
 }

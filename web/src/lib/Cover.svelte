@@ -1,12 +1,14 @@
 <script lang="ts">
-  // Album cover with the mosaic/develop motif.
-  //  - grid set, develop false: stays a mosaic
-  //  - develop true: steps 6 → 12 → 24 → 48 → full resolution on mount, or when
-  //    `developKey` changes (e.g. a newly added album)
-  //  - neither: plain cover
+  // Album cover with the dither motif.
+  //  - dither (or grid > 0): a two-tone dithered tile in a Chamonix ink
+  //  - develop: starts dithered, then the photo fades in over it, like a print developing
+  //  - hoverDevelop: dithered at rest; the photo fades in while hovered or `active`
+  //  - none of these: the plain photo
+  // Custom albums (no artwork) are always dithered, from a seeded picture.
   import { artworkAt } from '../../../supabase/functions/_shared/itunes';
-  import { DEVELOP_MS, DEVELOP_STEPS, drawMosaic, loadImage, prefersReducedMotion, type Crop } from './mosaic';
-  import { customCover } from './customCover';
+  import { drawDitherTile } from './customCover';
+  import type { Fit } from './dither';
+  import { loadImage, prefersReducedMotion } from './mosaic';
 
   let {
     base,
@@ -14,126 +16,102 @@
     alt = '',
     px = 600,
     grid = 0,
+    dither = false,
     develop = false,
     developKey = undefined as unknown,
-    crop = undefined as Crop | undefined,
+    crop = undefined as Fit | undefined,
     hoverDevelop = false,
     active = undefined as boolean | undefined,
+    ink = undefined as string | undefined,
   }: {
     /** Artwork URL template; null for a custom album, drawn from `seed` instead. */
     base: string | null;
     seed?: string;
     alt?: string;
     px?: number;
+    /** Legacy: any value > 0 means "show dithered". */
     grid?: number;
+    dither?: boolean;
     develop?: boolean;
     developKey?: unknown;
-    crop?: Crop;
+    crop?: Fit;
     hoverDevelop?: boolean;
     active?: boolean;
+    ink?: string;
   } = $props();
 
+  let box = $state<HTMLDivElement | null>(null);
   let canvas = $state<HTMLCanvasElement | null>(null);
-  let showFull = $state(false);
-  let failed = $state(false);
+  let width = $state(0);
+  let developed = $state(false);
   let hovering = $state(false);
+  let failed = $state(false);
 
   const src = $derived(base ? artworkAt(base, px) : '');
-  let customEl = $state<HTMLCanvasElement | null>(null);
+  const dithered = $derived(!base || dither || grid > 0 || develop || hoverDevelop);
+  const showPhoto = $derived(
+    !!base && !failed && (!dithered || (develop && developed) || (hoverDevelop && (active ?? hovering))),
+  );
+  const seedKey = $derived(seed || alt || src);
 
-  // Custom albums: copy the generated 8×8 cover into this element's canvas.
+  // Size the dither to the rendered size: ~3 CSS px per cell on small covers, ~5 on big ones.
   $effect(() => {
-    if (base || !customEl) return;
-    const c = customCover(seed || alt);
-    customEl.width = c.width;
-    customEl.height = c.height;
-    customEl.getContext('2d')?.drawImage(c, 0, 0);
+    if (!box) return;
+    const ro = new ResizeObserver(([e]) => (width = Math.round(e!.contentRect.width)));
+    ro.observe(box);
+    return () => ro.disconnect();
   });
-  const wantsMosaic = $derived(grid > 0 || develop || hoverDevelop);
 
+  $effect(() => {
+    if (!dithered || !canvas || !width) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cells = Math.min(140, Math.max(14, Math.round(width / (width > 240 ? 5 : 3))));
+    const target = canvas;
+    const run = { cancelled: false };
+    target.width = target.height = Math.round(width * dpr);
+    const draw = (img: HTMLImageElement | null) => {
+      if (!run.cancelled) drawDitherTile(target, img, seedKey, { cells, ink, fit: crop });
+    };
+    if (!base) draw(null);
+    else loadImage(artworkAt(base, Math.min(px, 300))).then(draw, () => draw(null));
+    return () => (run.cancelled = true);
+  });
+
+  // develop: reveal the photo once it has loaded (instantly with reduced motion).
   $effect(() => {
     void developKey;
-    const target = src;
+    developed = false;
+    if (!develop || !src) return;
     const run = { cancelled: false };
-    failed = false;
-    if (!target) return;
-    if (!wantsMosaic) {
-      showFull = true;
-      return;
-    }
-    showFull = false;
-    const animate = develop && !prefersReducedMotion();
-    const startGrid = grid || DEVELOP_STEPS[0]!;
-    loadImage(target).then(
-      async (img) => {
-        if (run.cancelled || !canvas) return;
-        if (develop && !animate) {
-          showFull = true;
-          return;
-        }
-        drawMosaic(canvas, img, startGrid, crop);
-        if (!animate) return;
-        for (const step of DEVELOP_STEPS.filter((s) => s > startGrid)) {
-          await new Promise((r) => setTimeout(r, DEVELOP_MS));
-          if (run.cancelled || !canvas) return;
-          drawMosaic(canvas, img, step, crop);
-        }
-        await new Promise((r) => setTimeout(r, DEVELOP_MS));
-        if (!run.cancelled) showFull = true;
-      },
-      () => {
-        if (!run.cancelled) failed = true;
-      },
+    const delay = prefersReducedMotion() ? 0 : 350;
+    loadImage(src).then(
+      () => setTimeout(() => !run.cancelled && (developed = true), delay),
+      () => (failed = true),
     );
-    return () => {
-      run.cancelled = true;
-    };
-  });
-
-  // Hover/focus develop for chart rows: sharpen while hovered, back to mosaic after.
-  $effect(() => {
-    if (!hoverDevelop || develop || !src) return;
-    const h = active ?? hovering;
-    if (prefersReducedMotion()) {
-      showFull = h;
-      return;
-    }
-    const run = { cancelled: false };
-    loadImage(src).then(async (img) => {
-      const steps = h ? DEVELOP_STEPS.filter((s) => s > (grid || 6)) : [];
-      if (!h) {
-        showFull = false;
-        if (canvas) drawMosaic(canvas, img, grid || 6, crop);
-        return;
-      }
-      for (const step of steps) {
-        if (run.cancelled || !canvas) return;
-        drawMosaic(canvas, img, step, crop);
-        await new Promise((r) => setTimeout(r, DEVELOP_MS));
-      }
-      if (!run.cancelled) showFull = true;
-    }, () => {});
-    return () => {
-      run.cancelled = true;
-    };
+    return () => (run.cancelled = true);
   });
 </script>
 
 <div
   class="cover"
-  class:failed
+  bind:this={box}
   role="img"
   aria-label={alt}
   onpointerenter={() => (hovering = true)}
   onpointerleave={() => (hovering = false)}
 >
-  {#if !base}
-    <canvas bind:this={customEl} aria-hidden="true"></canvas>
-  {:else if wantsMosaic && !showFull}
-    <canvas bind:this={canvas} aria-hidden="true"></canvas>
-  {/if}
-  {#if base && showFull}
-    <img src={src} alt="" crossorigin="anonymous" draggable="false" loading="lazy" />
+  {#if dithered}<canvas bind:this={canvas} aria-hidden="true"></canvas>{/if}
+  {#if base && !failed}
+    <img
+      class:shown={showPhoto}
+      class:instant={!dithered}
+      src={src}
+      alt=""
+      crossorigin="anonymous"
+      draggable="false"
+      loading="lazy"
+      onerror={() => (failed = true)}
+    />
   {/if}
 </div>
 
@@ -142,7 +120,7 @@
     position: relative;
     aspect-ratio: 1;
     width: 100%;
-    background: var(--loden-800);
+    background: var(--loden-950);
     overflow: hidden;
   }
   canvas, img {
@@ -152,6 +130,8 @@
     height: 100%;
     object-fit: cover;
   }
-  canvas { image-rendering: pixelated; }
-  .failed { background: var(--loden-600); }
+  img { opacity: 0; transition: opacity 600ms var(--ease-out); }
+  img.shown { opacity: 1; }
+  img.instant { transition: none; }
+  @media (prefers-reduced-motion: reduce) { img { transition: none; } }
 </style>

@@ -3,8 +3,18 @@
 import QRCode from 'qrcode';
 import { artworkAt } from '../../../supabase/functions/_shared/itunes';
 import { dye, oklchToHex, type Lch } from './colors';
-import { hotQuadrant, loadImage, paintMosaic, type CoverSource } from './mosaic';
-import { coverSeed, customCover } from './customCover';
+import { hotQuadrant, loadImage, type CoverSource } from './mosaic';
+import { coverSeed, ditherTile, drawDitherTile, inkFor } from './customCover';
+import { CHAMONIX_LIST, hash } from './palette';
+
+/** The #1 as a large dithered field, in the member's Chamonix ink. */
+function paintDitherField(ctx: CanvasRenderingContext2D, src: CoverSource | null, seed: string, ink: string, x: number, y: number, w: number, h: number, fit: { zoom: number; fx: number; fy: number }) {
+  const c = document.createElement('canvas');
+  c.width = Math.round(w);
+  c.height = Math.round(h);
+  drawDitherTile(c, src, seed, { cells: w / 7, ink, fit });
+  ctx.drawImage(c, x, y);
+}
 
 export type PosterFormat = 'portrait' | 'story' | 'card';
 export type PosterAlbum = { title: string; artist: string; artwork_base: string | null; colors?: Lch[] | null };
@@ -90,17 +100,18 @@ export async function renderPoster(format: PosterFormat, handle: string, year: n
   const ctx = canvas.getContext('2d')!;
   await fontsReady();
   const covers: CoverSource[] = await Promise.all(
-    albums.map((a, i) => (a.artwork_base ? loadImage(artworkAt(a.artwork_base, i === 0 ? 1200 : 300)) : customCover(coverSeed(a)))),
+    albums.map((a, i) => (a.artwork_base ? loadImage(artworkAt(a.artwork_base, i === 0 ? 1200 : 300)) : ditherTile(null, coverSeed(a), 120, 24))),
   );
   const one = covers[0]!;
   const focus = hotQuadrant(one);
+  const ink = CHAMONIX_LIST.filter((c) => c !== '#196689')[hash(handle) % 5] ?? inkFor(handle);
 
   ctx.fillStyle = C.ground;
   ctx.fillRect(0, 0, W, H);
   ctx.textBaseline = 'alphabetic';
 
   if (format === 'card') {
-    paintMosaic(ctx, one, 16, -40, -40, 710, 710, { zoom: 1.5, ...focus });
+    paintDitherField(ctx, albums[0]!.artwork_base ? one : null, coverSeed(albums[0]!), ink, 0, 0, 630, H, { zoom: 1.2, ...focus });
     ctx.fillStyle = C.ground;
     ctx.fillRect(630, 0, 570, H);
     ctx.fillStyle = C.sage200;
@@ -130,9 +141,8 @@ export async function renderPoster(format: PosterFormat, handle: string, year: n
   const listTop = mosaicH + bandH;
   const listBottom = story ? H - 250 : H; // story UI covers the bottom 250px
 
-  // 1. #1 as a mosaic, bleeding off the top and left
-  const side = W + 120;
-  paintMosaic(ctx, one, 18, -60, mosaicH - side, side, side, { zoom: 1.3, ...focus });
+  // 1. #1 as a dithered field across the top
+  paintDitherField(ctx, albums[0]!.artwork_base ? one : null, coverSeed(albums[0]!), ink, 0, 0, W, mosaicH, { zoom: 1.15, ...focus });
 
   // 2. #1 band
   ctx.fillStyle = C.ground;

@@ -66,7 +66,7 @@
             onpointerleave={() => (hot = null)}
           >
             <td class="r tabular" class:top={i === 0}>{i + 1}</td>
-            <td class="art"><Cover base={a.artwork_base} seed={coverSeed(a)} px={200} grid={8} hoverDevelop active={hot === row.album_id || open === row.album_id} alt="" /></td>
+            <td class="art"><Cover base={a.artwork_base} seed={coverSeed(a)} px={200} dither hoverDevelop active={hot === row.album_id || open === row.album_id} alt="" /></td>
             <td class="album">
               <button
                 type="button"
