@@ -293,16 +293,22 @@
   .tabs button:hover { color: var(--sage-200); }
   .tabs button[aria-selected='true'] { color: var(--sage-200); border-bottom-color: var(--saddle); }
   @media (max-width: 480px) { .tabs button { font-size: var(--step-20); padding: var(--s-2) var(--s-3); } }
-  .layout { display: grid; }
+  /* Same column as the text above: the canvas starts where the heading does. */
+  .layout {
+    display: grid; gap: var(--s-4);
+    max-width: calc(var(--content-max) + 2 * var(--gutter));
+    margin: 0 auto; padding: 0 var(--gutter);
+  }
   @media (min-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr) 420px; } }
   /* The graph sits on light paper: clarity first, since the picture gets busy. */
   .stage {
     display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
     height: min(72vh, 720px); min-height: 380px;
     background: var(--paper-50); color: var(--paper-ink);
+    border-radius: var(--radius-sheet); overflow: hidden;
   }
   .canvas-wrap { position: relative; min-height: 0; overflow: hidden; }
-  .view-tabs { display: flex; gap: var(--s-1); padding: 0 var(--gutter); border-bottom: 1px solid var(--paper-100); }
+  .view-tabs { display: flex; gap: var(--s-1); padding: 0 var(--s-2); border-bottom: 1px solid var(--paper-100); }
   .view-tabs button {
     background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
     min-height: 44px; padding: 0 var(--s-3); cursor: pointer;
@@ -310,13 +316,13 @@
   }
   .view-tabs button:hover { color: var(--paper-ink); }
   .view-tabs button[aria-selected='true'] { color: var(--paper-ink); border-bottom-color: var(--saddle); }
-  .stage-foot { padding: var(--s-2) var(--gutter); border-top: 1px solid var(--paper-100); }
+  .stage-foot { padding: var(--s-2) var(--s-4); border-top: 1px solid var(--paper-100); }
   canvas { display: block; touch-action: none; cursor: grab; }
   .wxyc { display: flex; gap: var(--s-2); align-items: center; min-height: 36px; font-size: var(--step-14); color: var(--paper-500); cursor: pointer; }
   .wxyc input { accent-color: var(--saddle); width: 18px; height: 18px; margin: 0; flex: none; }
   .wxyc a { color: var(--paper-ink); }
   .hover { pointer-events: none; position: absolute; right: var(--s-4); top: var(--s-3); margin: 0; font-size: var(--step-14); color: var(--paper-500); }
-  .sheet { background: var(--loden-900); padding: var(--s-6) var(--gutter); display: grid; gap: var(--s-6); align-content: start; }
+  .sheet { background: var(--loden-900); padding: var(--s-6) var(--s-4); display: grid; gap: var(--s-6); align-content: start; border-radius: var(--radius-sheet); }
   @media (min-width: 1000px) { .sheet { max-height: min(72vh, 720px); min-height: 380px; overflow-y: auto; padding: var(--s-6); } }
   .control { display: grid; gap: var(--s-4); }
   .line { font-size: var(--step-28); line-height: 1.5; }

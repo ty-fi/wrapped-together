@@ -23,7 +23,7 @@ export type Layout = 'taste' | 'rings';
 
 // The graph sits on light paper (clarity first), so palette colours are darkened
 // enough to read on it: some palettes' edge colours are pale, chosen for a dark ground.
-function onPaper(hex: string, maxL = 0.55): string {
+function onPaper(hex: string, maxL = 0.5): string {
   const n = parseInt(hex.slice(1), 16);
   const { l, c, h } = labToLch(rgbToOklab((n >> 16) & 255, (n >> 8) & 255, n & 255));
   return oklchToHex({ l: Math.min(l, maxL), c: Math.max(c, 0.06), h });
