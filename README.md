@@ -2,7 +2,16 @@
 
 An invite-only site where friends name their top artists, songs and albums of the year: five of each, up to ten, and one list is enough. Everyone's lists get wrapped together into one chart per kind. Each person gets a poster to share, and a graph shows who brought in whom and whose taste runs close.
 
-**Live:** https://wrapped-together.pages.dev · **Status:** beta (December 2026)
+**Live:** https://wrapped-together.pages.dev · **Status:** beta (December 2026), invite-only
+
+## What's there
+
+- **Lists:** artists, songs and albums (in that order everywhere), 5–10 each; search Apple Music, MusicBrainz and entries other members added, or add your own.
+- **Charts:** one per kind ("Our 2026, wrapped"); the home page previews the top 10 of each.
+- **People:** a public page per member with their lists, block avatar, social links and closest taste.
+- **Sharing:** invite links (copy, share, or email from the site) and posters with a QR code for your invite.
+- **Graph:** who brought in whom and whose taste runs close, on a light canvas, with "top within n steps" charts.
+- **Beta:** a Feedback button on every page and automatic error capture.
 
 | Doc | What's in it |
 |---|---|

@@ -55,7 +55,7 @@ As built (December 2026). Operating notes and gotchas live in [AGENTS.md](../AGE
   - `poster.ts`: canvas posters.
   - `avatar.ts`, `Avatar.svelte`: 6×6 block avatars seeded by handle, in muted palette colours.
   - `graph.ts`: d3-force on canvas.
-  - `colors.ts`: OKLab maths and dye.
+  - `colors.ts`: OKLab maths, `mute()` (softened colours for the background, avatars) and the dye gradient (no longer shown).
 - **Libraries:** `@supabase/supabase-js`, `d3-force`, `d3-zoom`, `d3-selection`, `qrcode`, and `@fontsource` packages for Redaction and Schibsted Grotesk. No UI kit.
 
 ### Routes
@@ -119,7 +119,7 @@ The client mirrors these in `lib/ranking.ts`, and tests use the same fixtures as
 |---|---|---|
 | `claim_root(handle)` | signed in | Creates the root profile; only for `app_settings.root_email`, only once |
 | `claim_profile(handle, code)` | signed in | Joins under the code's owner; issues the new member's own code |
-| `invite_preview(code, year)` | anyone | Inviter's handle and #1 album (albums list only); the only public view of a code |
+| `invite_preview(code, year)` | anyone | Inviter's handle and #1 album (albums list only, unlike the rest of the site, which is artists first); the only public view of a code |
 | `set_profile_links(links)` | signed in | Validates each handle (or https website) and stores them |
 | `update_album_colors(id, colors)` | signed in | Fills `albums.colors` once, shape-checked |
 | `submit_feedback`, `log_client_error` | anyone | Beta tools, length- and rate-limited |
@@ -201,7 +201,7 @@ The editor (`/me`) has a tab per kind, Artists, Songs, Albums, opening on Artist
 
 ## 7. Taste
 
-### 7.1 Shared albums
+### 7.1 Shared entries
 
 `affinities()` in `lib/ranking.ts`: per pair, `Σ(11 − ra)(11 − rb)/100` over shared entries. Albums, songs and artists are pooled with combined ids (`encodeEntry`: id × 3 + kind) so they never collide. The person page's "Closest taste" uses pairs with ≥ 1 shared album. In the graph, steps can count pairs with ≥ 2.
 
@@ -213,7 +213,7 @@ The editor (`/me`) has a tab per kind, Artists, Songs, Albums, opening on Artist
 - **Cache:** matched artists refresh after 30 days, unmatched ones after 1 day. `scripts/wxyc/backfill.ts` re-matches every listed artist.
 - **Kernel:** 1 for the same artist; 0.8 × edge weight if linked; 0.1 if in the same WXYC community; otherwise 0.
 - **People:** a rank-weighted, cosine-normalised sum over their artists (`artistAffinities`).
-- **Graph:** springs are 50% shared albums (normalised) and 50% related artists. The WXYC toggle (`wxyc=off`) uses albums only.
+- **Graph:** springs are 50% shared entries (all kinds, normalised) and 50% related artists. The WXYC checkbox (`wxyc=off`) uses shared entries only.
 
 ## 8. Graph and circle charts (`/graph`)
 
@@ -223,7 +223,7 @@ The editor (`/me`) has a tab per kind, Artists, Songs, Albums, opening on Artist
   - **By taste** (default): springs proportional to taste; charge and collision keep nodes apart.
   - **By invite:** nodes are held on rings by hop distance from the centre person.
 - **Lines:** only invite links are drawn, as solid lines in the palette's invite color. Taste links pull but aren't drawn.
-- **Circle charts:** "Top albums (or songs, or artists) within n of @x", chosen with chips. Breadth-first search over invites (or invites plus pairs with ≥ 2 shared albums); a Borda ranking over just those people; +/− against the overall chart. URL state: `center`, `n`, `via`, `layout`, `wxyc`.
+- **Circle charts:** "Top artists (or songs, or albums) within n of @x, counting invites (or invites and shared taste)", with the kind chosen by tabs at the top of the sidebar. Breadth-first search over invites (or invites plus pairs with ≥ 2 shared entries); a Borda ranking over just those people; +/− against the overall chart. URL state: `center`, `n`, `via`, `layout`, `wxyc`.
 - **Accessibility:** a text list of the people in the circle, grouped by step. The canvas is `aria-hidden`.
 
 ## 9. Poster (`lib/poster.ts`, `PosterBuilder.svelte`)

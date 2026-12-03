@@ -64,7 +64,7 @@ Shared core in `web/src/lib/dither.ts`, used by covers, the background, graph no
 Where it's used. **One dither layer per screen:** where the background field is showing, foreground covers are photos, not dithers. (The home page once layered a dithered tile patchwork over the dithered background, and it read as noise.)
 
 - **Chart rows and closest-taste tiles:** dithered at rest; the photo fades in on hover or focus.
-- **Graph nodes:** 12-cell dithered tiles of each person's #1.
+- **Graph nodes:** no longer dithered; each person is their block avatar (§6).
 - **Poster:** the #1 as a large dithered field (about 7px pitch) in the member's ink.
 - **Custom albums, and covers that fail to load:** a seeded soft picture (two light sources and rings), dithered the same way.
 
@@ -76,7 +76,7 @@ Where it's used. **One dither layer per screen:** where the background field is 
 
 ### 3.3 Background field
 
-Each page dithers a featured picture behind everything (`DitherField.svelte`): the chart's #1 on home and chart, a person's #1 on their page, your #1 on your list, the inviter's #1 on invites, and a record's grooves elsewhere.
+Each page dithers a featured picture behind everything (`DitherField.svelte`): the top artist (or song, or album) on home, the chart's #1 on the chart, a person's #1 on their page, your #1 on your list, the inviter's #1 on invites, and a record's grooves elsewhere.
 
 - Inks are **muted** for the field: chroma × 0.5, lightness eased toward the middle, 30% opacity.
 - A new picture **builds in over 1.6s** by raising the threshold, so pins arrive in Bayer order with an ease-out.
@@ -84,20 +84,20 @@ Each page dithers a featured picture behind everything (`DitherField.svelte`): t
 
 ### 3.4 Oversize crop
 
-One element per screen may bleed off the edge: the #1 cover on a person page (rotated −3°), the home patchwork, or the poster's #1 field. Everything else sits on a firm grid.
+One element per screen may bleed off the edge: the #1 cover on a person page (rotated −3°) or the poster's #1 field. Everything else sits on a firm grid.
 
 ## 4. Typography
 
 - **Display: Redaction** (OFL; from @fontsource) for the wordmark, headings, handles, hero titles and rank numerals. Only the regular cut is loaded; the pixelated cuts were dropped along with the title animation.
 - **Text and UI: Schibsted Grotesk** (OFL; from @fontsource) at 400, 500 and 700.
 - Scale: 14 / 16 / 20 / 28 / 44 / 72px, plus a 120px rank numeral used as a bleed object. Display tracking −0.02em. Body measure ≤ 68ch. `text-wrap: balance` on headings.
-- Tabular figures for ranks, points and counts. Proportional figures in the invite link, where tabular ones made codes like `G1S1A1VG` look spaced out.
+- Tabular figures for ranks, points and counts (points appear on the chart page only; the home preview shows order alone). Proportional figures in the invite link, where tabular ones made codes like `G1S1A1VG` look spaced out.
 - The footer credit line is small, italic and centered, after triangle-shows.net.
 
 ## 5. Layout and shape
 
 - 4px base unit; steps 4, 8, 12, 16, 24, 32, 48, 72, 120.
-- Gutters 16px on phones, 32px from 720px up; content max 1200px. Hero, graph and patchwork go full bleed.
+- Gutters 16px on phones, 32px from 720px up; content max 1200px. The home hero's background field goes full bleed; the graph sits inside the text column.
 - Radius: 0 for every cover and dither (art is never rounded), 10px for sheets and inputs, full pills only for small chips.
 - Elevation by tone (one ground step lighter). The only shadows are under the poster preview and a dragged rank row.
 - The masthead wraps onto a second row on phones rather than squeezing.
@@ -113,7 +113,7 @@ One element per screen may bleed off the edge: the #1 cover on a person page (ro
 | **Invite link** | Copyable link with a copied state. |
 | **Links form** | Optional Instagram, Bluesky, Last.fm, Rate Your Music, Bandcamp, website. Accepts handles, @handles or pasted URLs, and shows inline validation. |
 | **Home hero** | Transparent over the background field (the chart's #1, dithered): the big title, a lede, and "Everyone's #1", a single row of 56px photo covers, each linking to that person. |
-| **Person header** | Dye field, rotated #1 cover, and a ground band with the handle, "Invited by…", links and an edit link. |
+| **Person header** | The rotated #1 cover (from their first list: artists, then songs, then albums) on the page's background, then the avatar and handle, "Invited by…", links and an edit link. No gradient and no band behind the text. |
 | **Closest taste** | Up to three people with shared albums as dithered tiles, labelled with both ranks. |
 | **Chart table** | Rank, dithered cover (photo on hover), title and artist, points, lists. Rows expand to show who listed it. |
 | **Graph** | Canvas. Nodes are members' block avatars, drawn exactly as on profiles (muted palette, corners rounded by 1/8; the centre and hovered person get a thin `paper-ink` outline); a "Re-center" button (top right) fits everyone back into view; **solid invite lines only** (taste pulls but isn't drawn). "By taste" and "By invite" chips, a WXYC toggle, drag, tap to recenter, a circle control in a side sheet, and a text list of people by step. |
@@ -150,7 +150,7 @@ Feed (1080×1350):
 └───────────────────────────────┘
 ```
 
-No gradient on the poster (dye is kept for the person-page header). Story (1080×1920) uses the same stack, with the footer ending above the bottom 250px the story UI covers. A 1200×630 card (the #1 field plus handle and ranks 1–4) is rendered and uploaded for link previews. Lists of 5–9 albums lay out the same, with shorter lists. With songs or artists ticked too, the list panel becomes one column per list, each headed "Top albums", "Top songs" or "Top artists" in the display face; artists have no second line.
+No gradient on the poster. Sections run artists, songs, albums. Story (1080×1920) uses the same stack, with the footer ending above the bottom 250px the story UI covers. A 1200×630 card (the #1 field plus handle and ranks 1–4) is rendered and uploaded for link previews. Lists of 5–9 albums lay out the same, with shorter lists. With songs or artists ticked too, the list panel becomes one column per list, each headed "Top albums", "Top songs" or "Top artists" in the display face; artists have no second line.
 
 ## 8. Voice
 
