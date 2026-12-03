@@ -2,7 +2,7 @@
   import { supabase } from './supabase';
   import { session } from './session.svelte';
   import { PALETTES } from './palette';
-  import { setPalette, theme } from './theme.svelte';
+  import { GROUNDS, setGround, setPalette, theme } from './theme.svelte';
 
   let open = $state(false);
   let body = $state('');
@@ -44,6 +44,12 @@
         <span class="swatch" aria-hidden="true">{#each p.colors as c (c)}<i style:background={c}></i>{/each}</span>
         {p.label.toLowerCase()}
       </button>
+    {/each}
+  </div>
+  <div class="palettes" role="radiogroup" aria-label="Background">
+    <span>ground:</span>
+    {#each GROUNDS as g (g.id)}
+      <button type="button" role="radio" aria-checked={theme.ground === g.id} onclick={() => setGround(g.id)}>{g.label}</button>
     {/each}
   </div>
   <p>

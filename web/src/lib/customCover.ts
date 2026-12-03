@@ -2,14 +2,15 @@
 // Chamonix ink. Albums with artwork dither their cover; custom albums (no artwork)
 // dither a seeded soft picture, so they look like a sibling of the real ones.
 import { levels, paintPins, seededTone, toneOf, type Fit } from './dither';
-import { oklchToHex } from './colors';
 import type { CoverSource } from './mosaic';
 
 export const coverSeed = (a: { artist: string; title: string }) => `${a.artist.toLowerCase()}|${a.title.toLowerCase()}`;
 
 import { inkFor } from './theme.svelte';
 export { inkFor };
-export const PAPER = oklchToHex({ l: 0.25, c: 0.03, h: 118 });
+import { groundColor } from './theme.svelte';
+/** Paper for dithered tiles: the current ground. */
+export const paper = () => groundColor('loden-950');
 
 /**
  * Draws a dithered tile into `canvas` (sized by the caller, in device pixels).
@@ -29,7 +30,7 @@ export function drawDitherTile(
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (opts.paper === null) ctx.clearRect(0, 0, canvas.width, canvas.height);
   else {
-    ctx.fillStyle = opts.paper ?? PAPER;
+    ctx.fillStyle = opts.paper ?? paper();
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
   let tone: Float32Array;

@@ -51,7 +51,7 @@
 
   {#if top.length}
     <section class="top" aria-labelledby="top-h">
-      <h2 id="top-h">The chart so far</h2>
+      <h2 id="top-h">Our {LIST_YEAR}, wrapped, so far</h2>
       <ol>
         {#each top as row, i (row.album_id)}
           {@const a = world!.albums.get(row.album_id)!}

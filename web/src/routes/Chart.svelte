@@ -36,7 +36,7 @@
 
 <main class="chart">
   <header>
-    <h1>The chart</h1>
+    <h1>Our {LIST_YEAR}, wrapped</h1>
     {#if world}
       <p class="sub">{LIST_YEAR} · {lists} {lists === 1 ? 'list' : 'lists'} · {ranking.length} albums. A #1 scores 10 points, a #10 scores 1.</p>
     {/if}

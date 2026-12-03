@@ -5,6 +5,7 @@ import { artworkAt } from '../../../supabase/functions/_shared/itunes';
 import { dye, oklchToHex, type Lch } from './colors';
 import { hotQuadrant, loadImage, type CoverSource } from './mosaic';
 import { coverSeed, ditherTile, drawDitherTile, inkFor } from './customCover';
+import { groundColor } from './theme.svelte';
 
 /** The #1 as a large dithered field, in the member's Chamonix ink. */
 function paintDitherField(ctx: CanvasRenderingContext2D, src: CoverSource | null, seed: string, ink: string, x: number, y: number, w: number, h: number, fit: { zoom: number; fx: number; fy: number }) {
@@ -24,11 +25,12 @@ export const SIZES: Record<PosterFormat, [number, number]> = {
   card: [1200, 630],
 };
 
+// Ground and text follow the site's current ground (olive, palette or ink).
 const C = {
-  ground: oklchToHex({ l: 0.25, c: 0.03, h: 118 }),
-  band: oklchToHex({ l: 0.29, c: 0.034, h: 117 }),
-  sage200: oklchToHex({ l: 0.88, c: 0.03, h: 112 }),
-  sage400: oklchToHex({ l: 0.74, c: 0.04, h: 114 }),
+  get ground() { return groundColor('loden-950'); },
+  get band() { return groundColor('loden-900'); },
+  get sage200() { return groundColor('sage-200'); },
+  get sage400() { return groundColor('sage-400'); },
   saddle: oklchToHex({ l: 0.7, c: 0.11, h: 62 }),
 };
 const DISPLAY = 'Redaction';
@@ -77,7 +79,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, max: number, lines: n
 
 function gradient(ctx: CanvasRenderingContext2D, albums: PosterAlbum[], x: number, y: number, w: number, h: number) {
   const cols = albums.slice(0, 3).map((a) => a.colors?.[0]).filter((c): c is Lch => !!c).map(dye).map(oklchToHex);
-  if (cols.length === 0) cols.push(oklchToHex({ l: 0.47, c: 0.052, h: 114 }));
+  if (cols.length === 0) cols.push(groundColor('loden-600'));
   if (cols.length === 1) cols.push(C.ground);
   const g = ctx.createLinearGradient(0, y, 0, y + h);
   cols.forEach((c, i) => g.addColorStop(i / (cols.length - 1), c));

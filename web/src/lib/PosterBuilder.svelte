@@ -24,6 +24,7 @@
     if (list.length < 10) return;
     status = 'rendering';
     void theme.id; // the #1's ink follows the palette
+    void theme.ground; // and the poster's ground follows the site's
     renderPoster(f, member.handle, LIST_YEAR, list, url).then(
       (c) => {
         canvas = c;

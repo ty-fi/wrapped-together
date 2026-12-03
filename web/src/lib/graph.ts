@@ -14,7 +14,7 @@ import {
 import { select } from 'd3-selection';
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
 import { oklchToHex } from './colors';
-import { role } from './theme.svelte';
+import { groundColor, role } from './theme.svelte';
 
 export type GNode = SimulationNodeDatum & { id: string; handle: string; tile: HTMLCanvasElement | null; dist: number };
 /** weight: overlap normalised to 0..1 (1 = the most similar pair in the group). */
@@ -22,13 +22,12 @@ export type GLink = SimulationLinkDatum<GNode> & { kind: 'invite' | 'taste'; wei
 export type Layout = 'taste' | 'rings';
 
 const COL = {
-  ground: oklchToHex({ l: 0.25, c: 0.03, h: 118 }),
-  ring: oklchToHex({ l: 0.34, c: 0.038, h: 116 }),
-  ringOn: oklchToHex({ l: 0.47, c: 0.052, h: 114 }),
-  invite: oklchToHex({ l: 0.74, c: 0.04, h: 114 }),
+  get ground() { return groundColor('loden-950'); },
+  get ring() { return groundColor('loden-800'); },
+  get ringOn() { return groundColor('loden-600'); },
   taste: oklchToHex({ l: 0.7, c: 0.11, h: 62 }),
-  label: oklchToHex({ l: 0.88, c: 0.03, h: 112 }),
-  dim: oklchToHex({ l: 0.47, c: 0.052, h: 114 }),
+  get label() { return groundColor('sage-200'); },
+  get dim() { return groundColor('loden-600'); },
 };
 
 const DRAG_SLOP = 4; // px of movement before a press counts as a drag, not a tap

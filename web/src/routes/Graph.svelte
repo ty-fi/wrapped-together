@@ -101,7 +101,7 @@
   // Tiles depend on the palette (their ink), so the cache is keyed by it.
   const tiles = new Map<string, HTMLCanvasElement | null>();
   async function tileFor(uid: string): Promise<HTMLCanvasElement | null> {
-    const key = `${theme.id}|${uid}`;
+    const key = `${theme.id}|${theme.ground}|${uid}`;
     if (tiles.has(key)) return tiles.get(key)!;
     const first = world?.listsByUser.get(uid)?.[0];
     const album = first ? world?.albums.get(first) : null;
@@ -143,7 +143,8 @@
     ];
     view.showTaste = via === 'taste';
     view.layout = layout;
-    void theme.id; // repaint nodes and links when the palette changes
+    void theme.id; // repaint nodes and links when the palette or ground changes
+    void theme.ground;
     view.setData(nodes, links, center.id);
     view.setRadius(radius);
     Promise.all(nodes.map(async (nd) => (nd.tile = await tileFor(nd.id)))).then(() => view?.draw());

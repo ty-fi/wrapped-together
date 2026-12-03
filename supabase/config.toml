@@ -429,3 +429,13 @@ enabled = true
 # legacy and asymmetric JWT signing keys; the gateway check is redundant.
 [functions.save-list]
 verify_jwt = false
+
+# Branded sign-in emails (local). Production gets the same templates via a minimal
+# config push once wrapped-together.pages.dev is live (see docs/ARCHITECTURE.md §5).
+[auth.email.template.confirmation]
+subject = "Your Wrapped Together sign-in link"
+content_path = "./supabase/templates/sign-in.html"
+
+[auth.email.template.magic_link]
+subject = "Your Wrapped Together sign-in link"
+content_path = "./supabase/templates/sign-in.html"

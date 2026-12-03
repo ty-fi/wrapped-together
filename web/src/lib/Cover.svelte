@@ -7,7 +7,7 @@
   // Custom albums (no artwork) are always dithered, from a seeded picture.
   import { artworkAt } from '../../../supabase/functions/_shared/itunes';
   import { drawDitherTile } from './customCover';
-  import { inkFor } from './theme.svelte';
+  import { inkFor, theme } from './theme.svelte';
   import type { Fit } from './dither';
   import { loadImage, pixelate, PIXEL_STEP_MS, PIXEL_STEPS, prefersReducedMotion } from './mosaic';
 
@@ -108,6 +108,7 @@
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const cells = Math.min(140, Math.max(14, Math.round(width / (width > 240 ? 5 : 3))));
     const tileInk = ink ?? inkFor(seedKey); // read here so palette changes redraw
+    void theme.ground; // and ground changes (the tile's paper)
     const target = canvas;
     const run = { cancelled: false };
     target.width = target.height = Math.round(width * dpr);

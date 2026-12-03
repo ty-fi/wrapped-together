@@ -18,9 +18,9 @@
 </script>
 
 <main class="cb">
-  {#if urlError}
+  {#if urlError || session.linkError}
     <h1>That link didn't work.</h1>
-    <p class="sub">{(/expired/i).test(urlError) ? 'It expired. Links last an hour.' : 'Links only work once, and only in the browser that asked for them.'} Send yourself a new one.</p>
+    <p class="sub">{(/expired|invalid/i).test(urlError ?? session.linkError ?? '') ? 'It expired. Links last an hour.' : 'Links only work once, and only in the browser that asked for them.'} Send yourself a new one.</p>
     <EmailForm />
   {:else if !session.ready}
     <p class="help-text" role="status">Signing you in…</p>

@@ -18,6 +18,8 @@ export const session = $state({
   inviteCode: null as string | null,
   /** Set when the profile lookup itself failed; never treat that as "no profile". */
   profileError: null as string | null,
+  /** A sign-in link that failed to verify (expired, already used). */
+  linkError: null as string | null,
 });
 
 const INVITE_KEY = 'ott.invite';
@@ -68,6 +70,15 @@ let started: Promise<void> | null = null;
 /** Resolves once the initial session (including a magic-link code in the URL) is known. */
 export function startSession(): Promise<void> {
   started ??= (async () => {
+    // Email links from our own templates carry a one-time token_hash (no supabase.co
+    // hop, and they work in any browser, not only the one that asked for the link).
+    const params = new URLSearchParams(location.search);
+    const tokenHash = params.get('token_hash');
+    if (tokenHash) {
+      const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: (params.get('type') as 'email') ?? 'email' });
+      session.linkError = error ? error.message : null;
+      history.replaceState(null, '', location.pathname);
+    }
     const { data } = await supabase.auth.getSession();
     session.auth = data.session;
     await loadProfile();
