@@ -10,6 +10,8 @@ describe('parse', () => {
     expect(r('/u/Sam')).toEqual({ name: 'person', handle: 'sam' });
     expect(r('/me/')).toEqual({ name: 'me' });
     expect(r('/chart')).toEqual({ name: 'chart' });
+    expect(r('/about')).toEqual({ name: 'about' });
+    expect(r('/beta')).toEqual({ name: 'beta' });
     expect(r('/graph?center=sam&n=2').name).toBe('graph');
     expect(r('/auth/callback')).toEqual({ name: 'callback' });
   });

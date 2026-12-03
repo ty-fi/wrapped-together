@@ -30,7 +30,7 @@
 
 <footer class="foot">
   <div class="row">
-    <p><strong>Wrapped Together is in beta.</strong> <a href="/beta">What to try</a></p>
+    <p><strong>Wrapped Together is in beta.</strong> <a href="/about">How it works</a> · <a href="/beta">What to try</a> · <a href="https://github.com/ty-fi/wrapped-together">Code</a></p>
     {#if !open}
       <button class="link" type="button" onclick={() => ((open = true), (status = 'idle'))}>Something off? Tell us</button>
     {/if}

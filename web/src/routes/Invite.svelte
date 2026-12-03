@@ -58,7 +58,7 @@
       {/if}
       <div class="copy">
         <h1>@{preview.handle} invited you.</h1>
-        <p class="sub">Post your favorite albums of {LIST_YEAR}, five to ten of them. Everyone's lists get wrapped together into one chart, and you get a poster to share.</p>
+        <p class="sub">Name your top 5 albums of {LIST_YEAR} (up to 10). Everyone's lists get wrapped together into one chart, and you get a poster to share.</p>
         {#if session.profile}
           <p class="sub">You're already in as @{session.profile.handle}. <a href="/me">Go to your list</a>.</p>
         {:else}

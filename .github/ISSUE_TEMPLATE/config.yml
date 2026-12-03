@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: No GitHub account? Use the form on the site
+    url: https://wrapped-together.pages.dev/about#feedback
+    about: Every page has "Something off? Tell us" at the bottom; it needs no account.

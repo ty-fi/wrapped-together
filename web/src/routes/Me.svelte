@@ -88,7 +88,7 @@
   {:else}
     <header class="head">
       <h1>@{session.profile.handle}</h1>
-      <p class="sub">Your favorite albums of {LIST_YEAR}: publish with {MIN_ALBUMS}, add up to {SLOTS}. <a href={`/u/${session.profile.handle}`}>See your public page</a></p>
+      <p class="sub">Name your top {MIN_ALBUMS} albums of {LIST_YEAR} (up to {SLOTS}). <a href={`/u/${session.profile.handle}`}>See your public page</a></p>
     </header>
 
     <div class="editor">
@@ -101,11 +101,13 @@
         {/if}
       </section>
 
+      <!-- One sticky column on desktop; on phones its two parts sit above and below the list. -->
+      <div class="side">
       <section class="picker" aria-label="Add albums and save">
         {#if count < SLOTS}
           <AlbumSearch {onpick} {oncustom} {pickedIds} bind:input={searchInput} targetLabel={`Find #${slotForSearch + 1}`} />
         {:else}
-          <p class="full">All {SLOTS} picked. Drag to reorder, or remove one to swap it out.</p>
+          <p class="full">That's the most a list can hold. Drag to reorder, or remove one to swap it out.</p>
         {/if}
 
         <div class="savebar" aria-live="polite">
@@ -126,6 +128,7 @@
         {#if session.inviteCode}<InviteLink code={session.inviteCode} />{/if}
         <button class="signout" type="button" onclick={signOut}>Sign out</button>
       </section>
+      </div>
     </div>
   {/if}
 </main>
@@ -146,18 +149,23 @@
     display: grid; gap: var(--s-8);
     grid-template-areas: 'picker' 'list' 'extras';
   }
+  .side { display: contents; }
   .picker { grid-area: picker; display: grid; gap: var(--s-6); }
   .list { grid-area: list; }
   .extras { grid-area: extras; display: grid; gap: var(--s-6); }
   @media (min-width: 900px) {
     .editor {
       grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-      grid-template-rows: auto 1fr;
-      grid-template-areas: 'list picker' 'list extras';
+      grid-template-areas: 'list side';
       column-gap: var(--s-12); row-gap: var(--s-12);
       align-items: start;
     }
-    .picker { position: sticky; top: var(--s-6); }
+    .side {
+      grid-area: side;
+      display: grid; gap: var(--s-12); align-content: start;
+      position: sticky; top: var(--s-6);
+    }
+    .side > .picker, .side > .extras { grid-area: auto; }
   }
   .full { color: var(--sage-400); }
   .savebar { display: grid; gap: var(--s-2); justify-items: start; }

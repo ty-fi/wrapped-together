@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Ten ranked slots. Reorder by dragging the grip, with Alt+↑/↓, or the move buttons.
+  // Up to ten ranked slots (publishable from five). Reorder by dragging the grip, with Alt+↑/↓, or the move buttons.
   import { flip } from 'svelte/animate';
   import Cover from './Cover.svelte';
   import { coverSeed } from './customCover';

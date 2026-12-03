@@ -1,0 +1,65 @@
+<script lang="ts">
+  import { setBackdrop } from '../lib/backdrop.svelte';
+  import { CHAMONIX } from '../lib/palette';
+  import { LIST_YEAR } from '../lib/supabase';
+
+  const REPO = 'https://github.com/ty-fi/wrapped-together';
+  $effect(() => setBackdrop({ ink: CHAMONIX.teal }));
+</script>
+
+<main class="about">
+  <h1>How it works</h1>
+  <p class="sub">A year-end list swap for a group of friends, and friends of friends. Everyone's lists get wrapped together into one chart.</p>
+
+  <section>
+    <h2>Invites</h2>
+    <p>You can only join through someone's invite link, and everyone gets their own link once they're in. The graph remembers who brought in whom, so the group grows as a tree from the first member.</p>
+  </section>
+
+  <section>
+    <h2>Your list</h2>
+    <p>Name your top 5 albums of {LIST_YEAR}, up to 10. Albums come from Apple Music, so everyone is pointing at the same record. If something isn't there (a tape, a Bandcamp-only release, your friend's band), add it by hand; it gets a generated cover, and anyone else who types the same artist and title lands on the same album.</p>
+  </section>
+
+  <section>
+    <h2>The chart</h2>
+    <p>Each list hands out points: your #1 gets 10, your #2 gets 9, down to 1 point for a #10. Points add up across everyone. Ties go to the album on more lists, then the one with more #1s. A five-album list counts just as much per album as a ten-album one; it simply covers fewer albums.</p>
+  </section>
+
+  <section>
+    <h2>Taste and the graph</h2>
+    <p>Two people are close when their lists overlap, and closer still when they ranked the shared albums high. On top of that, the graph can count <em>related</em> artists, so two lists can be close without sharing a single album.</p>
+    <p>Related artists come from the <a href="https://github.com/WXYC/semantic-index">WXYC semantic index</a>: 22 years of DJ sets on WXYC 89.3 FM, Chapel Hill's student-run freeform station, mined for which artists DJs keep playing back to back. When you save a list, your artists are looked up there. You can switch this off on the graph.</p>
+    <p>"Top albums within n steps" re-runs the chart for just the people near someone: by invite links, or by invites plus shared taste.</p>
+  </section>
+
+  <section>
+    <h2>What's public</h2>
+    <p>Handles, lists, the chart and the graph can be seen by anyone with the link. Your email is used only to sign you in and is never shown. Posters you share are stored so link previews can show them.</p>
+  </section>
+
+  <section id="feedback">
+    <h2>Feedback and code</h2>
+    <p>This is in beta. The quickest way to report anything is "Something off? Tell us" at the bottom of every page; it needs no account. If you're on GitHub, you can also <a href={`${REPO}/issues/new?template=feedback.yml`}>open a quick feedback issue</a>.</p>
+    <p>The code is at <a href={REPO}>github.com/ty-fi/wrapped-together</a>. Colors are the Chamonix palette from <a href="https://github.com/kevinsblake/NatParksPalettes">NatParksPalettes</a>; album data and artwork come from Apple Music.</p>
+  </section>
+</main>
+
+<style>
+  .about {
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: var(--s-8) var(--gutter) 0;
+    display: grid; gap: var(--s-8);
+  }
+  h1 { font-size: clamp(var(--step-44), 9vw, var(--step-72)); }
+  .sub { font-size: var(--step-20); color: var(--sage-400); }
+  section {
+    display: grid; gap: var(--s-3);
+    padding: var(--s-6); border-radius: var(--radius-sheet);
+    background: oklch(0.25 0.03 118 / 0.88);
+  }
+  h2 { font-size: var(--step-28); }
+  section p { color: var(--sage-400); }
+  em { color: var(--sage-200); font-style: italic; }
+</style>

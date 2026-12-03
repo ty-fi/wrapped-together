@@ -1,4 +1,4 @@
-// The member's working list: ten slots, saved list tracking, local draft persistence.
+// The member's working list: up to ten slots (five to publish), saved list tracking, local draft persistence.
 import { supabase, LIST_YEAR } from './supabase';
 import { artworkAt, MIN_ALBUMS } from '../../../supabase/functions/_shared/itunes';
 import { extractColors, type Lch } from './colors';

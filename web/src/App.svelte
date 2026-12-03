@@ -12,6 +12,7 @@
   import Chart from './routes/Chart.svelte';
   import Graph from './routes/Graph.svelte';
   import Beta from './routes/Beta.svelte';
+  import About from './routes/About.svelte';
   import Footer from './lib/Footer.svelte';
   import NotFound from './routes/NotFound.svelte';
 
@@ -41,6 +42,8 @@
     <Graph params={router.route.params} />
   {:else if router.route.name === 'beta'}
     <Beta />
+  {:else if router.route.name === 'about'}
+    <About />
   {:else}
     <NotFound />
   {/if}

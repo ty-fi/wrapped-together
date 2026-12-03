@@ -36,7 +36,8 @@
     display: flex; align-items: center;
     padding: 0 var(--s-4); min-height: 48px;
     background: var(--loden-800); border-radius: var(--radius-sheet);
-    font-variant-numeric: tabular-nums; user-select: all;
+    /* Proportional figures: tabular ones open gaps inside codes like G1S1A1VG. */
+    font-variant-numeric: proportional-nums; letter-spacing: 0; user-select: all;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 </style>

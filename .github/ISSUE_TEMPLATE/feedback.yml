@@ -1,0 +1,16 @@
+name: Something off, or an idea
+description: Quick feedback on Wrapped Together. Two boxes, no formalities.
+labels: [feedback]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, or what would make it better?
+      placeholder: "The poster cut off my #1's title on my phone…"
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where (page and device), if it matters
+      placeholder: "/me on an iPhone, Safari"
