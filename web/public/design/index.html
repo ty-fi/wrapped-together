@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wrapped Together · Design directions</title>
+<meta name="description" content="Four looks for Wrapped Together, drawn from real lists. Pick a favourite and say why.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
+<style>
+  @font-face { font-family: 'Redaction'; src: url(fonts/redaction-latin-400-normal.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+  @font-face { font-family: 'Redaction'; src: url(fonts/redaction-latin-700-normal.woff2) format('woff2'); font-weight: 700; font-display: swap; }
+  @font-face { font-family: 'Schibsted Grotesk'; src: url(fonts/schibsted-grotesk-latin-400-normal.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+  @font-face { font-family: 'Schibsted Grotesk'; src: url(fonts/schibsted-grotesk-latin-500-normal.woff2) format('woff2'); font-weight: 500; font-display: swap; }
+  @font-face { font-family: 'Schibsted Grotesk'; src: url(fonts/schibsted-grotesk-latin-700-normal.woff2) format('woff2'); font-weight: 700; font-display: swap; }
+
+  /* The board is a quiet neutral so the four options carry the colour. */
+  :root {
+    color-scheme: dark;
+    --board: #18181a;
+    --board-2: #222225;
+    --line: #3a3a3f;
+    --text: #ecebe6;
+    --muted: #a8a7a0;
+    --focus: #f2c621;
+    --font-display: 'Redaction', 'Times New Roman', serif;
+    --font-text: 'Schibsted Grotesk', system-ui, sans-serif;
+    --font-heavy: 'Archivo', 'Arial Narrow', system-ui, sans-serif;
+    --gutter: max(16px, 4vw);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--board); color: var(--text); font: 16px/1.5 var(--font-text); }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .wrap { max-width: 1480px; margin: 0 auto; padding: 48px var(--gutter) 80px; display: grid; gap: 56px; }
+
+  header.intro { display: grid; gap: 16px; max-width: 68ch; }
+  .eyebrow { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; }
+  h1 { font: 400 clamp(36px, 6vw, 64px)/1.02 var(--font-display); margin: 0; text-wrap: balance; }
+  h2 { font: 400 clamp(26px, 3.4vw, 36px)/1.1 var(--font-display); margin: 0; text-wrap: balance; }
+  p { margin: 0; }
+  .lede { font-size: 18px; color: var(--muted); }
+  .picker { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  .picker label { color: var(--muted); font-size: 14px; }
+  select, input, textarea {
+    font: inherit; color: var(--text); background: var(--board-2);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+  }
+  select { min-height: 44px; }
+
+  /* Same cover, four ways */
+  .strip { display: grid; gap: 16px; }
+  .strip-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  .strip figure { margin: 0; display: grid; gap: 8px; }
+  .strip canvas { width: 100%; aspect-ratio: 1; display: block; border-radius: 4px; }
+  .strip figcaption { font-size: 14px; color: var(--muted); }
+  .strip figcaption b { color: var(--text); font-weight: 500; }
+
+  /* Option cards */
+  .options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px 20px; align-items: start; }
+  @media (min-width: 720px) { .options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1280px) { .options { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (min-width: 720px) and (max-width: 1279px) { .phone { max-width: 420px; } }
+  .option { display: grid; gap: 16px; min-width: 0; }
+  .tag { display: flex; align-items: baseline; gap: 10px; }
+  .letter { font: 800 15px/1 var(--font-heavy); width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--text); color: var(--board); flex: none; }
+  .option h3 { font: 500 20px/1.2 var(--font-text); margin: 0; }
+  .pitch { color: var(--muted); font-size: 15px; }
+  .notes { margin: 0; padding: 0 0 0 18px; color: var(--muted); font-size: 14px; display: grid; gap: 4px; }
+  .notes b { color: var(--text); font-weight: 500; }
+
+  /* The phone mock: each option sets its own ground, inks and type. */
+  .phone {
+    --g: #23281a; --g2: #2c3221; --t1: #dde2cb; --t2: #b2b99b; --acc: #c98b4b;
+    --disp: var(--font-display); --num: var(--font-display); --body: var(--font-text);
+    background: var(--g); color: var(--t1); border-radius: 18px; overflow: hidden;
+    box-shadow: 0 24px 48px -24px rgb(0 0 0 / 0.7);
+    font-family: var(--body);
+  }
+  .phone .field { width: 100%; aspect-ratio: 4 / 3; display: block; }
+  .phone .who { padding: 18px 20px 6px; display: grid; gap: 2px; }
+  .phone .handle { font: 400 40px/1 var(--disp); margin: 0; overflow-wrap: anywhere; }
+  .phone .sub { color: var(--t2); font-size: 15px; }
+  .phone ol { list-style: none; margin: 0; padding: 10px 20px 22px; display: grid; gap: 8px; }
+  .phone li { display: grid; grid-template-columns: 30px 48px minmax(0, 1fr); gap: 12px; align-items: center; }
+  .phone .n { font: 400 30px/1 var(--num); text-align: right; color: var(--t2); font-variant-numeric: tabular-nums; }
+  .phone li:first-child .n { color: var(--acc); }
+  .phone li canvas { width: 48px; height: 48px; display: block; border-radius: 3px; }
+  .phone .meta { min-width: 0; display: grid; }
+  .phone .title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .phone .artist { font-size: 13px; color: var(--t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .phone.thermal { --g: #0b0710; --g2: #160f1d; --t1: #fbf3ea; --t2: #b9a9b8; --acc: #f7a531; --disp: var(--font-heavy); --num: var(--font-heavy); }
+  .phone.thermal .handle { font-weight: 850; font-stretch: 70%; font-size: 52px; letter-spacing: -0.01em; text-transform: lowercase; }
+  .phone.thermal .n { font-weight: 800; font-stretch: 62%; font-size: 34px; }
+
+  /* Feedback */
+  .vote { background: var(--board-2); border-radius: 14px; padding: 28px clamp(18px, 3vw, 36px); display: grid; gap: 20px; max-width: 760px; }
+  .vote fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .vote legend { font-weight: 500; margin-bottom: 8px; padding: 0; }
+  .choices { display: flex; flex-wrap: wrap; gap: 8px; }
+  .choices label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
+  .choices label:has(input:checked) { border-color: var(--text); background: #2e2e33; }
+  .choices input { accent-color: var(--focus); width: 18px; height: 18px; margin: 0; }
+  .field-row { display: grid; gap: 6px; }
+  .field-row label { font-weight: 500; }
+  .hint { color: var(--muted); font-size: 14px; }
+  textarea { min-height: 120px; resize: vertical; width: 100%; }
+  input[type=text] { width: 100%; min-height: 44px; }
+  button.send { justify-self: start; font: 500 16px var(--font-text); min-height: 48px; padding: 0 22px; border-radius: 999px; border: 0; background: var(--text); color: var(--board); cursor: pointer; }
+  button.send:disabled { opacity: 0.5; cursor: default; }
+  .status { min-height: 1.5em; }
+  .status.err { color: #f2a08a; }
+
+  footer { color: var(--muted); font-size: 14px; display: grid; gap: 6px; max-width: 70ch; }
+
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="intro">
+    <p class="eyebrow">Wrapped Together · design review</p>
+    <h1>Which way should the site look?</h1>
+    <p class="lede">Here are four directions for <a href="/">Wrapped Together</a>, the site where friends post their top albums of the year. Each one is drawn live from a real list on the site. Look them over, then pick the one you like at the bottom and say why.</p>
+    <div class="picker">
+      <label for="member">Show the list of</label>
+      <select id="member" disabled><option>Loading lists…</option></select>
+    </div>
+  </header>
+
+  <section class="strip" aria-labelledby="strip-h">
+    <h2 id="strip-h">One cover, four ways</h2>
+    <p class="hint">Each style redraws the album cover itself. Here's the #1 album from the list above, drawn in all four.</p>
+    <div class="strip-grid" id="strip"></div>
+  </section>
+
+  <section aria-labelledby="opts-h" style="display:grid;gap:24px">
+    <h2 id="opts-h">The four directions</h2>
+    <div class="options" id="options"></div>
+  </section>
+
+  <form class="vote" id="vote" novalidate>
+    <h2>Which do you like best?</h2>
+    <fieldset>
+      <legend>Your favourite</legend>
+      <div class="choices" id="choices"></div>
+    </fieldset>
+    <div class="field-row">
+      <label for="why">Why? What would you change?</label>
+      <textarea id="why" maxlength="3000" placeholder="For example: B feels more fun, but I miss the olive. The type in C is easier to read."></textarea>
+    </div>
+    <div class="field-row">
+      <label for="who">Your name (optional)</label>
+      <input type="text" id="who" maxlength="120" autocomplete="name">
+      <span class="hint">So we know who said what. Only the site's owner sees it.</span>
+    </div>
+    <button class="send" type="submit">Send</button>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </form>
+
+  <footer>
+    <p>Album art comes from Apple Music and the Cover Art Archive. The topographic and thermal directions borrow general ideas (contour lines, heat-map colour) and nothing else from Spotify Wrapped 2026. Spotify isn't involved.</p>
+    <p><a href="/">Back to Wrapped Together</a></p>
+  </footer>
+</main>
+<script type="module" src="design.js"></script>
+</body>
+</html>
