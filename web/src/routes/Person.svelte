@@ -1,5 +1,8 @@
 <script lang="ts">
+  import { setBackdrop } from '../lib/backdrop.svelte';
+  import { CHAMONIX, CHAMONIX_LIST, hash } from '../lib/palette';
   import Cover from '../lib/Cover.svelte';
+  import { coverSeed } from '../lib/customCover';
   import { dyeGradient } from '../lib/colors';
   import { affinities } from '../lib/ranking';
   import { loadWorld, type World } from '../lib/world';
@@ -39,6 +42,13 @@
         return { other, shared, score: p.score };
       });
   });
+
+  // Background: this person's #1, in a Chamonix colour that's theirs.
+  $effect(() => {
+    const one = list[0];
+    setBackdrop({ base: one?.artwork_base ?? null, seed: one ? coverSeed(one) : '', ink: CHAMONIX_LIST[hash(handle) % CHAMONIX_LIST.length] });
+  });
+
 </script>
 
 {#if failed}
@@ -55,7 +65,7 @@
     <section class="field" style:background={gradient}>
       {#if list[0]}
         <figure class="one">
-          <Cover base={list[0].artwork_base} px={1200} develop alt={`${list[0].title} by ${list[0].artist}`} />
+          <Cover base={list[0].artwork_base} seed={coverSeed(list[0])} px={1200} develop alt={`${list[0].title} by ${list[0].artist}`} />
         </figure>
       {/if}
       <div class="band">
@@ -71,11 +81,11 @@
     {#if !list.length}
       <section class="pad">
         <p class="sub">{isMe ? "You haven't posted a list yet." : `@${member.handle} hasn't posted a list yet.`}</p>
-        {#if isMe}<a class="btn btn-primary" href="/me">Pick your ten</a>{/if}
+        {#if isMe}<a class="btn btn-primary" href="/me">Pick your albums</a>{/if}
       </section>
     {:else}
       <div class="body">
-      <section class="list" aria-label={`@${member.handle}'s top ten of ${LIST_YEAR}`}>
+      <section class="list" aria-label={`@${member.handle}'s albums of ${LIST_YEAR}`}>
         <div class="first">
           <span class="bignum" aria-hidden="true">1</span>
           <div>
@@ -87,7 +97,7 @@
           {#each list.slice(1) as a, i (a.id)}
             <li>
               <span class="num tabular" aria-hidden="true">{i + 2}</span>
-              <div class="art"><Cover base={a.artwork_base} px={200} alt="" /></div>
+              <div class="art"><Cover base={a.artwork_base} seed={coverSeed(a)} px={200} alt="" /></div>
               <div class="m">
                 <span class="title">{a.title}</span>
                 <span class="artist">{a.artist}</span>
@@ -108,7 +118,7 @@
                 <div class="shared">
                   {#each m.shared as s (s.album.id)}
                     <figure>
-                      <Cover base={s.album.artwork_base} px={200} grid={10} hoverDevelop alt={`${s.album.title} by ${s.album.artist}`} />
+                      <Cover base={s.album.artwork_base} seed={coverSeed(s.album)} px={200} grid={10} hoverDevelop alt={`${s.album.title} by ${s.album.artist}`} />
                       <figcaption class="tabular">#{s.mine} · #{s.theirs}</figcaption>
                     </figure>
                   {/each}

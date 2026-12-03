@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(27);
+select plan(36);
 
 -- Start from empty tables (the local seed is present); all of this rolls back.
 truncate public.list_save_log, public.list_items, public.lists, public.invites, public.albums, public.app_settings, public.profiles cascade;
@@ -75,7 +75,7 @@ select g, 'Album ' || g, 'Artist ' || g, 'https://example.com/{w}x{h}bb.jpg' fro
 set local role service_role;
 select throws_ok(
   $$ select public.replace_list('00000000-0000-0000-0000-000000000001', 2026::smallint, array[1,1,2,3,4,5,6,7,8,9]::bigint[]) $$,
-  '22023', 'need 10 distinct albums', 'duplicates rejected');
+  '22023', 'need 5 to 10 distinct albums', 'duplicates rejected');
 select lives_ok(
   $$ select public.replace_list('00000000-0000-0000-0000-000000000001', 2026::smallint, array[1,2,3,4,5,6,7,8,9,10]::bigint[]) $$,
   'owner list saved');
@@ -95,6 +95,33 @@ select is(
 select is(
   (select handle from public.invite_preview((select code from codes where owner_id = '00000000-0000-0000-0000-000000000001'), 2026::smallint)),
   'owner', 'invite preview shows the inviter');
+
+-- Lists of 5–10, custom albums, beta tools -------------------------------
+set local role service_role;
+select lives_ok(
+  $$ select public.replace_list('00000000-0000-0000-0000-000000000002', 2027::smallint, array[1,2,3,4,5]::bigint[]) $$,
+  'five albums is a valid list');
+select throws_ok(
+  $$ select public.replace_list('00000000-0000-0000-0000-000000000002', 2027::smallint, array[1,2,3,4]::bigint[]) $$,
+  '22023', 'need 5 to 10 distinct albums', 'four albums rejected');
+select ok(
+  public.upsert_custom_album('00000000-0000-0000-0000-000000000002', 'Local Band', 'Basement Tapes') < 0,
+  'custom albums get negative ids');
+select is(
+  public.upsert_custom_album('00000000-0000-0000-0000-000000000001', '  local band ', 'Basement  Tapes!'),
+  public.upsert_custom_album('00000000-0000-0000-0000-000000000002', 'Local Band', 'Basement Tapes'),
+  'the same custom album typed differently resolves to one row');
+reset role;
+set local role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-000000000002', 'b@example.com');
+select throws_ok($$ select public.upsert_custom_album('00000000-0000-0000-0000-000000000002', 'x', 'y') $$,
+  '42501', null, 'members cannot create albums directly');
+select lives_ok($$ select public.submit_feedback('The poster is great', null, '/me') $$, 'members can send feedback');
+select lives_ok($$ select public.log_client_error('boom', null, '/me', 'test') $$, 'members can log errors');
+select throws_ok($$ select * from public.feedback $$, '42501', null, 'feedback is not readable by members');
+set local role anon;
+select lives_ok($$ select public.submit_feedback('Could not sign in', 'me@example.com', '/me') $$, 'signed-out visitors can send feedback');
+reset role;
 
 -- Explicit privileges (hosted projects don't add these by default) ----------
 reset role;

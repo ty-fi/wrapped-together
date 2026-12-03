@@ -1,4 +1,4 @@
-# Our Top Ten
+# Wrapped Together
 
 An invite-only site where friends post their ten favorite albums of the year. It adds everyone's lists into one chart, makes each person a poster for social media, and maps who invited whom and who shares taste with whom.
 
@@ -9,7 +9,7 @@ Status: in development.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): stack, data model, flows
 - [docs/PLAN.md](docs/PLAN.md): execution plan
 
-Stack: Vite + Svelte on Cloudflare Pages (`our-top-ten.pages.dev`), Supabase (Postgres, Auth, Edge Functions, Storage), iTunes Search API for album data.
+Stack: Vite + Svelte on Cloudflare Pages (`wrapped-together.pages.dev`), Supabase (Postgres, Auth, Edge Functions, Storage), iTunes Search API for album data.
 
 ## Develop
 

@@ -21,7 +21,8 @@ html {
   scrollbar-color: var(--loden-600) var(--loden-900);
 }
 
-body { margin: 0; min-height: 100dvh; background: var(--loden-950); }
+/* The ground is painted on html so the fixed dither field (z-index -1) shows through body. */
+body { margin: 0; min-height: 100dvh; background: transparent; }
 
 h1, h2, h3 {
   font-family: var(--font-display);

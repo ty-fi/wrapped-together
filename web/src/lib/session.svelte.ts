@@ -1,6 +1,7 @@
 // Auth session, the member's profile, and their invite code.
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { reportError } from './telemetry';
 
 export type Profile = {
   id: string;
@@ -57,6 +58,7 @@ export async function loadProfile() {
     supabase.from('invites').select('code').eq('owner_id', uid).maybeSingle(),
   ]);
   session.profileError = error ? error.message : null;
+  if (error) reportError(`profile load: ${error.message}`);
   session.profile = (profile as Profile | null) ?? null;
   session.inviteCode = invite?.code ?? null;
 }

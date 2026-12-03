@@ -6,11 +6,13 @@
 
   let {
     onpick,
+    oncustom,
     pickedIds,
     targetLabel,
     input = $bindable(null),
   }: {
     onpick: (a: SearchAlbum) => void;
+    oncustom: (artist: string, title: string) => void;
     pickedIds: Set<number>;
     targetLabel: string;
     input?: HTMLInputElement | null;
@@ -58,6 +60,28 @@
       );
     }, 250);
   });
+
+  // Albums Apple Music doesn't have: typed in by hand.
+  let adding = $state(false);
+  let customArtist = $state('');
+  let customTitle = $state('');
+  const customValid = $derived(customArtist.trim().length > 0 && customTitle.trim().length > 0);
+
+  function openCustom() {
+    adding = true;
+    if (!customTitle && term.trim()) customTitle = term.trim();
+  }
+
+  function submitCustom(e: SubmitEvent) {
+    e.preventDefault();
+    if (!customValid) return;
+    oncustom(customArtist.slice(0, 200), customTitle.slice(0, 200));
+    customArtist = '';
+    customTitle = '';
+    adding = false;
+    term = '';
+    input?.focus();
+  }
 
   function pick(a: SearchAlbum) {
     if (pickedIds.has(a.id)) return;
@@ -181,10 +205,34 @@
       {/each}
     </ul>
   {/if}
+
+  {#if adding}
+    <form class="custom" onsubmit={submitCustom}>
+      <p class="help-text">Not on Apple Music? Add it by hand. It gets a generated cover.</p>
+      <label class="field-label" for="custom-artist">Artist</label>
+      <input id="custom-artist" class="input" maxlength="200" autocomplete="off" bind:value={customArtist} />
+      <label class="field-label" for="custom-title">Album</label>
+      <input id="custom-title" class="input" maxlength="200" autocomplete="off" bind:value={customTitle} />
+      <div class="custom-actions">
+        <button class="btn btn-primary" type="submit" disabled={!customValid}>Add to list</button>
+        <button class="btn btn-quiet" type="button" onclick={() => (adding = false)}>Cancel</button>
+      </div>
+    </form>
+  {:else}
+    <button class="add-own" type="button" onclick={openCustom}>Can't find it? Add it yourself</button>
+  {/if}
 </div>
 
 <style>
   .search { display: grid; gap: var(--s-2); }
+  .custom { display: grid; gap: var(--s-2); padding: var(--s-4); background: var(--loden-900); border-radius: var(--radius-sheet); }
+  .custom-actions { display: flex; gap: var(--s-2); flex-wrap: wrap; margin-top: var(--s-2); }
+  .add-own {
+    justify-self: start; background: none; border: 0; padding: var(--s-1) 0; cursor: pointer;
+    color: var(--sage-400); font-size: var(--step-14);
+    text-decoration: underline; text-decoration-color: var(--loden-400); text-underline-offset: 0.2em;
+  }
+  .add-own:hover { color: var(--sage-200); }
   .status { min-height: 1.5em; }
   ul {
     list-style: none; margin: 0; padding: var(--s-1);

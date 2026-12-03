@@ -6,7 +6,7 @@
 </script>
 
 <header class="mast">
-  <a class="mark" href="/" aria-label="Our Top Ten, home">Our Top Ten</a>
+  <a class="mark" href="/" aria-label="Wrapped Together, home">Wrapped Together</a>
   <nav aria-label="Main">
     <a href="/chart" aria-current={current === 'chart' ? 'page' : undefined}>Chart</a>
     <a href="/graph" aria-current={current === 'graph' ? 'page' : undefined}>Graph</a>

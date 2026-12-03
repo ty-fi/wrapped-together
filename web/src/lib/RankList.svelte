@@ -2,6 +2,7 @@
   // Ten ranked slots. Reorder by dragging the grip, with Alt+↑/↓, or the move buttons.
   import { flip } from 'svelte/animate';
   import Cover from './Cover.svelte';
+  import { coverSeed } from './customCover';
   import Icon from './Icon.svelte';
   import { draft, move, remove, SLOTS } from './draft.svelte';
   import { prefersReducedMotion } from './mosaic';
@@ -79,7 +80,7 @@
             onpointerup={endDrag}
             onpointercancel={endDrag}
           ><Icon name="grip" /></button>
-          <div class="art"><Cover base={s.artwork_base} px={200} develop={fresh.has(s.id)} alt="" /></div>
+          <div class="art"><Cover base={s.artwork_base} seed={coverSeed(s)} px={200} develop={fresh.has(s.id)} alt="" /></div>
           <div class="meta">
             <span class="title">{s.title}</span>
             <span class="artist">{s.artist}</span>

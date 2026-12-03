@@ -24,6 +24,11 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
 
 export type Crop = { zoom: number; fx: number; fy: number }; // fx/fy: focus 0..1
 
+/** A real cover (image) or a generated custom-album cover (small canvas). */
+export type CoverSource = HTMLImageElement | HTMLCanvasElement;
+const dims = (src: CoverSource): [number, number] =>
+  src instanceof HTMLImageElement ? [src.naturalWidth, src.naturalHeight] : [src.width, src.height];
+
 export function sourceRect(w: number, h: number, crop?: Crop) {
   const zoom = Math.max(1, crop?.zoom ?? 1);
   const sw = w / zoom;
@@ -36,21 +41,23 @@ export function sourceRect(w: number, h: number, crop?: Crop) {
 }
 
 /** Draws `img` into `canvas` as a grid×grid mosaic (canvas is resized to grid). */
-export function drawMosaic(canvas: HTMLCanvasElement, img: HTMLImageElement, grid: number, crop?: Crop) {
+export function drawMosaic(canvas: HTMLCanvasElement, img: CoverSource, grid: number, crop?: Crop) {
   canvas.width = grid;
   canvas.height = grid;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  ctx.imageSmoothingEnabled = true;
+  const [w, h] = dims(img);
+  // Downsampling a photo wants smoothing; scaling up a tiny generated cover must stay crisp.
+  ctx.imageSmoothingEnabled = w > grid;
   ctx.imageSmoothingQuality = 'high';
-  const { sx, sy, sw, sh } = sourceRect(img.naturalWidth, img.naturalHeight, crop);
+  const { sx, sy, sw, sh } = sourceRect(w, h, crop);
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, grid, grid);
 }
 
 /** Draws a mosaic scaled up onto a larger context with crisp pixels (used by the poster). */
 export function paintMosaic(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
+  img: CoverSource,
   grid: number,
   dx: number, dy: number, dw: number, dh: number,
   crop?: Crop,
@@ -64,7 +71,7 @@ export function paintMosaic(
 }
 
 /** Finds the focus point of the most saturated quadrant (poster's "hot quadrant"). */
-export function hotQuadrant(img: HTMLImageElement): { fx: number; fy: number } {
+export function hotQuadrant(img: CoverSource): { fx: number; fy: number } {
   const c = document.createElement('canvas');
   drawMosaic(c, img, 8);
   const ctx = c.getContext('2d', { willReadFrequently: true });

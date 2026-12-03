@@ -6,9 +6,11 @@
   //  - neither: plain cover
   import { artworkAt } from '../../../supabase/functions/_shared/itunes';
   import { DEVELOP_MS, DEVELOP_STEPS, drawMosaic, loadImage, prefersReducedMotion, type Crop } from './mosaic';
+  import { customCover } from './customCover';
 
   let {
     base,
+    seed = '',
     alt = '',
     px = 600,
     grid = 0,
@@ -18,7 +20,9 @@
     hoverDevelop = false,
     active = undefined as boolean | undefined,
   }: {
-    base: string;
+    /** Artwork URL template; null for a custom album, drawn from `seed` instead. */
+    base: string | null;
+    seed?: string;
     alt?: string;
     px?: number;
     grid?: number;
@@ -34,7 +38,17 @@
   let failed = $state(false);
   let hovering = $state(false);
 
-  const src = $derived(artworkAt(base, px));
+  const src = $derived(base ? artworkAt(base, px) : '');
+  let customEl = $state<HTMLCanvasElement | null>(null);
+
+  // Custom albums: copy the generated 8×8 cover into this element's canvas.
+  $effect(() => {
+    if (base || !customEl) return;
+    const c = customCover(seed || alt);
+    customEl.width = c.width;
+    customEl.height = c.height;
+    customEl.getContext('2d')?.drawImage(c, 0, 0);
+  });
   const wantsMosaic = $derived(grid > 0 || develop || hoverDevelop);
 
   $effect(() => {
@@ -42,6 +56,7 @@
     const target = src;
     const run = { cancelled: false };
     failed = false;
+    if (!target) return;
     if (!wantsMosaic) {
       showFull = true;
       return;
@@ -77,7 +92,7 @@
 
   // Hover/focus develop for chart rows: sharpen while hovered, back to mosaic after.
   $effect(() => {
-    if (!hoverDevelop || develop) return;
+    if (!hoverDevelop || develop || !src) return;
     const h = active ?? hovering;
     if (prefersReducedMotion()) {
       showFull = h;
@@ -112,10 +127,12 @@
   onpointerenter={() => (hovering = true)}
   onpointerleave={() => (hovering = false)}
 >
-  {#if wantsMosaic && !showFull}
+  {#if !base}
+    <canvas bind:this={customEl} aria-hidden="true"></canvas>
+  {:else if wantsMosaic && !showFull}
     <canvas bind:this={canvas} aria-hidden="true"></canvas>
   {/if}
-  {#if showFull}
+  {#if base && showFull}
     <img src={src} alt="" crossorigin="anonymous" draggable="false" loading="lazy" />
   {/if}
 </div>

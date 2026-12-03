@@ -3,10 +3,11 @@
 import QRCode from 'qrcode';
 import { artworkAt } from '../../../supabase/functions/_shared/itunes';
 import { dye, oklchToHex, type Lch } from './colors';
-import { hotQuadrant, loadImage, paintMosaic } from './mosaic';
+import { hotQuadrant, loadImage, paintMosaic, type CoverSource } from './mosaic';
+import { coverSeed, customCover } from './customCover';
 
 export type PosterFormat = 'portrait' | 'story' | 'card';
-export type PosterAlbum = { title: string; artist: string; artwork_base: string; colors?: Lch[] | null };
+export type PosterAlbum = { title: string; artist: string; artwork_base: string | null; colors?: Lch[] | null };
 
 export const SIZES: Record<PosterFormat, [number, number]> = {
   portrait: [1080, 1350],
@@ -88,7 +89,9 @@ export async function renderPoster(format: PosterFormat, handle: string, year: n
   canvas.height = H;
   const ctx = canvas.getContext('2d')!;
   await fontsReady();
-  const covers = await Promise.all(albums.map((a, i) => loadImage(artworkAt(a.artwork_base, i === 0 ? 1200 : 300))));
+  const covers: CoverSource[] = await Promise.all(
+    albums.map((a, i) => (a.artwork_base ? loadImage(artworkAt(a.artwork_base, i === 0 ? 1200 : 300)) : customCover(coverSeed(a)))),
+  );
   const one = covers[0]!;
   const focus = hotQuadrant(one);
 
@@ -105,7 +108,7 @@ export async function renderPoster(format: PosterFormat, handle: string, year: n
     ctx.fillText(fit(ctx, `@${handle}`, 500), 670, 110);
     ctx.fillStyle = C.sage400;
     ctx.font = `500 26px ${TEXT}`;
-    ctx.fillText(`Top ten of ${year}`, 670, 152);
+    ctx.fillText(`${year}, wrapped`, 670, 152);
     albums.slice(0, 4).forEach((a, i) => {
       const y = 250 + i * 88;
       ctx.fillStyle = i === 0 ? C.saddle : C.sage400;
@@ -165,7 +168,9 @@ export async function renderPoster(format: PosterFormat, handle: string, year: n
     ctx.textAlign = 'right';
     ctx.fillText(String(i + 2), px + 70, y + cover - 4);
     ctx.textAlign = 'left';
+    ctx.imageSmoothingEnabled = covers[i + 1] instanceof HTMLImageElement;
     ctx.drawImage(covers[i + 1]!, px + 86, y, cover, cover);
+    ctx.imageSmoothingEnabled = true;
     const tx = px + 86 + cover + 18;
     ctx.fillStyle = C.sage200;
     ctx.font = `700 ${story ? 26 : 23}px ${TEXT}`;
@@ -183,7 +188,7 @@ export async function renderPoster(format: PosterFormat, handle: string, year: n
   ctx.fillText(fit(ctx, `@${handle}`, qrSize + 20), qx, qy - (story ? 58 : 50));
   ctx.fillStyle = C.sage400;
   ctx.font = `500 ${story ? 22 : 19}px ${TEXT}`;
-  ctx.fillText(`Top ten of ${year}`, qx, qy - 18);
+  ctx.fillText(`${year}, wrapped`, qx, qy - 18);
 
   return canvas;
 }

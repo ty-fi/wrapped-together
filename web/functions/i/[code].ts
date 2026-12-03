@@ -10,8 +10,8 @@ export const onRequestGet: PagesFunction<Env> = ({ request, env, params }) =>
     if (!row) return null;
     const [member] = await rest<{ id: string }[]>(env, `profiles?handle=eq.${encodeURIComponent(row.handle)}&select=id`);
     return {
-      title: `@${row.handle} invited you to Our Top Ten`,
-      description: `Post your ten favorite albums of ${LIST_YEAR}. One chart for everyone.`,
+      title: `@${row.handle} invited you to Wrapped Together`,
+      description: `Post your favorite albums of ${LIST_YEAR}. Everyone's lists, wrapped together into one chart.`,
       image: member ? await cardUrl(env, member.id) : null,
     };
   });

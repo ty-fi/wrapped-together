@@ -1,0 +1,59 @@
+<script lang="ts">
+  import { setBackdrop } from '../lib/backdrop.svelte';
+  import { CHAMONIX } from '../lib/palette';
+  $effect(() => setBackdrop({ ink: CHAMONIX.yellow }));
+</script>
+
+<main class="beta">
+  <h1>Thanks for testing.</h1>
+  <p class="sub">A handful of people are trying this before everyone else. Use it on your phone if you can; that's how most people will meet it.</p>
+
+  <ol class="steps">
+    <li>
+      <h2>Join</h2>
+      <p>Open the invite link you were sent, enter your email, and open the sign-in email on the same phone. Pick a handle.</p>
+    </li>
+    <li>
+      <h2>Make your list</h2>
+      <p>Search for five to ten albums from this year. If one isn't on Apple Music, use "Can't find it? Add it yourself." Reorder by dragging, then publish.</p>
+    </li>
+    <li>
+      <h2>Share the poster</h2>
+      <p>On your page, share the poster to an Instagram story or save it. Does it look right once it's posted?</p>
+    </li>
+    <li>
+      <h2>Send your invite link</h2>
+      <p>Paste your invite link into a group chat. Does the preview show your name and poster?</p>
+    </li>
+    <li>
+      <h2>Poke at the graph</h2>
+      <p>Open "Graph". People with similar taste should drift together. Does that match what you know about your friends?</p>
+    </li>
+  </ol>
+
+  <p class="sub">Anything odd, slow, or confusing: use "Something off? Tell us" at the bottom of any page. Errors are also logged automatically, so "it broke on the poster" is enough.</p>
+</main>
+
+<style>
+  .beta {
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: var(--s-8) var(--gutter) 0;
+    display: grid; gap: var(--s-6);
+  }
+  h1 { font-size: clamp(var(--step-44), 9vw, var(--step-72)); }
+  .sub { font-size: var(--step-20); color: var(--sage-400); }
+  .steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: var(--s-6); }
+  .steps li {
+    counter-increment: step;
+    display: grid; grid-template-columns: 3rem minmax(0, 1fr); column-gap: var(--s-4);
+    padding: var(--s-4); background: oklch(0.25 0.03 118 / 0.85); border-radius: var(--radius-sheet);
+  }
+  .steps li::before {
+    content: counter(step);
+    grid-row: span 2;
+    font-family: var(--font-display); font-size: var(--step-44); line-height: 1; color: var(--saddle);
+  }
+  h2 { font-size: var(--step-28); }
+  .steps p { color: var(--sage-400); }
+</style>

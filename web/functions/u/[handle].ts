@@ -8,7 +8,7 @@ export const onRequestGet: PagesFunction<Env> = ({ request, env, params }) =>
     if (!member) return null;
     const [top, image] = await Promise.all([topThree(env, member.id), cardUrl(env, member.id)]);
     return {
-      title: `@${member.handle}'s top ten of ${LIST_YEAR}`,
+      title: `@${member.handle}'s ${LIST_YEAR}, wrapped`,
       description: top.length ? top.join(' · ') : `@${member.handle} hasn't posted a list yet.`,
       image,
     };

@@ -91,3 +91,63 @@ export function distances(center: string, edges: Iterable<[string, string]>): Ma
   }
   return dist;
 }
+
+// ---------------------------------------------------------------------------
+// Artist-level similarity from the WXYC semantic index
+// (https://github.com/WXYC/semantic-index): two people can be close without
+// sharing an album, when WXYC DJs keep playing their artists back to back.
+// ---------------------------------------------------------------------------
+
+export type WxycArtist = { wxyc_id: number | null; community: number | null; neighbors: { id: number; w: number }[] };
+
+const NEIGHBOUR_DISCOUNT = 0.8; // a related artist counts for less than the same artist
+const COMMUNITY_CREDIT = 0.1; // same WXYC community, no direct link
+
+/** Kernel between two artists (by artist key): 1 same, ≤ 0.8 related, 0.1 same community. */
+export function artistKernel(a: string, b: string, wx: Map<string, WxycArtist>): number {
+  if (a === b) return 1;
+  const A = wx.get(a), B = wx.get(b);
+  if (!A?.wxyc_id || !B?.wxyc_id) return 0;
+  if (A.wxyc_id === B.wxyc_id) return 1;
+  const ab = A.neighbors.find((n) => n.id === B.wxyc_id)?.w ?? 0;
+  const ba = B.neighbors.find((n) => n.id === A.wxyc_id)?.w ?? 0;
+  const link = Math.max(ab, ba) * NEIGHBOUR_DISCOUNT;
+  if (link > 0) return link;
+  return A.community != null && A.community === B.community ? COMMUNITY_CREDIT : 0;
+}
+
+export type ArtistAffinity = { a: string; b: string; score: number };
+
+/**
+ * Rank-weighted similarity between members' artists, normalised like a cosine:
+ * score(U,V) = Σ wU(x)·wV(y)·k(x,y) / √(Σ wU² · Σ wV²), where w = (11 − best rank)/10.
+ * 1 means identical artists at identical ranks; 0 means nothing related.
+ */
+export function artistAffinities(
+  items: Iterable<Item>,
+  artistOf: (albumId: number) => string | undefined,
+  wx: Map<string, WxycArtist>,
+  minScore = 0.05,
+): ArtistAffinity[] {
+  const weights = new Map<string, Map<string, number>>(); // user → artist key → weight
+  for (const it of items) {
+    const key = artistOf(it.album_id);
+    if (!key) continue;
+    const m = weights.get(it.user_id) ?? new Map<string, number>();
+    m.set(key, Math.max(m.get(key) ?? 0, (11 - it.rank) / 10));
+    weights.set(it.user_id, m);
+  }
+  const users = [...weights.keys()].sort();
+  const norm = new Map(users.map((u) => [u, Math.sqrt([...weights.get(u)!.values()].reduce((s, w) => s + w * w, 0))]));
+  const out: ArtistAffinity[] = [];
+  for (let i = 0; i < users.length; i++) {
+    for (let j = i + 1; j < users.length; j++) {
+      const U = weights.get(users[i]!)!, V = weights.get(users[j]!)!;
+      let s = 0;
+      for (const [x, wu] of U) for (const [y, wv] of V) s += wu * wv * artistKernel(x, y, wx);
+      const score = s / (norm.get(users[i]!)! * norm.get(users[j]!)! || 1);
+      if (score >= minScore) out.push({ a: users[i]!, b: users[j]!, score: Math.round(score * 1000) / 1000 });
+    }
+  }
+  return out.sort((x, y) => y.score - x.score);
+}

@@ -1,5 +1,8 @@
 <script lang="ts">
+  import { setBackdrop } from '../lib/backdrop.svelte';
+  import { CHAMONIX, CHAMONIX_LIST, hash } from '../lib/palette';
   import Cover from '../lib/Cover.svelte';
+  import { coverSeed } from '../lib/customCover';
   import DevelopTitle from '../lib/DevelopTitle.svelte';
   import { rankAlbums } from '../lib/ranking';
   import { loadWorld, type World } from '../lib/world';
@@ -20,19 +23,26 @@
   });
   const top = $derived(world ? rankAlbums(world.items).slice(0, 10) : []);
   const lists = $derived(world?.listsByUser.size ?? 0);
+
+  // Background: the chart's #1, dithered in Chamonix yellow.
+  $effect(() => {
+    const first = top[0] && world?.albums.get(top[0].album_id);
+    setBackdrop({ base: first?.artwork_base ?? null, seed: first ? coverSeed(first) : '', ink: CHAMONIX.yellow });
+  });
+
 </script>
 
 <main>
   <section class="hero">
     <div class="patch" aria-hidden="true">
       {#each firsts as f, i (i)}
-        <div class="tile"><Cover base={f.album.artwork_base} px={200} grid={12} crop={{ zoom: 2.2, fx: 0.5, fy: 0.5 }} /></div>
+        <div class="tile"><Cover base={f.album.artwork_base} seed={coverSeed(f.album)} px={200} grid={12} crop={{ zoom: 2.2, fx: 0.5, fy: 0.5 }} /></div>
       {/each}
     </div>
     <div class="band">
-      <DevelopTitle text="Our Top Ten" />
+      <DevelopTitle text="Wrapped Together" />
       <p class="lede">
-        Ten albums each, one chart for all of us.
+        Everyone's favorite albums of the year, wrapped together into one chart.
         {#if lists}{lists} {lists === 1 ? 'list' : 'lists'} in so far.{/if}
         {#if !session.profile}It's invite only, so you'll need a friend's link.{/if}
       </p>
@@ -47,7 +57,7 @@
           {@const a = world!.albums.get(row.album_id)!}
           <li>
             <span class="num tabular" class:first={i === 0} aria-hidden="true">{i + 1}</span>
-            <div class="art"><Cover base={a.artwork_base} px={200} alt="" /></div>
+            <div class="art"><Cover base={a.artwork_base} seed={coverSeed(a)} px={200} alt="" /></div>
             <span class="m"><span class="t">{a.title}</span><span class="a">{a.artist}</span></span>
             <span class="pts tabular">{row.points} pts</span>
           </li>

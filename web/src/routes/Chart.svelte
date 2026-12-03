@@ -1,5 +1,8 @@
 <script lang="ts">
+  import { setBackdrop } from '../lib/backdrop.svelte';
+  import { CHAMONIX, CHAMONIX_LIST, hash } from '../lib/palette';
   import Cover from '../lib/Cover.svelte';
+  import { coverSeed } from '../lib/customCover';
   import { rankAlbums } from '../lib/ranking';
   import { loadWorld, type World } from '../lib/world';
   import { LIST_YEAR } from '../lib/supabase';
@@ -22,6 +25,12 @@
       .sort((a, b) => a.rank - b.rank)
       .map((i) => ({ handle: world!.byId.get(i.user_id)?.handle ?? '?', rank: i.rank }));
   }
+
+  $effect(() => {
+    const first = ranking[0] && world?.albums.get(ranking[0].album_id);
+    setBackdrop({ base: first?.artwork_base ?? null, seed: first ? coverSeed(first) : '', ink: CHAMONIX.blue });
+  });
+
 </script>
 
 <main class="chart">
@@ -57,7 +66,7 @@
             onpointerleave={() => (hot = null)}
           >
             <td class="r tabular" class:top={i === 0}>{i + 1}</td>
-            <td class="art"><Cover base={a.artwork_base} px={200} grid={8} hoverDevelop active={hot === row.album_id || open === row.album_id} alt="" /></td>
+            <td class="art"><Cover base={a.artwork_base} seed={coverSeed(a)} px={200} grid={8} hoverDevelop active={hot === row.album_id || open === row.album_id} alt="" /></td>
             <td class="album">
               <button
                 type="button"

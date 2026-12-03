@@ -150,7 +150,7 @@ export class GraphView {
     this.strongest = new Set();
     const byNode = new Map<string, GLink[]>();
     for (const l of links) {
-      if (l.kind !== 'taste' || l.shared < 2) continue;
+      if (l.kind !== 'taste' || l.weight < 0.2) continue;
       for (const end of [l.source, l.target]) {
         const id = typeof end === 'object' ? (end as GNode).id : String(end);
         byNode.set(id, [...(byNode.get(id) ?? []), l]);
@@ -258,7 +258,7 @@ export class GraphView {
     for (const l of this.links) {
       const s = l.source as GNode, t = l.target as GNode;
       const touchesFocus = !!focus && (s === focus || t === focus);
-      if (l.kind === 'taste' && (!drawTaste || l.shared < 2 || !(this.strongest.has(l) || touchesFocus))) continue;
+      if (l.kind === 'taste' && (!drawTaste || l.weight < 0.2 || !(this.strongest.has(l) || touchesFocus))) continue;
       if (s.x == null || t.x == null) continue;
       const on = this.inCircle(s) && this.inCircle(t);
       ctx.globalAlpha = (on ? 1 : 0.25) * (l.kind === 'invite' ? 0.6 : 0.15 + 0.7 * l.weight);

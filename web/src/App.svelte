@@ -3,6 +3,7 @@
   import { startSession } from './lib/session.svelte';
   import { configured } from './lib/supabase';
   import Masthead from './lib/Masthead.svelte';
+  import DitherField from './lib/DitherField.svelte';
   import Home from './routes/Home.svelte';
   import Invite from './routes/Invite.svelte';
   import Callback from './routes/Callback.svelte';
@@ -10,6 +11,8 @@
   import Person from './routes/Person.svelte';
   import Chart from './routes/Chart.svelte';
   import Graph from './routes/Graph.svelte';
+  import Beta from './routes/Beta.svelte';
+  import Footer from './lib/Footer.svelte';
   import NotFound from './routes/NotFound.svelte';
 
   if (configured) void startSession();
@@ -20,6 +23,7 @@
     <p>Missing Supabase settings. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.</p>
   </main>
 {:else}
+  <DitherField />
   <Masthead />
   {#if router.route.name === 'home'}
     <Home />
@@ -35,9 +39,12 @@
     <Chart />
   {:else if router.route.name === 'graph'}
     <Graph params={router.route.params} />
+  {:else if router.route.name === 'beta'}
+    <Beta />
   {:else}
     <NotFound />
   {/if}
+  <Footer />
 {/if}
 
 <style>

@@ -5,12 +5,17 @@
 | Topic | Decision |
 |---|---|
 | Backend | Supabase (Postgres, Auth, Edge Functions, Storage) |
-| Hosting | Cloudflare Pages at `our-top-ten.pages.dev`, with Pages Functions for link previews (changed 2026-12-02) |
+| Hosting | Cloudflare Pages at `wrapped-together.pages.dev`, with Pages Functions for link previews (changed 2026-12-02; renamed from our-top-ten 2026-12-03) |
 | Access | Invite link required. The owner is the root of the invite tree. |
 | Identity | Email magic link, sent through Resend from the owner's domain |
 | Album source | Apple Music / iTunes Search and Lookup APIs |
 | Release year | Any album can be listed; there's no year restriction |
 | Visibility | Lists, chart, and graph are public to read |
+| Name | **Wrapped Together** (renamed from Our Top Ten on 2026-12-03); repo `ty-fi/wrapped-together` |
+| List length | 5–10 albums; publishing unlocks at 5 (2026-12-03) |
+| Albums not on Apple Music | Custom albums: artist + title typed by hand, negative ids, deduplicated by normalised artist and title, generated pixel covers |
+| Artist similarity | [WXYC semantic index](https://github.com/WXYC/semantic-index) related-artist edges, cached per artist in `artist_wxyc` (§9.2) |
+| Beta tools | `client_errors` and `feedback` tables, written through RPCs, readable only by the owner via SQL |
 
 ## 1. Overview
 
@@ -33,7 +38,7 @@ Verified on 2026-12-01: `itunes.apple.com/search` and the `mzstatic.com` art CDN
 
 ## 2. Frontend
 
-- **Build and deploy:** Vite, Svelte 5, TypeScript. Cloudflare Pages' GitHub integration builds every push. The project root is `web/`, the build command is `npm run build`, and the output folder is `dist`. Pushes to `main` publish to `our-top-ten.pages.dev`, and every other branch gets its own preview URL.
+- **Build and deploy:** Vite, Svelte 5, TypeScript. Cloudflare Pages' GitHub integration builds every push. The project root is `web/`, the build command is `npm run build`, and the output folder is `dist`. Pushes to `main` publish to `wrapped-together.pages.dev`, and every other branch gets its own preview URL.
 - **Routing:** path-based client router with `base: '/'`. When a build has no top-level `404.html`, Cloudflare Pages serves `index.html` for unknown paths, so deep links like `/u/sam` work with no extra setup. The "not found" page is drawn by the client router.
 - **Config:** the Supabase URL and anon key are public by design, protected by RLS. They're set as `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` build variables in the Cloudflare Pages project, and Pages Functions read the same values at runtime. `web/wrangler.toml` records the Pages settings in the repo.
 - **Libraries** (all real npm packages, versions pinned at scaffold time):
@@ -155,7 +160,7 @@ friend taps https://…/i/K7Q2MX9A
 ```
 
 - **Email delivery:** Supabase's built-in SMTP only sends to the project's own team members and has a very low hourly limit, so a custom SMTP provider is required. The plan uses **Resend** (free tier is 3,000 emails/month), which sends from the owner's domain (decision 2026-12-01). The sending domain and the site's address don't need to match.
-- Supabase Auth settings: Site URL `https://our-top-ten.pages.dev`. Redirect allow-list: `https://our-top-ten.pages.dev/auth/callback`, `https://*.our-top-ten.pages.dev/**` (branch previews) and `http://localhost:5173/**`. These are set in the Supabase dashboard. `supabase/config.toml` holds the local-dev equivalents only, and isn't pushed: a config push would overwrite the dashboard's SMTP settings.
+- Supabase Auth settings: Site URL `https://wrapped-together.pages.dev`. Redirect allow-list: `https://wrapped-together.pages.dev/auth/callback`, `https://*.wrapped-together.pages.dev/**` (branch previews) and `http://localhost:5173/**`. These are set in the Supabase dashboard. `supabase/config.toml` holds the local-dev equivalents only, and isn't pushed: a config push would overwrite the dashboard's SMTP settings.
 - Returning members sign in with the same email flow. Sessions persist in the browser.
 
 ## 6. Album search (client)
@@ -187,8 +192,8 @@ Chat apps and social sites read `<meta>` tags without running JavaScript, so per
 
 | Function | Preview it produces |
 |---|---|
-| `functions/i/[code].ts` | "@sam invited you to Our Top Ten". The image is Sam's `card` PNG, or the site-wide `og.png` if Sam hasn't made a poster yet. |
-| `functions/u/[handle].ts` | "@sam's top ten of 2026". The description lists #1–#3 and the image is Sam's `card` PNG. |
+| `functions/i/[code].ts` | "@sam invited you to Wrapped Together". The image is Sam's `card` PNG, or the site-wide `og.png` if Sam hasn't made a poster yet. |
+| `functions/u/[handle].ts` | "@sam's 2026, wrapped". The description lists #1–#3 and the image is Sam's `card` PNG. |
 
 Each function:
 1. Fetches `index.html` with `env.ASSETS.fetch`.
@@ -228,6 +233,15 @@ Anyone viewing the graph can pick a **center** person (themselves by default whe
 - **URL state:** the view is linkable, for example `/graph?center=sam&n=2&via=invites`. Opening the link restores the same view.
 - **Minimum size:** circles with fewer than 3 lists still show their results, but with a note that one person's list is driving them.
 - **Scale:** if membership ever passes about 5,000, the same logic moves into a `circle_ranking(center uuid, n int, via text)` SQL function using a recursive CTE. The client interface stays the same.
+
+### 9.2 Related artists (WXYC semantic index)
+
+[WXYC/semantic-index](https://github.com/WXYC/semantic-index) mines 22 years of WXYC 89.3 FM DJ transitions into an artist graph and serves it at explore.wxyc.org (PolyForm Noncommercial; this is a personal, non-commercial project).
+
+- **Cache:** after each save, `save-list` looks up every artist it hasn't seen in 30 days (search, exact normalised name match with accents folded, then the top 50 `djTransition` neighbours) and stores the result in `artist_wxyc`. It runs after the response, so a slow WXYC API never slows a save.
+- **Kernel between two artists:** 1 if the same artist, 0.8 × edge weight if WXYC links them, 0.1 if they share a WXYC community, else 0.
+- **Between two people:** rank-weighted, cosine-normalised sum of the kernel over their artists (`artistAffinities` in `lib/ranking.ts`). 1 = same artists at the same ranks.
+- **In the graph:** the taste layout's spring weight is 50% shared albums (normalised) and 50% related artists, with a toggle to turn WXYC off (`wxyc=off` in the URL). The source is credited on the graph and in the footer.
 
 ## 10. Security notes
 

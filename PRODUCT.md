@@ -1,4 +1,4 @@
-# Product: Our Top Ten
+# Product: Wrapped Together
 
 ## What it is
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { artworkAt, artworkBase, toAlbumRow, validateAlbumIds } from '../../../supabase/functions/_shared/itunes';
+import { artworkAt, artworkBase, toAlbumRow, validateAlbumIds, validateItems } from '../../../supabase/functions/_shared/itunes';
 
 describe('shared itunes helpers', () => {
   it('turns a sized artwork URL into a template', () => {
@@ -18,11 +18,17 @@ describe('shared itunes helpers', () => {
       artwork_base: 'https://x/y/{w}x{h}bb.jpg', apple_url: 'https://music.apple.com/us/album/t/1',
     });
   });
-  it('validates ten distinct ids', () => {
-    expect(validateAlbumIds([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])).toBeNull();
-    expect(validateAlbumIds([1, 1, 3, 4, 5, 6, 7, 8, 9, 10])).toMatch(/distinct/);
-    expect(validateAlbumIds([1, 2])).toMatch(/10/);
-    expect(validateAlbumIds('x')).toMatch(/10/);
-    expect(validateAlbumIds([1, 2, 3, 4, 5, 6, 7, 8, 9, 1.5])).toMatch(/integers/);
+  it('accepts 5 to 10 distinct items, Apple or custom', () => {
+    const five = [1, 2, 3, 4, 5].map((id) => ({ id }));
+    expect(validateItems(five)).toBeNull();
+    expect(validateItems([...five, { custom: { artist: 'Local Band', title: 'Basement Tapes' } }])).toBeNull();
+    expect(validateItems(five.slice(0, 4))).toMatch(/between 5 and 10/);
+    expect(validateItems([...five, ...five.map((x) => ({ id: x.id + 10 })), { id: 99 }])).toMatch(/between 5 and 10/);
+    expect(validateItems([...five, { id: 1 }])).toMatch(/twice/);
+    expect(validateItems([...five, { custom: { artist: 'A', title: 'B!' } }, { custom: { artist: ' a ', title: 'b' } }])).toMatch(/twice/);
+    expect(validateItems([...five, { custom: { artist: '', title: 'B' } }])).toMatch(/artist and a title/);
+    expect(validateItems([1, 2, 3, 4, 5.5].map((id) => ({ id })))).toMatch(/positive integers/);
+    expect(validateAlbumIds([1, 2, 3, 4, 5])).toBeNull();
   });
+
 });

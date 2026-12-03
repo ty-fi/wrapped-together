@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { setBackdrop } from '../lib/backdrop.svelte';
+  import { CHAMONIX, CHAMONIX_LIST, hash } from '../lib/palette';
   import { session } from '../lib/session.svelte';
   import { navigate } from '../lib/router.svelte';
   import ClaimHandle from '../lib/ClaimHandle.svelte';
@@ -10,6 +12,9 @@
   $effect(() => {
     if (session.ready && session.profile) navigate('/me', { replace: true });
   });
+
+  $effect(() => setBackdrop({ ink: CHAMONIX.olive }));
+
 </script>
 
 <main class="cb">

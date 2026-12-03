@@ -16,8 +16,16 @@
   --saddle-ink: oklch(0.22 0.040 62);
   --brick: oklch(0.62 0.140 33);
 
-  --edge-invite: var(--sage-400);
-  --edge-taste: var(--saddle);
+  /* Chamonix (NatParksPalettes, github.com/kevinsblake/NatParksPalettes) */
+  --cham-blue: #008ff8;
+  --cham-olive: #b6aa0d;
+  --cham-sand: #e2c2a2;
+  --cham-red: #e23b0e;
+  --cham-yellow: #f2c621;
+  --cham-teal: #196689;
+
+  --edge-invite: var(--cham-blue);
+  --edge-taste: var(--cham-red);
 
   /* Type */
   --font-display: 'Redaction', 'Times New Roman', serif;

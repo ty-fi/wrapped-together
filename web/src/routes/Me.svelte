@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { setBackdrop } from '../lib/backdrop.svelte';
+  import { CHAMONIX, CHAMONIX_LIST, hash } from '../lib/palette';
+  import { coverSeed } from '../lib/customCover';
   import { session, signOut } from '../lib/session.svelte';
-  import { draft, add, filled, isDirty, loadDraft, persist, save, SLOTS, type Pick } from '../lib/draft.svelte';
+  import { draft, add, customPick, filled, isDirty, loadDraft, persist, save, MIN_ALBUMS, SLOTS, type Pick } from '../lib/draft.svelte';
   import { LIST_YEAR } from '../lib/supabase';
   import EmailForm from '../lib/EmailForm.svelte';
   import ClaimHandle from '../lib/ClaimHandle.svelte';
@@ -39,6 +42,11 @@
     }
   }
 
+  function oncustom(artist: string, title: string) {
+    const pick = customPick(artist, title);
+    if (add(pick, slotForSearch >= 0 ? slotForSearch : undefined)) target = -1;
+  }
+
   function onpickslot(i: number) {
     target = i;
     searchInput?.focus();
@@ -46,8 +54,14 @@
   }
 
   function onbeforeunload(e: BeforeUnloadEvent) {
-    if (dirty && count === SLOTS) e.preventDefault();
+    if (dirty && count >= MIN_ALBUMS) e.preventDefault();
   }
+
+  $effect(() => {
+    const one = draft.slots.find((s) => !!s);
+    setBackdrop({ base: one?.artwork_base ?? null, seed: one ? coverSeed(one) : '', ink: CHAMONIX.sand });
+  });
+
 </script>
 
 <svelte:window {onbeforeunload} />
@@ -74,7 +88,7 @@
   {:else}
     <header class="head">
       <h1>@{session.profile.handle}</h1>
-      <p class="sub">Your ten for {LIST_YEAR}. <a href={`/u/${session.profile.handle}`}>See your public page</a></p>
+      <p class="sub">Your favorite albums of {LIST_YEAR}: publish with {MIN_ALBUMS}, add up to {SLOTS}. <a href={`/u/${session.profile.handle}`}>See your public page</a></p>
     </header>
 
     <div class="editor">
@@ -89,19 +103,19 @@
 
       <section class="picker" aria-label="Add albums and save">
         {#if count < SLOTS}
-          <AlbumSearch {onpick} {pickedIds} bind:input={searchInput} targetLabel={`Find #${slotForSearch + 1}`} />
+          <AlbumSearch {onpick} {oncustom} {pickedIds} bind:input={searchInput} targetLabel={`Find #${slotForSearch + 1}`} />
         {:else}
-          <p class="full">All ten picked. Drag to reorder, or remove one to swap it out.</p>
+          <p class="full">All {SLOTS} picked. Drag to reorder, or remove one to swap it out.</p>
         {/if}
 
         <div class="savebar" aria-live="polite">
-          <button class="btn btn-primary" type="button" disabled={count < SLOTS || !dirty || draft.saving} onclick={() => uid && save(uid)}>
-            {draft.saving ? 'Saving…' : count < SLOTS ? `${count} of ${SLOTS} picked` : dirty ? 'Save list' : 'Saved'}
+          <button class="btn btn-primary" type="button" disabled={count < MIN_ALBUMS || !dirty || draft.saving} onclick={() => uid && save(uid)}>
+            {draft.saving ? 'Publishing…' : count < MIN_ALBUMS ? `${count} of ${MIN_ALBUMS} needed` : dirty ? (draft.savedIds.length ? 'Update list' : `Publish ${count} albums`) : 'Published'}
           </button>
           {#if draft.error}
             <p class="error-text" role="alert">{draft.error}</p>
           {:else if draft.savedAt && !dirty}
-            <p class="help-text">Saved. It's in the chart now.</p>
+            <p class="help-text">Published. It's in the chart now.</p>
           {:else if dirty && draft.savedIds.length}
             <p class="help-text">Unsaved changes.</p>
           {/if}

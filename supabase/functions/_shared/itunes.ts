@@ -45,10 +45,45 @@ export function toAlbumRow(r: ItunesCollection): AlbumRow {
   };
 }
 
+export const MIN_ALBUMS = 5;
+export const MAX_ALBUMS = 10;
+
+export type ListItem = { id: number } | { custom: { artist: string; title: string } };
+
+/** Same normalisation as public.album_match_key in SQL. */
+export function matchKey(artist: string, title: string): string {
+  const norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  return `${norm(artist)}|${norm(title)}`;
+}
+
 /** Validates the save-list payload. Returns an error string, or null when valid. */
-export function validateAlbumIds(ids: unknown): string | null {
-  if (!Array.isArray(ids) || ids.length !== 10) return 'album_ids must be an array of 10 ids';
-  if (!ids.every((x) => Number.isSafeInteger(x) && (x as number) > 0)) return 'album_ids must be positive integers';
-  if (new Set(ids).size !== 10) return 'album_ids must be distinct';
+export function validateItems(items: unknown): string | null {
+  if (!Array.isArray(items) || items.length < MIN_ALBUMS || items.length > MAX_ALBUMS) {
+    return `Pick between ${MIN_ALBUMS} and ${MAX_ALBUMS} albums.`;
+  }
+  const seen = new Set<string>();
+  for (const it of items as Record<string, unknown>[]) {
+    let key: string;
+    if (it && typeof it === 'object' && 'id' in it) {
+      if (!Number.isSafeInteger(it.id) || (it.id as number) <= 0) return 'Album ids must be positive integers.';
+      key = `id:${it.id}`;
+    } else if (it && typeof it === 'object' && it.custom && typeof it.custom === 'object') {
+      const c = it.custom as Record<string, unknown>;
+      if (typeof c.artist !== 'string' || typeof c.title !== 'string') return 'Custom albums need an artist and a title.';
+      const a = c.artist.trim(), t = c.title.trim();
+      if (!a || !t || a.length > 200 || t.length > 200) return 'Custom albums need an artist and a title (up to 200 characters).';
+      key = `custom:${matchKey(a, t)}`;
+    } else {
+      return 'Each item must be an album id or a custom album.';
+    }
+    if (seen.has(key)) return 'The same album is on the list twice.';
+    seen.add(key);
+  }
   return null;
+}
+
+/** Legacy payload: exactly-10 album ids. Kept so an old cached page can still save. */
+export function validateAlbumIds(ids: unknown): string | null {
+  if (!Array.isArray(ids)) return 'album_ids must be an array';
+  return validateItems(ids.map((id) => ({ id })));
 }

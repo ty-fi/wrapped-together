@@ -1,8 +1,11 @@
 <script lang="ts">
+  import { setBackdrop } from '../lib/backdrop.svelte';
+  import { CHAMONIX, CHAMONIX_LIST, hash } from '../lib/palette';
   import { supabase, LIST_YEAR } from '../lib/supabase';
   import { rememberInvite, session } from '../lib/session.svelte';
   import EmailForm from '../lib/EmailForm.svelte';
   import Cover from '../lib/Cover.svelte';
+  import { coverSeed } from '../lib/customCover';
 
   let { code }: { code: string } = $props();
 
@@ -22,6 +25,15 @@
       rememberInvite(c);
     });
   });
+
+  $effect(() => {
+    setBackdrop({
+      base: preview?.artwork_base ?? null,
+      seed: preview?.title ? coverSeed({ artist: preview.artist ?? '', title: preview.title }) : '',
+      ink: CHAMONIX.red,
+    });
+  });
+
 </script>
 
 <main class="invite">
@@ -37,7 +49,7 @@
     <section class="lead">
       {#if preview.artwork_base}
         <figure class="hero">
-          <Cover base={preview.artwork_base} px={1000} develop alt={`${preview.title} by ${preview.artist}`} />
+          <Cover base={preview.artwork_base} seed={coverSeed({ artist: preview.artist ?? '', title: preview.title ?? '' })} px={1000} develop alt={`${preview.title} by ${preview.artist}`} />
           <figcaption>
             <span class="num">1</span>
             <span>@{preview.handle}'s #1: <strong>{preview.title}</strong>, {preview.artist}</span>
@@ -46,7 +58,7 @@
       {/if}
       <div class="copy">
         <h1>@{preview.handle} invited you.</h1>
-        <p class="sub">Post your ten favorite albums of {LIST_YEAR}. They go into one chart with everyone else's, and you get a poster to share.</p>
+        <p class="sub">Post your favorite albums of {LIST_YEAR}, five to ten of them. Everyone's lists get wrapped together into one chart, and you get a poster to share.</p>
         {#if session.profile}
           <p class="sub">You're already in as @{session.profile.handle}. <a href="/me">Go to your list</a>.</p>
         {:else}

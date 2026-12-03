@@ -1,5 +1,10 @@
 <script lang="ts">
+  import { setBackdrop } from '../lib/backdrop.svelte';
+  import { CHAMONIX, CHAMONIX_LIST, hash } from '../lib/palette';
   // Static page; no props.
+
+  $effect(() => setBackdrop({ ink: CHAMONIX.red }));
+
 </script>
 
 <main class="nf">

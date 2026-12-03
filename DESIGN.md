@@ -49,6 +49,14 @@ Colour strategy: **Committed.** Olive fields carry 40–60% of every screen. Alb
 - Browser-default surfaces get themed too: `::selection` (saddle at 35%), `caret-color: var(--saddle)`, scrollbars (loden-600 thumb on loden-900), and `:focus-visible` as a 2px saddle outline with 3px offset.
 - The site is dark only. Light mode is a non-goal for v1, because the scene decides the theme.
 
+### 3.1 Chamonix accents (2026-12-03)
+
+Six accents from the Chamonix palette in [NatParksPalettes](https://github.com/kevinsblake/NatParksPalettes): `--cham-blue #008FF8`, `--cham-olive #B6AA0D`, `--cham-sand #E2C2A2`, `--cham-red #E23B0E`, `--cham-yellow #F2C621`, `--cham-teal #196689`. They're used as inks, never as large fills behind text: the dither background (one per page), graph edges (invites blue, taste red), and the generated covers for custom albums.
+
+### 3.2 Dither field (2026-12-03)
+
+After the triangle-shows.net poster ripple: each page's featured cover (or, without one, a record's grooves) becomes tone, is contrast-stretched (gain 2.2), and is ordered-dithered against an 8×8 Bayer matrix into 2px pins on a 4px grid, in that page's Chamonix ink at 32% opacity. Fixed behind everything (`DitherField.svelte`, `lib/dither.ts`).
+
 ## 4. Signature motifs
 
 ### 4.1 Mosaic: zoomed, pixelated cover art

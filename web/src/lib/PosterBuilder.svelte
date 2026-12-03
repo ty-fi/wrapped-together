@@ -26,7 +26,7 @@
       (c) => {
         canvas = c;
         c.setAttribute('role', 'img');
-        c.setAttribute('aria-label', `Poster of @${member.handle}'s top ten`);
+        c.setAttribute('aria-label', `Poster of @${member.handle}'s ${LIST_YEAR}, wrapped`);
         preview?.replaceChildren(c);
         status = 'ready';
       },
@@ -52,7 +52,7 @@
     }
   }
 
-  const fileName = () => `top-ten-${LIST_YEAR}-${member.handle}-${format}.png`;
+  const fileName = () => `wrapped-together-${LIST_YEAR}-${member.handle}-${format}.png`;
 
   async function exportBlob() {
     const blob = await toBlob(canvas!);
@@ -67,7 +67,7 @@
     const blob = await exportBlob();
     const file = new File([blob], fileName(), { type: 'image/png' });
     try {
-      await navigator.share({ files: [file], title: `My top ten of ${LIST_YEAR}` });
+      await navigator.share({ files: [file], title: `My ${LIST_YEAR}, wrapped` });
     } catch (e) {
       if ((e as Error).name !== 'AbortError') message = "Sharing didn't work here. Use Download instead.";
     }

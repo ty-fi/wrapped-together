@@ -2,10 +2,10 @@
 // and the albums they reference. Cached for the session; call refreshWorld() after saves.
 import { supabase, LIST_YEAR } from './supabase';
 import type { Lch } from './colors';
-import type { Item } from './ranking';
+import type { Item, WxycArtist } from './ranking';
 
 export type Member = { id: string; handle: string; referred_by: string | null; created_at: string };
-export type Album = { id: number; title: string; artist: string; artwork_base: string; release_date: string | null; colors: Lch[] | null; apple_url: string | null };
+export type Album = { id: number; title: string; artist: string; artwork_base: string | null; release_date: string | null; colors: Lch[] | null; apple_url: string | null; source: 'apple' | 'custom' };
 
 export type World = {
   members: Member[];
@@ -14,6 +14,8 @@ export type World = {
   items: Item[];
   albums: Map<number, Album>;
   listsByUser: Map<string, number[]>; // album ids in rank order
+  /** WXYC semantic-index data by artist key (lower-cased artist name). */
+  wxyc: Map<string, WxycArtist>;
 };
 
 const PAGE = 1000; // Supabase's default max rows per request
@@ -33,17 +35,20 @@ let cached: Promise<World> | null = null;
 
 export function loadWorld(): Promise<World> {
   cached ??= (async () => {
-    const [members, rows] = await Promise.all([
+    const [members, rows, wxycRows] = await Promise.all([
       paged<Member>((f, t) => supabase.from('profiles').select('id, handle, referred_by, created_at').order('created_at').range(f, t)),
       paged<Item & { albums: Album }>((f, t) =>
         supabase
           .from('list_items')
-          .select('user_id, rank, album_id, albums(id, title, artist, artwork_base, release_date, colors, apple_url)')
+          .select('user_id, rank, album_id, albums(id, title, artist, artwork_base, release_date, colors, apple_url, source)')
           .eq('year', LIST_YEAR)
           .order('user_id')
           .order('rank')
           .range(f, t),
       ),
+      paged<WxycArtist & { artist_key: string }>((f, t) =>
+        supabase.from('artist_wxyc').select('artist_key, wxyc_id, community, neighbors').range(f, t),
+      ).catch(() => []), // similarity is a bonus; the page works without it
     ]);
     const albums = new Map<number, Album>();
     const listsByUser = new Map<string, number[]>();
@@ -62,6 +67,7 @@ export function loadWorld(): Promise<World> {
       items,
       albums,
       listsByUser,
+      wxyc: new Map(wxycRows.map((r) => [r.artist_key, r])),
     };
   })();
   cached.catch(() => (cached = null));
