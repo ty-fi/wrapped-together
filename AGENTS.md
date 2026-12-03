@@ -34,7 +34,7 @@ This is how the auth URLs and the email template were set.
 ## External services
 
 - **iTunes:** search runs in the browser (CORS `*`). Lookups happen server-side in `save-list`. Don't trust client album data.
-- **MusicBrainz:** needs an identifying User-Agent and allows about 1 request per second per IP. Browsers can't set the User-Agent, so search goes through `search-musicbrainz`. Supabase's outbound IPs are shared, so occasional 503 "busy" answers are normal; both functions retry and back off. Don't add MusicBrainz calls in loops without spacing them.
+- **MusicBrainz:** needs an identifying User-Agent and allows about 1 request per second per IP. Browsers can't set the User-Agent, so search goes through a proxy: the Cloudflare Pages Function `web/functions/api/musicbrainz.ts` first (edge-cached), then the Supabase `search-musicbrainz` as a fallback. Both providers' outbound IPs are shared, so 503 "busy" answers are normal; everything retries and backs off. The Cloudflare function deploys with the web app (a push); keep its query and trimming in `_shared/musicbrainz.ts` so both proxies match. Don't add MusicBrainz calls in loops without spacing them.
 - **Cover Art Archive:** only sizes 250, 500 and 1200 (`artworkAt` snaps to them). Not every release group has a front cover.
 - **WXYC semantic index:** public API at explore.wxyc.org. Its PolyForm Noncommercial license is fine for this personal project; keep the credit (graph, footer, about page). Re-match everything with `node scripts/wxyc/backfill.ts > /tmp/w.sql && supabase db query --remote --yes -f /tmp/w.sql`.
 

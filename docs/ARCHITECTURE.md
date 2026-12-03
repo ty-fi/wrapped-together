@@ -144,7 +144,11 @@ Songs use iTunes track ids and MusicBrainz recordings (art from the recording's 
 6. Calls `replace_list_kind` (one transaction, rate-limited), then returns `{ kind, entries }` (plus `albums` for album lists).
 7. **After responding** (`EdgeRuntime.waitUntil`), looks up new or stale artists in WXYC (§7.2).
 
-### `search-musicbrainz`
+### MusicBrainz search proxies: `/api/musicbrainz` (Cloudflare) and `search-musicbrainz` (Supabase)
+
+The browser calls the site's own Pages Function, `web/functions/api/musicbrainz.ts`, first. It uses the same query and trimming (`_shared/musicbrainz.ts#buildQuery`, `shapeSearch`), retries a 503 twice (1.1s, 2.2s), and caches each answer at Cloudflare's edge for 10 minutes for every visitor. If it still answers busy, the browser tries the Supabase function once; its outbound addresses differ. In a 16-search test on 2026-12-03, Cloudflare returned results for 15 and Supabase for 13; half of Cloudflare's searches needed a retry, so its addresses are busy too. The fallback and the shared cache do most of the work. The Vite dev server can't run Pages Functions, so dev uses the Supabase function directly.
+
+#### `search-musicbrainz` (Supabase)
 
 `GET ?q=…&type=release-group|recording|artist`. A proxy, because MusicBrainz throttles anonymous browser requests (503 "busy").
 
