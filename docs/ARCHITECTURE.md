@@ -20,7 +20,7 @@ As built (December 2026). Operating notes and gotchas live in [AGENTS.md](../AGE
                     │ Edge Functions:                         │
                     │   save-list ──► iTunes lookup,          │
                     │                 MusicBrainz, WXYC       │
-                    │   search-musicbrainz ──► MusicBrainz    │
+                    │                                         │
                     │ Storage: posters (public bucket)        │
                     └─────────────────────────────────────────┘
 ```
@@ -128,7 +128,7 @@ The client mirrors these in `lib/ranking.ts`, and tests use the same fixtures as
 
 ## 4. Edge Functions (`supabase/functions/`)
 
-Both run with `verify_jwt = false` (set in `config.toml`). `save-list` checks the caller itself with `auth.getUser`, which works with Supabase's newer signing keys.
+`save-list` runs with `verify_jwt = false` (set in `config.toml`) and checks the caller itself with `auth.getUser`, which works with Supabase's newer signing keys.
 
 ### `save-list`
 
@@ -144,18 +144,16 @@ Songs use iTunes track ids and MusicBrainz recordings (art from the recording's 
 6. Calls `replace_list_kind` (one transaction, rate-limited), then returns `{ kind, entries }` (plus `albums` for album lists).
 7. **After responding** (`EdgeRuntime.waitUntil`), looks up new or stale artists in WXYC (§7.2).
 
-### MusicBrainz search proxies: `/api/musicbrainz` (Cloudflare) and `search-musicbrainz` (Supabase)
+### MusicBrainz search proxy: `/api/musicbrainz` (Cloudflare Pages Function)
 
-The browser calls the site's own Pages Function, `web/functions/api/musicbrainz.ts`, first. It uses the same query and trimming (`_shared/musicbrainz.ts#buildQuery`, `shapeSearch`), retries a 503 twice (1.1s, 2.2s), and caches each answer at Cloudflare's edge for 10 minutes for every visitor. If it still answers busy, the browser tries the Supabase function once; its outbound addresses differ. In a 16-search test on 2026-12-03, Cloudflare returned results for 15 and Supabase for 13; half of Cloudflare's searches needed a retry, so its addresses are busy too. The fallback and the shared cache do most of the work. The Vite dev server can't run Pages Functions, so dev uses the Supabase function directly.
+`GET /api/musicbrainz?q=…&type=release-group|recording|artist`, in `web/functions/api/musicbrainz.ts`. A proxy, because MusicBrainz throttles anonymous browser requests and browsers can't set its required User-Agent.
 
-#### `search-musicbrainz` (Supabase)
-
-`GET ?q=…&type=release-group|recording|artist`. A proxy, because MusicBrainz throttles anonymous browser requests (503 "busy").
-
-- **Query:** for albums `(artist:"q"^4 OR releasegroup:"q"^2 OR (q)) AND primarytype:(album OR ep)`; songs and artists have their own boosts (`buildQuery`), with search-syntax characters stripped from input (`_shared/musicbrainz.ts#buildQuery`).
-- **Filtering:** compilations, live albums, remixes, DJ mixes and demos are removed, as are results scoring under 50.
-- **Caching and retries:** results are cached for 10 minutes in memory and retried once on 503.
-- **Limit:** Supabase's outbound IPs are shared, so occasional "busy" answers still happen. The client then shows Apple's results alone.
+- **Query:** for albums `(artist:"q"^4 OR releasegroup:"q"^2 OR (q)) AND primarytype:(album OR ep)`; songs and artists have their own boosts (`_shared/musicbrainz.ts#buildQuery`). Search-syntax characters are stripped.
+- **Trimming** (`shapeSearch`): compilations, live albums, remixes, DJ mixes and demos are removed, as are results scoring under 50 (60 for artists).
+- **Retries and cache:** a 503 "busy" is retried twice (1.1s, 2.2s). Answers are cached at Cloudflare's edge for 10 minutes, shared by every visitor (`X-Cache: hit`).
+- **Limit:** Cloudflare's outbound addresses are shared, so "busy" still happens (in a 16-search test on 2026-12-03, 15 got results, half after a retry). The client then shows Apple's results alone.
+- **History:** this used to be a Supabase function (`search-musicbrainz`). Its in-memory cache lived in one short-lived instance, so repeat searches rarely hit it; it was removed on 2026-12-03.
+- **Dev:** Vite can't run Pages Functions, so `vite.config.ts` forwards `/api` to the live site.
 
 ## 5. Sign-in, invites, identity
 
@@ -179,7 +177,7 @@ friend opens /i/K7Q2MX9A  → invite_preview: "@sam invited you" + Sam's #1
 The editor (`/me`) has a tab per kind; `AlbumSearch` takes a `kind`. Song results are re-ranked (`rankSongs`) so the named artist comes first and karaoke, tribute and cover versions sink. Drafts are kept per kind in localStorage.
 
 - **Apple** (browser → iTunes Search, CORS allowed): 250ms debounce, aborted on new input, cached per term. Singles are filtered out. Editions are grouped by artist plus normalised title. List-year releases sort first.
-- **MusicBrainz** (browser → `search-musicbrainz`): 700ms debounce. Results Apple already has (same artist and normalised title) are dropped; up to 8 extras are appended, tagged.
+- **MusicBrainz** (browser → `/api/musicbrainz`): 700ms debounce. Results Apple already has (same artist and normalised title) are dropped; up to 8 extras are appended, tagged.
 - **Added by a member** (browser → PostgREST, `lib/shared-search.ts`): 400ms debounce. Hand-added and MusicBrainz entries (`source` custom or musicbrainz) already on someone's list (`list_items!inner`), matched with `ilike` per word on title or artist (name for artists); filter syntax characters are stripped (`filterWords`). Up to 5, placed after Apple and before MusicBrainz, which drops results they already cover (same artist and title, or same MBID). Picking one keeps its real negative id, so `save-list` takes it as `{ id }` and no duplicate is made. Failures are silent.
 - **Hand-added:** "Can't find it? Add it yourself" (artist and album, up to 200 characters each).
 - **Picks** carry their source until they're saved: Apple ids, MusicBrainz MBIDs with a temporary id, custom albums with a temporary id. After a save, the server's albums (real ids) replace the draft.
@@ -256,7 +254,7 @@ On any failure they return the plain page. Every other route uses the static `og
 │  └─ wrangler.toml        Pages project config
 ├─ supabase/
 │  ├─ migrations/          schema history (never edit an applied one)
-│  ├─ functions/           save-list, search-musicbrainz, _shared (itunes, musicbrainz, wxyc)
+│  ├─ functions/           save-list, _shared (itunes, musicbrainz, wxyc)
 │  ├─ templates/sign-in.html
 │  ├─ tests/core.test.sql  pgTAP
 │  ├─ seed.sql             local dev seed: 8 members with real albums

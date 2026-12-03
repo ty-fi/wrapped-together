@@ -104,20 +104,9 @@ export async function searchMusicBrainz(term: string, signal?: AbortSignal, kind
   const hit = mbCache.get(cacheKey);
   if (hit) return hit;
   const type = kind === 'songs' ? 'recording' : kind === 'artists' ? 'artist' : 'release-group';
-  // Through a proxy: MusicBrainz throttles anonymous browser requests (about one a
-  // second per address) and answers "busy" when the shared address is over it.
-  // First the site's own Cloudflare function (/api/musicbrainz: edge-cached for every
-  // visitor, two retries); if that's busy, the Supabase function, whose outbound
-  // addresses are different. The Vite dev server can't run Pages Functions, so dev
-  // goes straight to Supabase.
-  const qs = `type=${type}&q=${encodeURIComponent(q)}`;
-  const viaSupabase = () =>
-    fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/search-musicbrainz?${qs}`, {
-      signal,
-      headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY },
-    });
-  let res = import.meta.env.DEV ? await viaSupabase() : await fetch(`/api/musicbrainz?${qs}`, { signal });
-  if (!res.ok && !import.meta.env.DEV) res = await viaSupabase();
+  // Through the site's own proxy (web/functions/api/musicbrainz.ts): MusicBrainz
+  // throttles anonymous browser requests. In dev, Vite forwards /api to the live site.
+  const res = await fetch(`/api/musicbrainz?type=${type}&q=${encodeURIComponent(q)}`, { signal });
   if (!res.ok) throw new Error(`musicbrainz search ${res.status}`);
   type Row = { mbid: string; title?: string; name?: string; artist?: string; note?: string | null; date?: string | null; rg?: string | null };
   const rows = (await res.json()) as Row[];

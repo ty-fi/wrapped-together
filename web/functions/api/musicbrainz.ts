@@ -1,8 +1,9 @@
 // GET /api/musicbrainz?q=…&type=release-group|recording|artist
-// MusicBrainz search, proxied from Cloudflare so requests carry an identifying
-// User-Agent. Replaces the Supabase function of the same job: Supabase's shared
-// outbound addresses often hit MusicBrainz's 1 request/second/IP limit ("busy").
-// Results are cached at the edge for ten minutes, shared by every visitor.
+// MusicBrainz search, proxied so requests carry an identifying User-Agent
+// (browsers can't set one, and MusicBrainz throttles anonymous requests). Its
+// limit is about 1 request/second per address and Cloudflare's addresses are
+// shared, so "busy" (503) answers are retried twice. Results are cached at the
+// edge for ten minutes, shared by every visitor.
 import { MB_API, buildQuery, shapeSearch, type MbSearchType } from '../../../supabase/functions/_shared/musicbrainz';
 
 const UA = 'WrappedTogether/1.0 ( https://wrapped-together.pages.dev )';

@@ -15,7 +15,7 @@ An invite-only site where friends name their top albums of the year: five, up to
 ## Stack
 
 - **Web:** Vite, Svelte 5 and TypeScript in `web/`, on Cloudflare Pages, with two Pages Functions for link previews.
-- **Backend:** Supabase: Postgres with row-level security, email magic-link auth sent through Resend, two Edge Functions (`save-list`, `search-musicbrainz`), and Storage for posters.
+- **Backend:** Supabase: Postgres with row-level security, email magic-link auth sent through Resend, one Edge Function (`save-list`), and Storage for posters.
 - **Album data:** Apple Music (iTunes Search and Lookup), MusicBrainz with the Cover Art Archive, and hand-added albums.
 - **Taste data:** shared albums, plus related artists from the [WXYC semantic index](https://github.com/WXYC/semantic-index).
 - **Colors:** [NatParksPalettes](https://github.com/kevinsblake/NatParksPalettes).
@@ -26,7 +26,7 @@ An invite-only site where friends name their top albums of the year: five, up to
 # Database (repo root; needs Docker)
 supabase start                 # local Postgres, Auth, Storage, Mailpit
 supabase db reset              # migrations + the 8-member dev seed
-supabase functions serve       # save-list and search-musicbrainz on :54321
+supabase functions serve       # save-list on :54321
 supabase test db               # pgTAP tests
 
 # Web

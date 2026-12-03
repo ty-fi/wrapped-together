@@ -439,7 +439,3 @@ content_path = "./supabase/templates/sign-in.html"
 [auth.email.template.magic_link]
 subject = "Your Wrapped Together sign-in link"
 content_path = "./supabase/templates/sign-in.html"
-
-# Public search proxy: no sign-in needed to search.
-[functions.search-musicbrainz]
-verify_jwt = false
