@@ -3,6 +3,7 @@
   import { renderPoster, toBlob, type PosterAlbum, type PosterFormat } from './poster';
   import { inviteUrl, session } from './session.svelte';
   import { supabase, LIST_YEAR } from './supabase';
+  import { theme } from './theme.svelte';
 
   let { member, albums }: { member: { id: string; handle: string }; albums: PosterAlbum[] } = $props();
 
@@ -22,6 +23,7 @@
     const list = albums;
     if (list.length < 10) return;
     status = 'rendering';
+    void theme.id; // the #1's ink follows the palette
     renderPoster(f, member.handle, LIST_YEAR, list, url).then(
       (c) => {
         canvas = c;

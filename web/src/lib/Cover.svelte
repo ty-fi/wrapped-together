@@ -7,8 +7,9 @@
   // Custom albums (no artwork) are always dithered, from a seeded picture.
   import { artworkAt } from '../../../supabase/functions/_shared/itunes';
   import { drawDitherTile } from './customCover';
+  import { inkFor } from './theme.svelte';
   import type { Fit } from './dither';
-  import { loadImage, prefersReducedMotion } from './mosaic';
+  import { loadImage, pixelate, PIXEL_STEP_MS, PIXEL_STEPS, prefersReducedMotion } from './mosaic';
 
   let {
     base,
@@ -62,18 +63,36 @@
     return () => ro.disconnect();
   });
 
+  // Pixel steps play once per cover, as it loads; resizes and palette changes redraw quietly.
+  let pixelated = false;
+
   $effect(() => {
     if (!dithered || !canvas || !width) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const cells = Math.min(140, Math.max(14, Math.round(width / (width > 240 ? 5 : 3))));
+    const tileInk = ink ?? inkFor(seedKey); // read here so palette changes redraw
     const target = canvas;
     const run = { cancelled: false };
     target.width = target.height = Math.round(width * dpr);
     const draw = (img: HTMLImageElement | null) => {
-      if (!run.cancelled) drawDitherTile(target, img, seedKey, { cells, ink, fit: crop });
+      if (!run.cancelled) drawDitherTile(target, img, seedKey, { cells, ink: tileInk, fit: crop });
     };
     if (!base) draw(null);
-    else loadImage(artworkAt(base, Math.min(px, 300))).then(draw, () => draw(null));
+    else
+      loadImage(artworkAt(base, Math.min(px, 300))).then(
+        async (img) => {
+          if (!pixelated && !prefersReducedMotion()) {
+            pixelated = true;
+            for (const grid of PIXEL_STEPS) {
+              if (run.cancelled) return;
+              pixelate(target, img, grid, crop);
+              await new Promise((r) => setTimeout(r, PIXEL_STEP_MS));
+            }
+          }
+          draw(img);
+        },
+        () => draw(null),
+      );
     return () => (run.cancelled = true);
   });
 
@@ -83,7 +102,8 @@
     developed = false;
     if (!develop || !src) return;
     const run = { cancelled: false };
-    const delay = prefersReducedMotion() ? 0 : 350;
+    // After the pixel steps (3 × 110ms) and a beat of dither.
+    const delay = prefersReducedMotion() ? 0 : 750;
     loadImage(src).then(
       () => setTimeout(() => !run.cancelled && (developed = true), delay),
       () => (failed = true),

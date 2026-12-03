@@ -1,6 +1,6 @@
 <script lang="ts">
   import { setBackdrop } from '../lib/backdrop.svelte';
-  import { CHAMONIX, CHAMONIX_LIST, hash } from '../lib/palette';
+  import { role, theme } from '../lib/theme.svelte';
   import { onMount, untrack } from 'svelte';
   import { artworkAt } from '../../../supabase/functions/_shared/itunes';
   import Cover from '../lib/Cover.svelte';
@@ -98,19 +98,21 @@
   });
 
   // Tiles: each member's #1 as a 6×6 mosaic.
+  // Tiles depend on the palette (their ink), so the cache is keyed by it.
   const tiles = new Map<string, HTMLCanvasElement | null>();
   async function tileFor(uid: string): Promise<HTMLCanvasElement | null> {
-    if (tiles.has(uid)) return tiles.get(uid)!;
+    const key = `${theme.id}|${uid}`;
+    if (tiles.has(key)) return tiles.get(key)!;
     const first = world?.listsByUser.get(uid)?.[0];
     const album = first ? world?.albums.get(first) : null;
-    if (!album) return tiles.set(uid, null), null;
+    if (!album) return tiles.set(key, null), null;
     try {
       const img = album.artwork_base ? await loadImage(artworkAt(album.artwork_base, 100)) : null;
       const c = ditherTile(img, coverSeed(album), 48, 12);
-      tiles.set(uid, c);
+      tiles.set(key, c);
       return c;
     } catch {
-      tiles.set(uid, null);
+      tiles.set(key, null);
       return null;
     }
   }
@@ -141,6 +143,7 @@
     ];
     view.showTaste = via === 'taste';
     view.layout = layout;
+    void theme.id; // repaint nodes and links when the palette changes
     view.setData(nodes, links, center.id);
     view.setRadius(radius);
     Promise.all(nodes.map(async (nd) => (nd.tile = await tileFor(nd.id)))).then(() => view?.draw());
@@ -150,7 +153,7 @@
     view?.setRadius(radius);
   });
 
-  $effect(() => setBackdrop({ ink: CHAMONIX.teal }));
+  $effect(() => setBackdrop({ ink: role('graph') }));
 
 </script>
 

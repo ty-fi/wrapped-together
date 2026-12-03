@@ -16,16 +16,10 @@
   --saddle-ink: oklch(0.22 0.040 62);
   --brick: oklch(0.62 0.140 33);
 
-  /* Chamonix (NatParksPalettes, github.com/kevinsblake/NatParksPalettes) */
-  --cham-blue: #008ff8;
-  --cham-olive: #b6aa0d;
-  --cham-sand: #e2c2a2;
-  --cham-red: #e23b0e;
-  --cham-yellow: #f2c621;
-  --cham-teal: #196689;
-
-  --edge-invite: var(--cham-blue);
-  --edge-taste: var(--cham-red);
+  /* Palette roles: set at runtime from the active NatParksPalettes palette
+     (lib/theme.svelte.ts). These are Chamonix, the default. */
+  --edge-invite: #008ff8;
+  --edge-taste: #e23b0e;
 
   /* Type */
   --font-display: 'Redaction', 'Times New Roman', serif;

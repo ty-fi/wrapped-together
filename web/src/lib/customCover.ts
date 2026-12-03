@@ -1,16 +1,14 @@
 // Covers as dither: every album can be drawn as a two-tone dithered tile in a
 // Chamonix ink. Albums with artwork dither their cover; custom albums (no artwork)
 // dither a seeded soft picture, so they look like a sibling of the real ones.
-import { CHAMONIX, hash } from './palette';
 import { levels, paintPins, seededTone, toneOf, type Fit } from './dither';
 import { oklchToHex } from './colors';
 import type { CoverSource } from './mosaic';
 
 export const coverSeed = (a: { artist: string; title: string }) => `${a.artist.toLowerCase()}|${a.title.toLowerCase()}`;
 
-// Light enough to read as pins on the dark ground (teal is too dark for that).
-const INKS = [CHAMONIX.sand, CHAMONIX.yellow, CHAMONIX.blue, CHAMONIX.red, CHAMONIX.olive];
-export const inkFor = (seed: string) => INKS[hash(seed) % INKS.length]!;
+import { inkFor } from './theme.svelte';
+export { inkFor };
 export const PAPER = oklchToHex({ l: 0.25, c: 0.03, h: 118 });
 
 /**

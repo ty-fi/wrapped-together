@@ -1,6 +1,8 @@
 <script lang="ts">
   import { supabase } from './supabase';
   import { session } from './session.svelte';
+  import { PALETTES } from './palette';
+  import { setPalette, theme } from './theme.svelte';
 
   let open = $state(false);
   let body = $state('');
@@ -35,8 +37,16 @@
     it's in beta: <a href="/about">how it works</a>, <a href="/beta">what to try</a>, or
     {#if !open}<button class="link" type="button" onclick={() => ((open = true), (status = 'idle'))}>tell us something's off</button>{:else}tell us something's off{/if}.
   </p>
+  <div class="palettes" role="radiogroup" aria-label="Color palette">
+    <span>colors from <a href="https://github.com/kevinsblake/NatParksPalettes" target="_blank" rel="noopener">natparkspalettes</a>:</span>
+    {#each PALETTES as p (p.id)}
+      <button type="button" role="radio" aria-checked={theme.id === p.id} title={p.park} onclick={() => setPalette(p.id)}>
+        <span class="swatch" aria-hidden="true">{#each p.colors as c (c)}<i style:background={c}></i>{/each}</span>
+        {p.label.toLowerCase()}
+      </button>
+    {/each}
+  </div>
   <p>
-    colors from <a href="https://github.com/kevinsblake/NatParksPalettes" target="_blank" rel="noopener">natparkspalettes</a>.
     related artists from the <a href="https://github.com/WXYC/semantic-index" target="_blank" rel="noopener">wxyc semantic index</a>.
   </p>
 
@@ -78,6 +88,16 @@
   .site-credit a, .link { color: var(--saddle); text-decoration: none; }
   .site-credit a:hover, .link:hover { color: oklch(0.78 0.11 62); text-decoration: underline; text-underline-offset: 0.2em; }
   .link { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+  .palettes { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--s-1) var(--s-3); }
+  .palettes button {
+    display: inline-flex; align-items: center; gap: var(--s-2);
+    background: none; border: 1px solid transparent; border-radius: 999px;
+    padding: var(--s-1) var(--s-2); cursor: pointer; font: inherit; color: var(--sage-400);
+  }
+  .palettes button:hover { color: var(--sage-200); }
+  .palettes button[aria-checked='true'] { color: var(--sage-200); border-color: var(--loden-600); }
+  .swatch { display: inline-flex; }
+  .swatch i { width: 6px; height: 12px; display: block; }
   form {
     display: grid; gap: var(--s-2); width: min(100%, 36rem); margin-top: var(--s-4);
     background: var(--loden-900); padding: var(--s-4); border-radius: var(--radius-sheet);

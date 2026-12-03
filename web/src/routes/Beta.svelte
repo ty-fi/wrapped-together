@@ -1,7 +1,7 @@
 <script lang="ts">
   import { setBackdrop } from '../lib/backdrop.svelte';
-  import { CHAMONIX } from '../lib/palette';
-  $effect(() => setBackdrop({ ink: CHAMONIX.yellow }));
+  import { role } from '../lib/theme.svelte';
+  $effect(() => setBackdrop({ ink: role('beta') }));
 </script>
 
 <main class="beta">

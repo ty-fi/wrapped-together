@@ -1,6 +1,6 @@
 <script lang="ts">
   import { setBackdrop } from '../lib/backdrop.svelte';
-  import { CHAMONIX, CHAMONIX_LIST, hash } from '../lib/palette';
+  import { role } from '../lib/theme.svelte';
   import { coverSeed } from '../lib/customCover';
   import { session, signOut } from '../lib/session.svelte';
   import { draft, add, customPick, filled, isDirty, loadDraft, persist, save, MIN_ALBUMS, SLOTS, type Pick } from '../lib/draft.svelte';
@@ -59,7 +59,7 @@
 
   $effect(() => {
     const one = draft.slots.find((s) => !!s);
-    setBackdrop({ base: one?.artwork_base ?? null, seed: one ? coverSeed(one) : '', ink: CHAMONIX.sand });
+    setBackdrop({ base: one?.artwork_base ?? null, seed: one ? coverSeed(one) : '', ink: role('me') });
   });
 
 </script>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { setBackdrop } from '../lib/backdrop.svelte';
-  import { CHAMONIX, CHAMONIX_LIST, hash } from '../lib/palette';
+  import { role } from '../lib/theme.svelte';
   import Cover from '../lib/Cover.svelte';
   import { coverSeed } from '../lib/customCover';
   import { rankAlbums } from '../lib/ranking';
@@ -26,7 +26,7 @@
   // Background: the chart's #1, dithered in Chamonix yellow.
   $effect(() => {
     const first = top[0] && world?.albums.get(top[0].album_id);
-    setBackdrop({ base: first?.artwork_base ?? null, seed: first ? coverSeed(first) : '', ink: CHAMONIX.yellow });
+    setBackdrop({ base: first?.artwork_base ?? null, seed: first ? coverSeed(first) : '', ink: role('home') });
   });
 
 </script>

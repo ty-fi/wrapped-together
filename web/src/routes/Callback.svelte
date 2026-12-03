@@ -1,6 +1,6 @@
 <script lang="ts">
   import { setBackdrop } from '../lib/backdrop.svelte';
-  import { CHAMONIX, CHAMONIX_LIST, hash } from '../lib/palette';
+  import { role } from '../lib/theme.svelte';
   import { session } from '../lib/session.svelte';
   import { navigate } from '../lib/router.svelte';
   import ClaimHandle from '../lib/ClaimHandle.svelte';
@@ -13,7 +13,7 @@
     if (session.ready && session.profile) navigate('/me', { replace: true });
   });
 
-  $effect(() => setBackdrop({ ink: CHAMONIX.olive }));
+  $effect(() => setBackdrop({ ink: role('callback') }));
 
 </script>
 

@@ -49,9 +49,13 @@ Colour strategy: **Committed.** Olive fields carry 40–60% of every screen. Alb
 - Browser-default surfaces get themed too: `::selection` (saddle at 35%), `caret-color: var(--saddle)`, scrollbars (loden-600 thumb on loden-900), and `:focus-visible` as a 2px saddle outline with 3px offset.
 - The site is dark only. Light mode is a non-goal for v1, because the scene decides the theme.
 
-### 3.1 Chamonix accents (2026-12-03)
+### 3.1 NatParksPalettes accents (2026-12-03)
 
-Six accents from the Chamonix palette in [NatParksPalettes](https://github.com/kevinsblake/NatParksPalettes): `--cham-blue #008FF8`, `--cham-olive #B6AA0D`, `--cham-sand #E2C2A2`, `--cham-red #E23B0E`, `--cham-yellow #F2C621`, `--cham-teal #196689`. They're used as inks, never as large fills behind text: the dither background (one per page), graph edges (invites blue, taste red), and the generated covers for custom albums.
+Accents come from [NatParksPalettes](https://github.com/kevinsblake/NatParksPalettes), switchable from the footer: **Chamonix** (default), **Acadia**, **Olympic**, **Arches**. The choice is remembered per browser; `?palette=<id>` overrides it, so a link can show someone a palette. Registry: `web/src/lib/palette.ts`; active palette: `web/src/lib/theme.svelte.ts`.
+
+- **Roles** are hand-picked per palette: the background ink for each page (home, chart, invite, me, graph, about, beta…) and the graph's invite and taste link colours.
+- **Inks** (dither pins, covers, posters) are picked automatically: the palette's colours with OKLab lightness ≥ 0.58, so nothing too dark to read on the loden ground (Chamonix teal, Acadia navy, Olympic forest, Arches deep blue are left out).
+- The olive base, sage text and saddle accent don't change with the palette.
 
 ### 3.2 Dither field (2026-12-03)
 
@@ -70,6 +74,8 @@ Covers are shown as two-tone ordered dithers instead of pixel mosaics: the cover
 - **Custom albums:** a seeded soft picture, dithered the same way, so they sit naturally beside real covers.
 
 The pixel-font title animation (Redaction 100 → 20 → regular) and those font cuts were removed with it.
+
+**Pixel load (kept from the mosaic):** while a cover loads it steps through 6 → 12 → 24-cell full-colour pixel mosaics (110ms each), then settles into the dither, or the photo where one develops in. Once per cover, not on hover; skipped with reduced motion.
 
 ### 4.2 Dye: gradients from the covers
 

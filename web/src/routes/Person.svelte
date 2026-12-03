@@ -1,6 +1,6 @@
 <script lang="ts">
   import { setBackdrop } from '../lib/backdrop.svelte';
-  import { CHAMONIX, CHAMONIX_LIST, hash } from '../lib/palette';
+  import { inkFor } from '../lib/theme.svelte';
   import Cover from '../lib/Cover.svelte';
   import { coverSeed } from '../lib/customCover';
   import { dyeGradient } from '../lib/colors';
@@ -46,7 +46,7 @@
   // Background: this person's #1, in a Chamonix colour that's theirs.
   $effect(() => {
     const one = list[0];
-    setBackdrop({ base: one?.artwork_base ?? null, seed: one ? coverSeed(one) : '', ink: CHAMONIX_LIST[hash(handle) % CHAMONIX_LIST.length] });
+    setBackdrop({ base: one?.artwork_base ?? null, seed: one ? coverSeed(one) : '', ink: inkFor(handle) });
   });
 
 </script>

@@ -1,9 +1,9 @@
 <script lang="ts">
   import { setBackdrop } from '../lib/backdrop.svelte';
-  import { CHAMONIX, CHAMONIX_LIST, hash } from '../lib/palette';
+  import { role } from '../lib/theme.svelte';
   // Static page; no props.
 
-  $effect(() => setBackdrop({ ink: CHAMONIX.red }));
+  $effect(() => setBackdrop({ ink: role('notfound') }));
 
 </script>
 

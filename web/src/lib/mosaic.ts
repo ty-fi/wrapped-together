@@ -64,3 +64,28 @@ export function hotQuadrant(img: CoverSource): { fx: number; fy: number } {
 export function prefersReducedMotion() {
   return typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
+
+/**
+ * Loading effect: `img` as a grid×grid pixel mosaic filling `target` (cover-fit,
+ * optional zoom), drawn with hard pixel edges.
+ */
+export function pixelate(target: HTMLCanvasElement, img: CoverSource, grid: number, fit: { zoom?: number; fx?: number; fy?: number } = {}) {
+  const small = document.createElement('canvas');
+  small.width = small.height = grid;
+  const sctx = small.getContext('2d')!;
+  const sw = img instanceof HTMLImageElement ? img.naturalWidth : img.width;
+  const sh = img instanceof HTMLImageElement ? img.naturalHeight : img.height;
+  const scale = Math.max(grid / sw, grid / sh) * Math.max(1, fit.zoom ?? 1);
+  const dw = sw * scale, dh = sh * scale;
+  const fx = fit.fx ?? 0.5, fy = fit.fy ?? 0.5;
+  sctx.imageSmoothingQuality = 'high';
+  sctx.drawImage(img, Math.min(0, Math.max(grid - dw, grid / 2 - fx * dw)), Math.min(0, Math.max(grid - dh, grid / 2 - fy * dh)), dw, dh);
+  const ctx = target.getContext('2d')!;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(small, 0, 0, target.width, target.height);
+  ctx.imageSmoothingEnabled = true;
+}
+
+export const PIXEL_STEPS = [6, 12, 24];
+export const PIXEL_STEP_MS = 110;

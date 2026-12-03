@@ -5,7 +5,6 @@ import { artworkAt } from '../../../supabase/functions/_shared/itunes';
 import { dye, oklchToHex, type Lch } from './colors';
 import { hotQuadrant, loadImage, type CoverSource } from './mosaic';
 import { coverSeed, ditherTile, drawDitherTile, inkFor } from './customCover';
-import { CHAMONIX_LIST, hash } from './palette';
 
 /** The #1 as a large dithered field, in the member's Chamonix ink. */
 function paintDitherField(ctx: CanvasRenderingContext2D, src: CoverSource | null, seed: string, ink: string, x: number, y: number, w: number, h: number, fit: { zoom: number; fx: number; fy: number }) {
@@ -104,7 +103,7 @@ export async function renderPoster(format: PosterFormat, handle: string, year: n
   );
   const one = covers[0]!;
   const focus = hotQuadrant(one);
-  const ink = CHAMONIX_LIST.filter((c) => c !== '#196689')[hash(handle) % 5] ?? inkFor(handle);
+  const ink = inkFor(handle);
 
   ctx.fillStyle = C.ground;
   ctx.fillRect(0, 0, W, H);

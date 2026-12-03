@@ -14,6 +14,7 @@ import {
 import { select } from 'd3-selection';
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
 import { oklchToHex } from './colors';
+import { role } from './theme.svelte';
 
 export type GNode = SimulationNodeDatum & { id: string; handle: string; tile: HTMLCanvasElement | null; dist: number };
 /** weight: overlap normalised to 0..1 (1 = the most similar pair in the group). */
@@ -262,7 +263,7 @@ export class GraphView {
       if (s.x == null || t.x == null) continue;
       const on = this.inCircle(s) && this.inCircle(t);
       ctx.globalAlpha = (on ? 1 : 0.25) * (l.kind === 'invite' ? 0.6 : 0.15 + 0.7 * l.weight);
-      ctx.strokeStyle = l.kind === 'invite' ? COL.invite : COL.taste;
+      ctx.strokeStyle = l.kind === 'invite' ? role('edgeInvite') : role('edgeTaste');
       ctx.lineWidth = (l.kind === 'invite' ? 1.25 : 0.75 + 2.5 * l.weight) / k;
       if (l.kind === 'invite') ctx.setLineDash([4 / k, 4 / k]);
       ctx.beginPath();
@@ -286,7 +287,7 @@ export class GraphView {
         ctx.fillRect(n.x - size / 2, n.y! - size / 2, size, size);
       }
       if (isCenter || n === this.hover || n === this.drag?.node) {
-        ctx.strokeStyle = COL.taste;
+        ctx.strokeStyle = role('edgeTaste');
         ctx.lineWidth = 2 / k;
         ctx.strokeRect(n.x - size / 2 - 3, n.y! - size / 2 - 3, size + 6, size + 6);
       }

@@ -1,10 +1,10 @@
 <script lang="ts">
   import { setBackdrop } from '../lib/backdrop.svelte';
-  import { CHAMONIX } from '../lib/palette';
+  import { role } from '../lib/theme.svelte';
   import { LIST_YEAR } from '../lib/supabase';
 
   const REPO = 'https://github.com/ty-fi/wrapped-together';
-  $effect(() => setBackdrop({ ink: CHAMONIX.teal }));
+  $effect(() => setBackdrop({ ink: role('about') }));
 </script>
 
 <main class="about">
@@ -41,7 +41,7 @@
   <section id="feedback">
     <h2>Feedback and code</h2>
     <p>This is in beta. The quickest way to report anything is "Something off? Tell us" at the bottom of every page; it needs no account. If you're on GitHub, you can also <a href={`${REPO}/issues/new?template=feedback.yml`}>open a quick feedback issue</a>.</p>
-    <p>The code is at <a href={REPO}>github.com/ty-fi/wrapped-together</a>. Colors are the Chamonix palette from <a href="https://github.com/kevinsblake/NatParksPalettes">NatParksPalettes</a>; album data and artwork come from Apple Music.</p>
+    <p>The code is at <a href={REPO}>github.com/ty-fi/wrapped-together</a>. Colors come from <a href="https://github.com/kevinsblake/NatParksPalettes">NatParksPalettes</a>: Chamonix by default, or Acadia, Olympic or Arches from the bottom of any page; album data and artwork come from Apple Music.</p>
   </section>
 </main>
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { setBackdrop } from '../lib/backdrop.svelte';
-  import { CHAMONIX, CHAMONIX_LIST, hash } from '../lib/palette';
+  import { role } from '../lib/theme.svelte';
   import { supabase, LIST_YEAR } from '../lib/supabase';
   import { rememberInvite, session } from '../lib/session.svelte';
   import EmailForm from '../lib/EmailForm.svelte';
@@ -30,7 +30,7 @@
     setBackdrop({
       base: preview?.artwork_base ?? null,
       seed: preview?.title ? coverSeed({ artist: preview.artist ?? '', title: preview.title }) : '',
-      ink: CHAMONIX.red,
+      ink: role('invite'),
     });
   });
 
