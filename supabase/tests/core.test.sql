@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(22);
+select plan(27);
 
 -- Start from empty tables (the local seed is present); all of this rolls back.
 truncate public.list_save_log, public.list_items, public.lists, public.invites, public.albums, public.app_settings, public.profiles cascade;
@@ -95,6 +95,14 @@ select is(
 select is(
   (select handle from public.invite_preview((select code from codes where owner_id = '00000000-0000-0000-0000-000000000001'), 2026::smallint)),
   'owner', 'invite preview shows the inviter');
+
+-- Explicit privileges (hosted projects don't add these by default) ----------
+reset role;
+select ok(has_table_privilege('anon', 'public.profiles', 'select'), 'anon can select profiles');
+select ok(has_table_privilege('anon', 'public.list_items', 'select'), 'anon can select list_items');
+select ok(has_table_privilege('anon', 'public.albums', 'select'), 'anon can select albums');
+select ok(has_table_privilege('authenticated', 'public.invites', 'select'), 'members can select invites (RLS limits rows)');
+select ok(not has_table_privilege('anon', 'public.invites', 'select'), 'anon cannot select invites');
 
 select * from finish();
 rollback;

@@ -15,6 +15,8 @@ export const session = $state({
   auth: null as Session | null,
   profile: null as Profile | null,
   inviteCode: null as string | null,
+  /** Set when the profile lookup itself failed; never treat that as "no profile". */
+  profileError: null as string | null,
 });
 
 const INVITE_KEY = 'ott.invite';
@@ -50,10 +52,11 @@ export async function loadProfile() {
     session.inviteCode = null;
     return;
   }
-  const [{ data: profile }, { data: invite }] = await Promise.all([
+  const [{ data: profile, error }, { data: invite }] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
     supabase.from('invites').select('code').eq('owner_id', uid).maybeSingle(),
   ]);
+  session.profileError = error ? error.message : null;
   session.profile = (profile as Profile | null) ?? null;
   session.inviteCode = invite?.code ?? null;
 }

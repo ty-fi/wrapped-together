@@ -23,6 +23,9 @@
     <h1>That link didn't work.</h1>
     <p class="sub">Sign-in links only work in the browser that asked for them. Send a new one from here.</p>
     <EmailForm />
+  {:else if session.profileError}
+    <h1>Couldn't load your profile.</h1>
+    <p class="sub">{session.profileError}. Reload to try again.</p>
   {:else if !session.profile}
     <h1>You're in. Pick a handle.</h1>
     <ClaimHandle />

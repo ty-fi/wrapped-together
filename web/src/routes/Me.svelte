@@ -61,6 +61,11 @@
       <p class="sub">Members sign in with a link sent by email. New here? You'll need an invite link from someone already in.</p>
       <EmailForm />
     </section>
+  {:else if session.profileError}
+    <section class="gate">
+      <h1>Couldn't load your profile.</h1>
+      <p class="sub">{session.profileError}. Reload to try again.</p>
+    </section>
   {:else if !session.profile}
     <section class="gate">
       <h1>Pick a handle.</h1>

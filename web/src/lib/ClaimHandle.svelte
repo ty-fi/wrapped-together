@@ -44,7 +44,7 @@
         return;
       }
       status = 'error';
-      message =
+      message = session.profileError ? `Couldn't check your profile: ${session.profileError}. Reload to try again.` :
         error.code === 'P0002' ? "That invite code doesn't work. Ask whoever sent it for a fresh link." :
         error.code === '23505' && /handle/.test(error.message) ? 'Someone just took that handle.' :
         /root already claimed|not the owner/.test(error.message) || error.code === '42501' ? 'You need an invite link to join. Ask a friend for theirs.' :
