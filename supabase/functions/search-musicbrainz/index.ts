@@ -2,7 +2,7 @@
 // identifying User-Agent (MusicBrainz throttles anonymous browser requests hard).
 // Results are trimmed, filtered to albums and EPs, and cached for ten minutes.
 
-import { MB_API, creditName, isListable, type MbReleaseGroup } from '../_shared/musicbrainz.ts';
+import { MB_API, buildQuery, creditName, isListable, type MbReleaseGroup } from '../_shared/musicbrainz.ts';
 
 const UA = 'WrappedTogether/1.0 ( https://wrapped-together.pages.dev )';
 const TTL_MS = 10 * 60 * 1000;
@@ -15,7 +15,7 @@ const cors = {
 };
 
 async function search(q: string): Promise<Response> {
-  const url = `${MB_API}/release-group/?query=${encodeURIComponent(q)}&fmt=json&limit=25`;
+  const url = `${MB_API}/release-group/?query=${encodeURIComponent(buildQuery(q))}&fmt=json&limit=25`;
   for (let attempt = 0; attempt < 2; attempt++) {
     const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' } });
     if (res.status !== 503) return res;
@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
   const json = (await res.json()) as { 'release-groups'?: MbReleaseGroup[] };
   const body = JSON.stringify(
     (json['release-groups'] ?? [])
-      .filter((rg) => isListable(rg) && (rg.score ?? 0) >= 60)
+      .filter((rg) => isListable(rg) && (rg.score ?? 0) >= 50)
       .map((rg) => ({ mbid: rg.id, title: rg.title, artist: creditName(rg), date: rg['first-release-date'] ?? null })),
   );
   if (cache.size > 2000) cache.clear();
