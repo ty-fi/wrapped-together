@@ -72,6 +72,13 @@ export function startSession(): Promise<void> {
       session.auth = next;
       if (changed) void loadProfile();
     });
+    // Another tab may have finished joining (the magic link opens a new tab).
+    // Re-check when this tab comes back into view.
+    const recheck = () => {
+      if (document.visibilityState === 'visible' && session.auth && !session.profile) void loadProfile();
+    };
+    document.addEventListener('visibilitychange', recheck);
+    window.addEventListener('focus', recheck);
   })();
   return started;
 }

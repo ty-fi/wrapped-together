@@ -1,7 +1,7 @@
 <script lang="ts">
   // Pick a handle and join. Uses the stored invite code, or claim_root for the owner.
   import { supabase } from './supabase';
-  import { HANDLE_RE, forgetInvite, loadProfile, storedInvite } from './session.svelte';
+  import { HANDLE_RE, forgetInvite, loadProfile, session, storedInvite } from './session.svelte';
   import { navigate } from './router.svelte';
 
   let handle = $state('');
@@ -36,12 +36,18 @@
       ? await supabase.rpc('claim_profile', { p_handle: normalized, p_invite_code: code.trim() })
       : await supabase.rpc('claim_root', { p_handle: normalized });
     if (error) {
+      // Joined already (often in another tab)? Then this isn't an error: go to the list.
+      await loadProfile();
+      if (session.profile) {
+        forgetInvite();
+        navigate('/me', { replace: true });
+        return;
+      }
       status = 'error';
       message =
         error.code === 'P0002' ? "That invite code doesn't work. Ask whoever sent it for a fresh link." :
         error.code === '23505' && /handle/.test(error.message) ? 'Someone just took that handle.' :
-        error.code === '23505' ? 'You already have a profile.' :
-        error.code === '42501' ? 'You need an invite link to join.' :
+        /root already claimed|not the owner/.test(error.message) || error.code === '42501' ? 'You need an invite link to join. Ask a friend for theirs.' :
         `Couldn't save: ${error.message}`;
       return;
     }
