@@ -61,9 +61,8 @@ Shared core in `web/src/lib/dither.ts`, used by covers, the background, graph no
 3. A gentle S-curve (gain 1.5), mapped to a coverage of **4–80% of cells**. This cap keeps bright or flat covers from filling in as a solid, even grid of pins, which they did before it existed.
 4. An 8×8 Bayer ordered dither into square pins (pin about 58% of the pitch), in an ink on the ground. Ordered rather than error-diffused for the even, printed-screen texture.
 
-Where it's used:
+Where it's used. **One dither layer per screen:** where the background field is showing, foreground covers are photos, not dithers. (The home page once layered a dithered tile patchwork over the dithered background, and it read as noise.)
 
-- **Home patchwork:** everyone's #1, dithered edge to edge in mixed inks.
 - **Chart rows and closest-taste tiles:** dithered at rest; the photo fades in on hover or focus.
 - **Graph nodes:** 12-cell dithered tiles of each person's #1.
 - **Poster:** the #1 as a large dithered field (about 7px pitch) in the member's ink.
@@ -113,6 +112,7 @@ One element per screen may bleed off the edge: the #1 cover on a person page (ro
 | **Sticky side column** | On desktop, search, publish, invite link, links and sign-out stay in view together. On phones they sit above and below the list. |
 | **Invite link** | Copyable link with a copied state. |
 | **Links form** | Optional Instagram, Bluesky, Last.fm, Rate Your Music, Bandcamp, website. Accepts handles, @handles or pasted URLs, and shows inline validation. |
+| **Home hero** | Transparent over the background field (the chart's #1, dithered): the big title, a lede, and "Everyone's #1", a single row of 56px photo covers, each linking to that person. |
 | **Person header** | Dye field, rotated #1 cover, and a ground band with the handle, "Invited by…", links and an edit link. |
 | **Closest taste** | Up to three people with shared albums as dithered tiles, labelled with both ranks. |
 | **Chart table** | Rank, dithered cover (photo on hover), title and artist, points, lists. Rows expand to show who listed it. |
@@ -128,21 +128,23 @@ Feed (1080×1350):
 
 ```
 ┌───────────────────────────────┐
-│ #1 as a dithered field        │  top ~560px, member's ink, cropped
+│ #1 as a dithered field        │  top 520px, member's ink, cropped
 │ (hot quadrant, zoom 1.15)     │  to the cover's most saturated quarter
 ├───────────────────────────────┤
 │ 1   Title of the #1           │  Redaction numeral in saddle
 │     Artist                    │
-├──────── dye gradient ─────────┤
-│ ┌───────────────────────────┐ │
-│ │ 2 ▣ Title / Artist        │ │  photo covers (generated dither
-│ │ …                         │ │  for custom albums)
-│ │ 10 ▣ …        @handle [QR]│ │  QR on a sage tile → invite link
-│ └───────────────────────────┘ │
+│                               │
+│ 2 ▣ Title     7 ▣ Title       │  two columns on the plain ground,
+│ 3 ▣ …         8 ▣ …           │  reading down the left column first;
+│ …             10 ▣ …          │  photo covers (dither for custom albums)
+├───────────────────────────────┤
+│ [QR]  @handle                 │  footer on the raised ground:
+│       My 2026, wrapped …      │  "Scan to make your own list: this
+│       Scan to make your own…  │   opens my invite to Wrapped Together."
 └───────────────────────────────┘
 ```
 
-Story (1080×1920) uses the same stack, with the list kept above the bottom 250px the story UI covers. A 1200×630 card (the #1 field plus handle and ranks 1–4) is rendered and uploaded for link previews. Lists of 5–9 albums lay out the same, with shorter lists.
+No gradient on the poster (dye is kept for the person-page header). Story (1080×1920) uses the same stack, with the footer ending above the bottom 250px the story UI covers. A 1200×630 card (the #1 field plus handle and ranks 1–4) is rendered and uploaded for link previews. Lists of 5–9 albums lay out the same, with shorter lists.
 
 ## 8. Voice
 

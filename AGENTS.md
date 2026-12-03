@@ -59,6 +59,25 @@ supabase start && supabase db reset && supabase test db   # pgTAP (repo root)
 - **Browser checks:** we've used `playwright-core` with `channel: 'chrome'` from a scratch folder, signing in seeded users by putting a password-grant session in `localStorage` under `sb-127-auth-token`. The local seed's users all use password `localpass123`.
 - **Supabase CLI:** use version 3.5 or later. If `supabase start` fails pulling a PostgREST image, delete `supabase/.temp/rest-version` (it pins the hosted version, which may not exist as an image).
 
+## Where the words live
+
+There's no single copy file; text sits next to the thing it labels.
+
+| Text | File |
+|---|---|
+| Page copy (home, invite, sign-in, list editor, person page, chart, graph) | `web/src/routes/<Page>.svelte` |
+| How it works page | `web/src/routes/About.svelte` |
+| Beta checklist | `web/src/routes/Beta.svelte` |
+| Masthead, footer and credits, forms, search, publish button | `web/src/lib/*.svelte` (`Masthead`, `Footer`, `EmailForm`, `ClaimHandle`, `AlbumSearch`, `LinksForm`, `PosterBuilder`) |
+| Poster and link-card text | `web/src/lib/poster.ts` |
+| Site title, description, default link preview | `web/index.html` |
+| Per-person link previews (`/i/…`, `/u/…`) | `web/functions/i/[code].ts`, `web/functions/u/[handle].ts` |
+| Sign-in email | `supabase/templates/sign-in.html` (push it to production as described above) |
+| Save errors ("Couldn't reach MusicBrainz…") | `supabase/functions/save-list/index.ts` (needs a function deploy) |
+| Database error wording (handle taken, bad invite) | mapped in `web/src/lib/ClaimHandle.svelte` |
+
+Voice rules are in DESIGN.md §8. Edits to `.svelte` and `.ts` files under `web/` go live on the next push; no database step needed.
+
 ## Design
 
 The impeccable skill and its design hook are installed for Claude Code (`.claude/`). The hook scans UI edits. DESIGN.md is the source of truth for the visual system; update it when you change a motif, token or component.

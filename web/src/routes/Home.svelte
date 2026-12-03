@@ -17,8 +17,7 @@
     const ones = [...world.listsByUser.entries()]
       .map(([uid, ids]) => ({ handle: world!.byId.get(uid)?.handle ?? '', album: world!.albums.get(ids[0]!)! }))
       .filter((x) => x.album);
-    if (!ones.length) return [];
-    return Array.from({ length: 40 }, (_, i) => ones[i % ones.length]!);
+    return ones; // each person's #1, once
   });
   const top = $derived(world ? rankAlbums(world.items).slice(0, 10) : []);
   const lists = $derived(world?.listsByUser.size ?? 0);
@@ -33,12 +32,8 @@
 </script>
 
 <main>
+  <!-- One dither per screen: the background field is the picture; the hero itself stays plain. -->
   <section class="hero">
-    <div class="patch" aria-hidden="true">
-      {#each firsts as f, i (i)}
-        <div class="tile"><Cover base={f.album.artwork_base} seed={coverSeed(f.album)} px={300} dither crop={{ zoom: 1.35 }} /></div>
-      {/each}
-    </div>
     <div class="band">
       <h1>Wrapped Together</h1>
       <p class="lede">
@@ -46,6 +41,20 @@
         {#if lists}{lists} {lists === 1 ? 'list' : 'lists'} in so far.{/if}
         {#if !session.profile}It's invite only, so you'll need a friend's link.{/if}
       </p>
+      {#if firsts.length}
+        <div class="ones">
+          <p class="ones-label">Everyone's #1</p>
+          <ul>
+            {#each firsts as f (f.handle)}
+              <li>
+                <a href={`/u/${f.handle}`} title={`@${f.handle}: ${f.album.title}, ${f.album.artist}`}>
+                  <Cover base={f.album.artwork_base} seed={coverSeed(f.album)} px={100} alt={`@${f.handle}'s #1: ${f.album.title} by ${f.album.artist}`} />
+                </a>
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {/if}
     </div>
   </section>
 
@@ -73,24 +82,23 @@
 </main>
 
 <style>
-  .hero { position: relative; min-height: min(86vh, 820px); display: grid; align-items: end; background: var(--loden-600); overflow: hidden; }
-  /* 40 tiles: 4×10 on phones, 8×5 on wide screens, always filling the hero. */
-  .patch {
-    position: absolute; inset: 0;
-    display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(10, 1fr);
+  /* The hero is transparent: the dithered background field (the chart's #1) is its picture. */
+  .hero {
+    min-height: min(78vh, 760px);
+    display: grid; align-items: end;
+    max-width: calc(var(--content-max) + 2 * var(--gutter));
+    margin: 0 auto;
   }
-  @media (min-width: 900px) {
-    .patch { grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(5, 1fr); }
-  }
-  .tile { min-height: 0; }
-  .tile :global(.cover) { width: 100%; height: 100%; aspect-ratio: auto; }
   .band {
-    position: relative;
-    background: var(--loden-950);
-    padding: var(--s-8) var(--gutter) var(--s-8);
-    display: grid; gap: var(--s-4);
-    max-width: 52rem;
+    padding: var(--s-12) var(--gutter) var(--s-8);
+    display: grid; gap: var(--s-6);
   }
+  .ones { display: grid; gap: var(--s-2); }
+  .ones-label { font-size: var(--step-14); color: var(--sage-400); }
+  .ones ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .ones li { width: 56px; }
+  .ones a { display: block; outline-offset: 2px; }
+  .ones a:hover :global(.cover) { outline: 2px solid var(--saddle); outline-offset: 2px; }
   .band :global(h1) { font-size: clamp(var(--step-72), 15vw, 10rem); line-height: 0.9; margin-left: -0.04em; }
   .lede { font-size: var(--step-20); color: var(--sage-400); max-width: 40ch; }
   .quiet { color: var(--sage-400); }

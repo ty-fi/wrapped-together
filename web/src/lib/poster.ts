@@ -2,7 +2,7 @@
 // so the canvas stays exportable.
 import QRCode from 'qrcode';
 import { artworkAt } from '../../../supabase/functions/_shared/itunes';
-import { dye, oklchToHex, type Lch } from './colors';
+import { oklchToHex, type Lch } from './colors';
 import { hotQuadrant, loadImage, type CoverSource } from './mosaic';
 import { coverSeed, ditherTile, drawDitherTile, inkFor } from './customCover';
 import { groundColor } from './theme.svelte';
@@ -77,16 +77,6 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, max: number, lines: n
   return out.slice(0, lines);
 }
 
-function gradient(ctx: CanvasRenderingContext2D, albums: PosterAlbum[], x: number, y: number, w: number, h: number) {
-  const cols = albums.slice(0, 3).map((a) => a.colors?.[0]).filter((c): c is Lch => !!c).map(dye).map(oklchToHex);
-  if (cols.length === 0) cols.push(groundColor('loden-600'));
-  if (cols.length === 1) cols.push(C.ground);
-  const g = ctx.createLinearGradient(0, y, 0, y + h);
-  cols.forEach((c, i) => g.addColorStop(i / (cols.length - 1), c));
-  ctx.fillStyle = g;
-  ctx.fillRect(x, y, w, h);
-}
-
 async function qr(url: string, size: number): Promise<HTMLCanvasElement> {
   const c = document.createElement('canvas');
   await QRCode.toCanvas(c, url, { width: size, margin: 2, color: { dark: C.ground, light: C.sage200 }, errorCorrectionLevel: 'M' });
@@ -137,69 +127,81 @@ export async function renderPoster(format: PosterFormat, handle: string, year: n
   }
 
   const story = format === 'story';
-  const mosaicH = story ? 860 : 560;
-  const bandH = story ? 200 : 160;
-  const listTop = mosaicH + bandH;
-  const listBottom = story ? H - 250 : H; // story UI covers the bottom 250px
+  // Story: Instagram's UI covers roughly the top 200px and bottom 250px.
+  const M = 48; // side margin
+  const fieldH = story ? 820 : 520;
+  const bandH = story ? 190 : 160;
+  const listTop = fieldH + bandH + (story ? 36 : 24);
+  const footH = story ? 210 : 190;
+  const footTop = (story ? H - 250 : H) - footH;
 
   // 1. #1 as a dithered field across the top
-  paintDitherField(ctx, albums[0]!.artwork_base ? one : null, coverSeed(albums[0]!), ink, 0, 0, W, mosaicH, { zoom: 1.15, ...focus });
+  paintDitherField(ctx, albums[0]!.artwork_base ? one : null, coverSeed(albums[0]!), ink, 0, 0, W, fieldH, { zoom: 1.15, ...focus });
 
   // 2. #1 band
   ctx.fillStyle = C.ground;
-  ctx.fillRect(0, mosaicH, W, bandH);
+  ctx.fillRect(0, fieldH, W, H - fieldH);
   ctx.fillStyle = C.saddle;
-  ctx.font = `400 ${story ? 300 : 260}px ${DISPLAY}`;
-  ctx.fillText('1', 40, mosaicH + bandH - 30);
+  ctx.font = `400 ${story ? 280 : 250}px ${DISPLAY}`;
+  ctx.fillText('1', M - 8, fieldH + bandH - 26);
   ctx.fillStyle = C.sage200;
-  ctx.font = `400 ${story ? 60 : 52}px ${DISPLAY}`;
-  const titleLines = wrap(ctx, albums[0]!.title, W - 260, 2);
-  const lh = story ? 64 : 56;
-  const ty = mosaicH + (titleLines.length === 1 ? 82 : 64);
-  titleLines.forEach((l, i) => ctx.fillText(l, 210, ty + i * lh));
+  ctx.font = `400 ${story ? 58 : 52}px ${DISPLAY}`;
+  const titleLines = wrap(ctx, albums[0]!.title, W - 220 - M, 2);
+  const lh = story ? 62 : 56;
+  const ty = fieldH + (titleLines.length === 1 ? 80 : 62);
+  titleLines.forEach((l, i) => ctx.fillText(l, 200, ty + i * lh));
   ctx.fillStyle = C.sage400;
-  ctx.font = `500 ${story ? 32 : 28}px ${TEXT}`;
-  ctx.fillText(fit(ctx, albums[0]!.artist, W - 260), 210, ty + titleLines.length * lh - (story ? 8 : 10));
+  ctx.font = `500 ${story ? 30 : 28}px ${TEXT}`;
+  ctx.fillText(fit(ctx, albums[0]!.artist, W - 220 - M), 200, ty + titleLines.length * lh - 8);
 
-  // 3. Dye field with a solid panel holding ranks 2–10
-  gradient(ctx, albums, 0, listTop, W, H - listTop);
-  const px = 40, py = listTop + 24, pw = W - 80, ph = listBottom - listTop - 48;
-  ctx.fillStyle = C.ground;
-  ctx.fillRect(px, py, pw, ph);
-
-  const qrSize = story ? 220 : 170;
-  const listW = pw - qrSize - 72;
+  // 3. Ranks 2–10 in two columns, reading down the left column first
   const rows = albums.slice(1, 10);
-  const rowH = Math.min(story ? 68 : 60, (ph - 40) / rows.length);
-  const cover = rowH - 14;
+  const perCol = Math.ceil(rows.length / 2);
+  const gap = 40;
+  const colW = (W - 2 * M - gap) / 2;
+  const rowH = Math.min(story ? 92 : 84, (footTop - 24 - listTop) / Math.max(perCol, 1));
+  const cover = Math.round(rowH - 16);
+  const numW = 54;
   rows.forEach((a, i) => {
-    const y = py + 22 + i * rowH;
+    const col = i < perCol ? 0 : 1;
+    const x = M + col * (colW + gap);
+    const y = listTop + (i % perCol) * rowH;
     ctx.fillStyle = C.sage400;
-    ctx.font = `400 ${Math.round(rowH * 0.66)}px ${DISPLAY}`;
+    ctx.font = `400 ${Math.round(cover * 0.72)}px ${DISPLAY}`;
     ctx.textAlign = 'right';
-    ctx.fillText(String(i + 2), px + 70, y + cover - 4);
+    ctx.fillText(String(i + 2), x + numW - 8, y + cover - 6);
     ctx.textAlign = 'left';
     ctx.imageSmoothingEnabled = covers[i + 1] instanceof HTMLImageElement;
-    ctx.drawImage(covers[i + 1]!, px + 86, y, cover, cover);
+    ctx.drawImage(covers[i + 1]!, x + numW + 6, y, cover, cover);
     ctx.imageSmoothingEnabled = true;
-    const tx = px + 86 + cover + 18;
+    const tx = x + numW + 6 + cover + 16;
+    const tw = x + colW - tx;
     ctx.fillStyle = C.sage200;
-    ctx.font = `700 ${story ? 26 : 23}px ${TEXT}`;
-    ctx.fillText(fit(ctx, a.title, listW - (tx - px)), tx, y + cover / 2 - 3);
+    ctx.font = `700 ${story ? 25 : 23}px ${TEXT}`;
+    ctx.fillText(fit(ctx, a.title, tw), tx, y + cover / 2 - 2);
     ctx.fillStyle = C.sage400;
     ctx.font = `500 ${story ? 21 : 19}px ${TEXT}`;
-    ctx.fillText(fit(ctx, a.artist, listW - (tx - px)), tx, y + cover / 2 + (story ? 25 : 22));
+    ctx.fillText(fit(ctx, a.artist, tw), tx, y + cover / 2 + 24);
   });
 
-  // 4. Handle and QR
-  const qx = px + pw - qrSize - 24, qy = py + ph - qrSize - 24;
-  ctx.drawImage(await qr(url, qrSize), qx, qy, qrSize, qrSize);
+  // 4. Footer: QR and what it does
+  ctx.fillStyle = C.band;
+  ctx.fillRect(0, footTop, W, footH);
+  const qrSize = footH - 48;
+  const qy = footTop + 24;
+  ctx.drawImage(await qr(url, qrSize), M, qy, qrSize, qrSize);
+  const fx = M + qrSize + 32;
+  const fw = W - fx - M;
   ctx.fillStyle = C.sage200;
-  ctx.font = `400 ${story ? 44 : 38}px ${DISPLAY}`;
-  ctx.fillText(fit(ctx, `@${handle}`, qrSize + 20), qx, qy - (story ? 58 : 50));
+  ctx.font = `400 ${story ? 44 : 40}px ${DISPLAY}`;
+  ctx.fillText(fit(ctx, `@${handle}`, fw), fx, qy + 38);
   ctx.fillStyle = C.sage400;
-  ctx.font = `500 ${story ? 22 : 19}px ${TEXT}`;
-  ctx.fillText(`${year}, wrapped`, qx, qy - 18);
+  ctx.font = `500 ${story ? 22 : 20}px ${TEXT}`;
+  ctx.fillText(`My ${year}, wrapped together with friends.`, fx, qy + 74);
+  ctx.fillStyle = C.sage200;
+  ctx.font = `700 ${story ? 22 : 20}px ${TEXT}`;
+  const lines = wrap(ctx, 'Scan to make your own list: this opens my invite to Wrapped Together.', fw, 2);
+  lines.forEach((l, i) => ctx.fillText(l, fx, qy + 112 + i * (story ? 30 : 28)));
 
   return canvas;
 }
