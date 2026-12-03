@@ -2,6 +2,7 @@
   // ARIA combobox over the iTunes catalogue. Picking a result calls onpick.
   import { artworkAt } from '../../../supabase/functions/_shared/itunes';
   import { mergeResults, searchApple, searchMusicBrainz, type SearchAlbum } from './itunes';
+  import { searchShared } from './shared-search';
   import type { ListKind } from '../../../supabase/functions/_shared/itunes';
   import { LIST_YEAR } from './supabase';
 
@@ -35,27 +36,34 @@
 
   // Two catalogues: Apple answers fast; MusicBrainz waits longer between keystrokes
   // (it allows about one request a second) and fills in what Apple lacks.
+  // Between them come entries members already added (by hand or from MusicBrainz).
   let apple = $state<SearchAlbum[]>([]);
   let mb = $state<SearchAlbum[]>([]);
   let mbStatus = $state<'idle' | 'loading' | 'done' | 'error'>('idle');
+  let shared = $state<SearchAlbum[]>([]);
+  let sharedController: AbortController | undefined;
+  let sharedTimer: ReturnType<typeof setTimeout> | undefined;
   let controller: AbortController | undefined;
   let mbController: AbortController | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let mbTimer: ReturnType<typeof setTimeout> | undefined;
 
   $effect(() => {
-    results = mergeResults(apple, mb);
+    results = mergeResults(apple, mb, shared);
   });
 
   $effect(() => {
     const q = term;
     clearTimeout(timer);
     clearTimeout(mbTimer);
+    clearTimeout(sharedTimer);
     controller?.abort();
     mbController?.abort();
+    sharedController?.abort();
     if (q.trim().length < 2) {
       apple = [];
       mb = [];
+      shared = [];
       status = 'idle';
       mbStatus = 'idle';
       return;
@@ -93,6 +101,21 @@
         },
       );
     }, 700);
+    // Failures are silent: Apple and MusicBrainz still answer.
+    sharedTimer = setTimeout(() => {
+      sharedController = new AbortController();
+      searchShared(q, kind, sharedController.signal).then(
+        (r) => {
+          if (q !== term) return;
+          shared = r;
+          if (r.length) open = true;
+          if (active < 0 && results.length) active = 0;
+        },
+        (e: unknown) => {
+          if ((e as Error).name !== 'AbortError' && q === term) shared = [];
+        },
+      );
+    }, 400);
   });
 
   // Albums Apple Music doesn't have: typed in by hand.
@@ -201,7 +224,7 @@
           {:else}<span class="noart" aria-hidden="true"></span>{/if}
           <span class="meta">
             <span class="title">{r.title}</span>
-            <span class="sub">{r.artist}{r.year ? ` · ${r.year}` : ''}{r.explicit ? ' · Explicit' : ''}{r.source === 'musicbrainz' ? ' · MusicBrainz' : ''}</span>
+            <span class="sub">{r.artist}{r.year ? ` · ${r.year}` : ''}{r.explicit ? ' · Explicit' : ''}{r.source === 'musicbrainz' ? ' · MusicBrainz' : r.source === 'member' ? ' · Added by a member' : ''}</span>
           </span>
           {#if taken}<span class="tag">On your list</span>{/if}
         </li>
