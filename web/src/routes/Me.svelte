@@ -11,6 +11,8 @@
   import AlbumSearch from '../lib/AlbumSearch.svelte';
   import RankList from '../lib/RankList.svelte';
   import InviteLink from '../lib/InviteLink.svelte';
+  import PosterBuilder from '../lib/PosterBuilder.svelte';
+  import type { PosterSection } from '../lib/poster';
   import LinksForm from '../lib/LinksForm.svelte';
   import Icon from '../lib/Icon.svelte';
   import type { SearchAlbum } from '../lib/itunes';
@@ -28,6 +30,15 @@
   const dirty = $derived(draft.loaded && isDirty());
   const pickedIds = $derived(new Set<number>(list.slots.filter((s): s is Pick => !!s).map((s) => s.id)));
   const nextEmpty = $derived(list.slots.findIndex((s) => s === null));
+  /** Published lists, in their published order, for the poster. */
+  const posterLists = $derived<PosterSection[]>(
+    LIST_KINDS.flatMap((kind) => {
+      const l = draft.lists[kind];
+      const byId = new Map(l.slots.filter((s): s is Pick => !!s).map((s) => [s.id, s]));
+      const entries = l.savedIds.map((id) => byId.get(id)).filter((p): p is Pick => !!p);
+      return entries.length >= MIN_ALBUMS ? [{ kind, entries }] : [];
+    }),
+  );
   const slotForSearch = $derived(target >= 0 && !list.slots[target] ? target : nextEmpty);
 
   $effect(() => {
@@ -157,12 +168,23 @@
       </section>
 
       <section class="extras" aria-label="Invite and account">
-        {#if session.inviteCode}<InviteLink code={session.inviteCode} />{/if}
         <LinksForm />
         <button class="signout" type="button" onclick={signOut}>Sign out</button>
       </section>
       </div>
     </div>
+
+    <section class="share" aria-labelledby="share-h">
+      <h2 id="share-h">Invite friends</h2>
+      {#if session.inviteCode}<InviteLink code={session.inviteCode} />{/if}
+      {#if !draft.loaded}
+        <!-- the poster waits for your lists -->
+      {:else if posterLists.length}
+        <PosterBuilder member={{ id: session.profile.id, handle: session.profile.handle }} lists={posterLists} />
+      {:else}
+        <p class="help-text">Publish a list and your poster appears here, ready to share with your invite code on it.</p>
+      {/if}
+    </section>
   {/if}
 </main>
 
@@ -214,6 +236,9 @@
     }
     .side > .picker, .side > .extras { grid-area: auto; }
   }
+  .share { display: grid; gap: var(--s-8); margin-top: var(--s-18); padding-top: var(--s-12); border-top: 1px solid var(--loden-800); }
+  .share > h2 { font-size: var(--step-44); }
+  .share > :global(.invite) { max-width: 40rem; }
   .full { color: var(--sage-400); }
   .savebar { display: grid; gap: var(--s-2); justify-items: start; }
   .savebar .btn { min-width: 12rem; }

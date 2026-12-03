@@ -1,10 +1,20 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import InviteEmail from './InviteEmail.svelte';
   import { inviteUrl } from './session.svelte';
 
   let { code }: { code: string } = $props();
   const url = $derived(inviteUrl(code));
   let copied = $state(false);
+  const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
+
+  async function share() {
+    try {
+      await navigator.share({ title: 'Wrapped Together', text: 'Name your top albums, songs or artists of the year with me:', url });
+    } catch {
+      /* dismissed */
+    }
+  }
 
   async function copy() {
     try {
@@ -24,12 +34,16 @@
     <button type="button" class="btn btn-quiet" onclick={copy} aria-live="polite">
       <Icon name={copied ? 'check' : 'copy'} size={18} />{copied ? 'Copied' : 'Copy'}
     </button>
+    {#if canShare}<button type="button" class="btn btn-quiet" onclick={share}><Icon name="share" size={18} />Share</button>{/if}
   </div>
   <p class="help-text">Anyone who joins through it shows up under you in the graph.</p>
+  <div class="more"><InviteEmail /></div>
 </div>
 
 <style>
   .invite { display: grid; gap: var(--s-2); }
+  .more { display: grid; justify-items: start; margin-top: var(--s-2); }
+  .more > :global(form) { justify-self: stretch; }
   .row { display: flex; gap: var(--s-2); align-items: stretch; flex-wrap: wrap; }
   .url {
     flex: 1 1 14rem; min-width: 0;

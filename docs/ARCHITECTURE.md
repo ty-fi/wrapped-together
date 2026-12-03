@@ -62,7 +62,7 @@ As built (December 2026). Operating notes and gotchas live in [AGENTS.md](../AGE
 | `/` | public | Dithered patchwork of everyone's #1; "Our 2026, wrapped, so far" (top 10) |
 | `/i/:code` | public | Invite landing: who invited you and their #1; email sign-in |
 | `/auth/callback` | — | Verifies the email link, then picking a handle (claim) or on to `/me` |
-| `/me` | member | Editor with Albums, Songs and Artists tabs, publish, invite link, social links, poster link |
+| `/me` | member | Editor with Albums, Songs and Artists tabs, publish; "Invite friends" section (invite link with Copy, Share and Email an invite, and the poster builder); invite link, social links, poster link |
 | `/u/:handle` | public | Person page: each posted list, links, inviter, closest taste, poster builder (own page) |
 | `/chart` | public | "Our 2026, wrapped": a ranking per kind (`?kind=songs`), expandable "who listed it" |
 | `/graph` | public | Taste/steps graph, circle charts |
@@ -91,6 +91,7 @@ Migrations in `supabase/migrations/`, in order:
 | `client_errors`, `feedback` | Beta tools; no read access except SQL by the owner |
 | `app_settings` | Private settings (`root_email`) |
 | `list_save_log` | Rate limit: 30 saves per member per hour |
+| `invite_emails` | One row per invite email sent: sender, HMAC of the recipient's address (never the address), time. Service role only |
 
 **Album sources** (`albums.source`, enforced by a check constraint):
 
@@ -120,6 +121,7 @@ The client mirrors these in `lib/ranking.ts`, and tests use the same fixtures as
 | `update_album_colors(id, colors)` | signed in | Fills `albums.colors` once, shape-checked |
 | `submit_feedback`, `log_client_error` | anyone | Beta tools, length- and rate-limited |
 | `admin_remove_profile(id)` | admins | Removes a member; their invitees move up to the removed member's inviter |
+| `claim_invite_sends(sender, hashes)` | service role only | Used by `send-invite`: enforces 10 invite emails a day per member, 60 a day site-wide, and once a week per member per address; records and returns the sends allowed |
 | `replace_list_kind(user, year, kind, ids)` (`replace_list` = albums), `upsert_custom_album`, `upsert_external_album`, `upsert_custom_track`, `upsert_mb_track`, `upsert_custom_artist`, `upsert_mb_artist` | service role only | Used by `save-list` |
 
 **Access:** RLS gives public read on profiles, albums, lists, list items and `artist_wxyc`; owner-only read on invites; and no direct writes for `anon` or `authenticated`. Grants are explicit in migrations, because hosted Supabase doesn't add them by default.
@@ -128,7 +130,7 @@ The client mirrors these in `lib/ranking.ts`, and tests use the same fixtures as
 
 ## 4. Edge Functions (`supabase/functions/`)
 
-`save-list` runs with `verify_jwt = false` (set in `config.toml`) and checks the caller itself with `auth.getUser`, which works with Supabase's newer signing keys.
+`save-list` and `send-invite` run with `verify_jwt = false` (set in `config.toml`) and check the caller itself with `auth.getUser`, which works with Supabase's newer signing keys.
 
 ### `save-list`
 
@@ -143,6 +145,18 @@ Songs use iTunes track ids and MusicBrainz recordings (art from the recording's 
 5. **Custom:** `upsert_custom_album` (find or create by match key).
 6. Calls `replace_list_kind` (one transaction, rate-limited), then returns `{ kind, entries }` (plus `albums` for album lists).
 7. **After responding** (`EdgeRuntime.waitUntil`), looks up new or stale artists in WXYC (§7.2).
+
+### `send-invite`
+
+`POST { emails: string[1..5], note?: string (≤ 280), replyToMe?: boolean }` with the member's access token. From "Email an invite" under the invite link on `/me`.
+
+1. Validates the request (`_shared/invite-email.ts#validateInvite`): real-looking addresses, de-duplicated, your own address skipped.
+2. Fingerprints each address with HMAC-SHA256 (key: `INVITE_HASH_KEY`, else the service-role key) and calls `claim_invite_sends`, which applies the limits and records the sends before anything goes out.
+3. Sends one email per friend through Resend's batch API (`RESEND_API_KEY`, the same key as the Auth SMTP password), from `Wrapped Together <noreply@wrapped-together.pages.dev>`. Subject "@handle invited you to Wrapped Together"; the note is HTML-escaped; `reply_to` is the member's address only if they ticked "Let them reply to my email address".
+4. If Resend fails, the claims are deleted so the member's limit isn't used up.
+5. Answers `{ sent, skipped }`. Without `RESEND_API_KEY` it answers 503 ("Invite emails aren't set up yet").
+
+`RESEND_API_URL` can point the sends somewhere else for local tests.
 
 ### MusicBrainz search proxy: `/api/musicbrainz` (Cloudflare Pages Function)
 

@@ -3,10 +3,10 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(52);
+select plan(60);
 
 -- Start from empty tables (the local seed is present); all of this rolls back.
-truncate public.list_save_log, public.list_items, public.lists, public.invites, public.albums, public.app_settings, public.profiles cascade;
+truncate public.invite_emails, public.list_save_log, public.list_items, public.lists, public.invites, public.albums, public.app_settings, public.profiles cascade;
 delete from auth.users;
 
 -- Fixture users
@@ -164,6 +164,28 @@ select is((select count(*)::int from public.album_ranking where year = 2026 and 
 select is(
   (select count(*)::int from public.invite_preview((select code from public.invites where owner_id = '00000000-0000-0000-0000-000000000002'), 2026::smallint)),
   1, 'invite preview returns one row when a member has several lists');
+
+-- Invite emails -----------------------------------------------------------------
+reset role;
+select ok(not has_table_privilege('anon', 'public.invite_emails', 'select'), 'anon cannot read invite emails');
+select ok(not has_table_privilege('authenticated', 'public.invite_emails', 'select'), 'members cannot read invite emails');
+select ok(not has_function_privilege('authenticated', 'public.claim_invite_sends(uuid, text[])', 'execute'), 'members cannot claim invite sends directly');
+select is(
+  public.claim_invite_sends('00000000-0000-0000-0000-000000000002', array[repeat('a', 64), repeat('b', 64), repeat('a', 64)]),
+  array[repeat('a', 64), repeat('b', 64)], 'claims each new address once, in order');
+select is(
+  public.claim_invite_sends('00000000-0000-0000-0000-000000000002', array[repeat('a', 64), repeat('c', 64)]),
+  array[repeat('c', 64)], 'skips an address the same member emailed this week');
+select is(
+  public.claim_invite_sends('00000000-0000-0000-0000-000000000001', array[repeat('a', 64)]),
+  array[repeat('a', 64)], 'another member may email the same address');
+select is(
+  cardinality(public.claim_invite_sends('00000000-0000-0000-0000-000000000002',
+    array(select lpad(to_hex(g), 64, 'd') from generate_series(1, 12) g))),
+  7, 'stops at 10 a day per member');
+select throws_ok(
+  $$ select public.claim_invite_sends('00000000-0000-0000-0000-000000000002', array[repeat('e', 64)]) $$,
+  'P0001', 'invite limit reached', 'no more once the daily limit is used');
 
 -- Explicit privileges (hosted projects don't add these by default) ----------
 reset role;

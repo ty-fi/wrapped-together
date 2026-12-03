@@ -33,6 +33,8 @@ This is how the auth URLs and the email template were set.
 
 ## External services
 
+- **Resend (invite emails):** `send-invite` calls Resend's API directly and needs the function secret `RESEND_API_KEY` (the same key as the SMTP password in Supabase Auth). Set it with `supabase secrets set RESEND_API_KEY=… --project-ref ydjsuchsmylgwegotwhq`; never commit it or paste it into chat. The free plan allows 100 emails a day across sign-in and invite emails; `claim_invite_sends` caps invites at 60 a day.
+
 - **iTunes:** search runs in the browser (CORS `*`). Lookups happen server-side in `save-list`. Don't trust client album data.
 - **MusicBrainz:** needs an identifying User-Agent and allows about 1 request per second per IP. Browsers can't set the User-Agent, so search goes through the Cloudflare Pages Function `web/functions/api/musicbrainz.ts` (edge-cached for every visitor; deploys with a push; in dev, Vite forwards `/api` to the live site). `save-list` verifies picks from Supabase. Both providers' outbound IPs are shared, so 503 "busy" answers are normal; both retry and back off. Query building and result trimming live in `_shared/musicbrainz.ts`. Don't add MusicBrainz calls in loops without spacing them.
 - **Cover Art Archive:** only sizes 250, 500 and 1200 (`artworkAt` snaps to them). Not every release group has a front cover.
@@ -55,7 +57,7 @@ cd web && npm test && npm run check && npm run build   # vitest, types, build
 supabase start && supabase db reset && supabase test db   # pgTAP (repo root)
 ```
 
-- **Coverage:** 41 unit tests and 52 pgTAP tests as of 2026-12-03. The ranking maths is tested against the same fixture as the SQL views; keep them in sync.
+- **Coverage:** 48 unit tests and 60 pgTAP tests as of 2026-12-03. The ranking maths is tested against the same fixture as the SQL views; keep them in sync.
 - **Browser checks:** we've used `playwright-core` with `channel: 'chrome'` from a scratch folder, signing in seeded users by putting a password-grant session in `localStorage` under `sb-127-auth-token`. The local seed's users all use password `localpass123`.
 - **Supabase CLI:** use version 3.5 or later. If `supabase start` fails pulling a PostgREST image, delete `supabase/.temp/rest-version` (it pins the hosted version, which may not exist as an image).
 
@@ -73,6 +75,7 @@ There's no single copy file; text sits next to the thing it labels.
 | Site title, description, default link preview | `web/index.html` |
 | Per-person link previews (`/i/…`, `/u/…`) | `web/functions/i/[code].ts`, `web/functions/u/[handle].ts` |
 | Sign-in email | `supabase/templates/sign-in.html` (push it to production as described above) |
+| Invite email (subject, body) and its errors | `supabase/functions/_shared/invite-email.ts`, `supabase/functions/send-invite/index.ts` (both need a function deploy) |
 | Save errors ("Couldn't reach MusicBrainz…") | `supabase/functions/save-list/index.ts` (needs a function deploy) |
 | Database error wording (handle taken, bad invite) | mapped in `web/src/lib/ClaimHandle.svelte` |
 
