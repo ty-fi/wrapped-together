@@ -28,17 +28,21 @@
   }
 </script>
 
-<footer class="foot">
-  <div class="row">
-    <p><strong>Wrapped Together is in beta.</strong> <a href="/about">How it works</a> · <a href="/beta">What to try</a> · <a href="https://github.com/ty-fi/wrapped-together">Code</a></p>
-    {#if !open}
-      <button class="link" type="button" onclick={() => ((open = true), (status = 'idle'))}>Something off? Tell us</button>
-    {/if}
-  </div>
+<footer class="site-credit">
+  <p>
+    made by <a href="https://bsky.app/profile/tyfi.bsky.social" target="_blank" rel="noopener">@tyfi</a>.
+    it's on <a href="https://github.com/ty-fi/wrapped-together" target="_blank" rel="noopener">github</a>.
+    it's in beta: <a href="/about">how it works</a>, <a href="/beta">what to try</a>, or
+    {#if !open}<button class="link" type="button" onclick={() => ((open = true), (status = 'idle'))}>tell us something's off</button>{:else}tell us something's off{/if}.
+  </p>
+  <p>
+    colors from <a href="https://github.com/kevinsblake/NatParksPalettes" target="_blank" rel="noopener">natparkspalettes</a>.
+    related artists from the <a href="https://github.com/WXYC/semantic-index" target="_blank" rel="noopener">wxyc semantic index</a>.
+  </p>
 
   {#if open}
     {#if status === 'sent'}
-      <p class="sent" role="status">Thanks. That went straight to Tyler. <button class="link" type="button" onclick={() => (open = false)}>Close</button></p>
+      <p class="sent" role="status">thanks. that went straight to tyler. <button class="link" type="button" onclick={() => (open = false)}>close</button></p>
     {:else}
       <form onsubmit={send}>
         <label class="field-label" for="fb-body">What happened, or what would make it better?</label>
@@ -56,32 +60,29 @@
       </form>
     {/if}
   {/if}
-
-  <p class="credits">
-    Album data from Apple Music. Colors from the Chamonix palette in
-    <a href="https://github.com/kevinsblake/NatParksPalettes">NatParksPalettes</a>. Related-artist links from the
-    <a href="https://github.com/WXYC/semantic-index">WXYC semantic index</a>, built from 22 years of WXYC 89.3 FM DJ sets.
-  </p>
 </footer>
 
 <style>
-  .foot {
+  /* After the triangle-shows.net credit line: small, italic, centred, muted, accent links. */
+  .site-credit {
     max-width: calc(var(--content-max) + 2 * var(--gutter));
-    margin: var(--s-12) auto 0;
-    padding: var(--s-6) var(--gutter) var(--s-12);
-    border-top: 1px solid var(--loden-800);
-    display: grid; gap: var(--s-4);
-    font-size: var(--step-14);
+    margin: 1in auto 0;
+    padding: 0 var(--gutter) var(--s-6);
+    display: grid; gap: var(--s-1); justify-items: center;
+    font-size: 0.75rem;
+    font-style: italic;
     color: var(--sage-400);
+    text-align: center;
   }
-  .row { display: flex; flex-wrap: wrap; gap: var(--s-4); justify-content: space-between; align-items: baseline; }
-  strong { color: var(--sage-200); font-weight: 500; }
-  form { display: grid; gap: var(--s-2); max-width: 36rem; background: var(--loden-900); padding: var(--s-4); border-radius: var(--radius-sheet); }
+  .site-credit p { max-width: 72ch; }
+  .site-credit a, .link { color: var(--saddle); text-decoration: none; }
+  .site-credit a:hover, .link:hover { color: oklch(0.78 0.11 62); text-decoration: underline; text-underline-offset: 0.2em; }
+  .link { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+  form {
+    display: grid; gap: var(--s-2); width: min(100%, 36rem); margin-top: var(--s-4);
+    background: var(--loden-900); padding: var(--s-4); border-radius: var(--radius-sheet);
+    text-align: left; font-style: normal; font-size: var(--step-16);
+  }
   textarea.input { min-height: 7rem; padding: var(--s-3) var(--s-4); resize: vertical; line-height: 1.5; }
   .actions { display: flex; gap: var(--s-2); flex-wrap: wrap; }
-  .link {
-    background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: var(--sage-200);
-    text-decoration: underline; text-decoration-color: var(--saddle); text-underline-offset: 0.2em;
-  }
-  .credits { max-width: 72ch; }
 </style>

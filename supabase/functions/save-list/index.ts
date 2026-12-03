@@ -13,7 +13,8 @@ import { isAlbum, toAlbumRow, validateItems, type ItunesCollection, type ListIte
 import { artistKey, lookupArtist } from '../_shared/wxyc.ts';
 
 const LIST_YEAR = 2026;
-const WXYC_STALE_DAYS = 30;
+const WXYC_STALE_DAYS = 30; // matched artists: refresh neighbours monthly
+const WXYC_RETRY_DAYS = 1; // unmatched artists: retry daily (matching improves; WXYC grows nightly)
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -35,11 +36,11 @@ async function refreshWxyc(artists: string[]) {
   const keys = [...new Set(artists.map(artistKey))];
   const { data: known } = await admin
     .from('artist_wxyc')
-    .select('artist_key, fetched_at')
+    .select('artist_key, wxyc_id, fetched_at')
     .in('artist_key', keys);
   const fresh = new Set(
     (known ?? [])
-      .filter((r) => Date.now() - new Date(r.fetched_at).getTime() < WXYC_STALE_DAYS * 864e5)
+      .filter((r) => Date.now() - new Date(r.fetched_at).getTime() < (r.wxyc_id ? WXYC_STALE_DAYS : WXYC_RETRY_DAYS) * 864e5)
       .map((r) => r.artist_key),
   );
   for (const name of artists) {

@@ -7,11 +7,10 @@ which is how scripts/demo/remove_demo.sql finds and removes them all.
 Usage:
   python3 -I scripts/demo/make_demo_sql.py > /tmp/demo.sql
   supabase db query --remote --yes -f /tmp/demo.sql
+  node scripts/wxyc/backfill.ts > /tmp/wxyc.sql && supabase db query --remote --yes -f /tmp/wxyc.sql
 """
 import json
 import random
-import re
-import unicodedata
 import urllib.parse
 import urllib.request
 
@@ -48,35 +47,6 @@ def album_for(artist):
         if r.get("wrapperType") == "collection" and " - Single" not in r["collectionName"] and r.get("trackCount", 0) >= 6:
             return r
     return None
-
-
-def norm(x):
-    x = unicodedata.normalize("NFKD", x.lower())
-    x = "".join(c for c in x if not unicodedata.combining(c))
-    x = re.sub(r"[.'’]", "", x)
-    x = re.sub(r"[^\w]+", " ", x).strip()
-    return re.sub(r"^the ", "", x)
-
-
-def wxyc_row(name):
-    """Same lookup as supabase/functions/_shared/wxyc.ts."""
-    key = name.strip().lower()
-    empty = {"artist_key": key, "wxyc_id": None, "name": None, "community": None, "neighbors": []}
-    plain = "".join(c for c in unicodedata.normalize("NFKD", name) if not unicodedata.combining(c))
-    for q in dict.fromkeys([name.strip(), plain.strip()]):
-        res = get("https://explore.wxyc.org/graph/artists/search?" + urllib.parse.urlencode({"q": q, "limit": 10}))["results"]
-        hit = next((r for r in res if norm(r["canonical_name"]) == norm(name)), None)
-        if hit:
-            break
-    else:
-        return empty
-    nb = get(f"https://explore.wxyc.org/graph/artists/{hit['id']}/neighbors?type=djTransition&limit=50")["neighbors"]
-    best = {}
-    for n in nb:
-        if n["artist"]["id"] != hit["id"]:
-            best[n["artist"]["id"]] = max(best.get(n["artist"]["id"], 0), round(n["weight"], 3))
-    return {"artist_key": key, "wxyc_id": hit["id"], "name": hit["canonical_name"], "community": hit["community_id"],
-            "neighbors": [{"id": i, "w": w} for i, w in sorted(best.items(), key=lambda kv: -kv[1])]}
 
 
 def lit(v):
@@ -130,12 +100,6 @@ for handle, cluster, parent in MEMBERS:
     out.append(f"insert into public.lists (user_id, year) select {uid}, {YEAR};")
     out.append("insert into public.list_items (user_id, year, rank, album_id) values " + ", ".join(
         f"({uid}, {YEAR}, {i + 1}, {a})" for i, a in enumerate(pick_sql)) + ";")
-
-for name in sorted({r["artistName"] for r in all_albums}):
-    row = wxyc_row(name)
-    out.append("insert into public.artist_wxyc (artist_key, wxyc_id, name, community, neighbors) values ("
-               f"{lit(row['artist_key'])}, {lit(row['wxyc_id'])}, {lit(row['name'])}, {lit(row['community'])}, "
-               f"{lit(json.dumps(row['neighbors']))}::jsonb) on conflict (artist_key) do nothing;")
 
 out.append("commit;")
 print("\n".join(out))
