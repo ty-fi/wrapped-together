@@ -13,13 +13,13 @@ Updated 2026-12-03. The site is live at https://wrapped-together.pages.dev and i
 | Sharing | Feed and story posters (pick which lists go on them) with a QR invite code; a link card; per-person link previews for `/i/` and `/u/` links |
 | Taste | Shared albums plus WXYC related artists (fuzzy matched, cached, backfilled); a taste-weighted graph layout |
 | Design | Dither system, pixel refine-in, gradual muted background, four NatParksPalettes palettes, three grounds, triangle-shows style footer |
-| Beta tools | Feedback form, automatic error capture, GitHub issue form, demo-data scripts |
+| Beta tools | Beta chip by the title, floating Feedback button on every page, automatic error capture, GitHub issue form, demo-data scripts |
 | Profiles | Optional Instagram, Bluesky, Last.fm, Rate Your Music, Bandcamp and website links |
 | Tests | 34 unit tests (vitest), 52 database tests (pgTAP), browser runs of each main flow against the local stack |
 
 ## Before beta testers arrive
 
-1. **Remove the demo members** from production: `supabase db query --remote --yes -f scripts/demo/remove_demo.sql`.
+1. ~~Remove the demo members~~ (done 2026-12-03).
 2. **Post your own list** as @tyfi, so testers see a real one first.
 3. **Test on real phones:**
    - the sign-in email arrives and opens the app;

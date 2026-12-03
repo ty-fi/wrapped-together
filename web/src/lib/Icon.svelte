@@ -1,6 +1,6 @@
 <script lang="ts">
   // Small stroke icon set (1.75px, round caps), drawn for this project.
-  let { name, size = 20 }: { name: 'up' | 'down' | 'close' | 'grip' | 'copy' | 'check' | 'share' | 'download'; size?: number } = $props();
+  let { name, size = 20 }: { name: 'up' | 'down' | 'close' | 'grip' | 'copy' | 'check' | 'share' | 'download' | 'note'; size?: number } = $props();
 </script>
 
 <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -12,5 +12,6 @@
   {:else if name === 'check'}<path d="M5 12.5l4.5 4.5L19 7.5" />
   {:else if name === 'share'}<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
   {:else if name === 'download'}<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14" />
+  {:else if name === 'note'}<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" /><path d="M8 9.5h8M8 12.5h5" />
   {/if}
 </svg>

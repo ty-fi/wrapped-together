@@ -31,7 +31,7 @@
     </li>
   </ol>
 
-  <p class="sub">Anything odd, slow, or confusing: use "Something off? Tell us" at the bottom of any page. Errors are also logged automatically, so "it broke on the poster" is enough.</p>
+  <p class="sub">Anything odd, slow, or confusing: use the Feedback button in the corner of any page. Errors are also logged automatically, so "it broke on the poster" is enough.</p>
 </main>
 
 <style>

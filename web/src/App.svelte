@@ -14,6 +14,7 @@
   import Beta from './routes/Beta.svelte';
   import About from './routes/About.svelte';
   import Footer from './lib/Footer.svelte';
+  import FeedbackButton from './lib/FeedbackButton.svelte';
   import NotFound from './routes/NotFound.svelte';
 
   if (configured) void startSession();
@@ -48,6 +49,7 @@
     <NotFound />
   {/if}
   <Footer />
+  <FeedbackButton />
 {/if}
 
 <style>

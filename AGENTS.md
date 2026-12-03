@@ -40,9 +40,9 @@ This is how the auth URLs and the email template were set.
 
 ## Data on production right now
 
-- **Demo members:** 14 fake members (emails ending `@demo.wrapped-together.invalid`) were added for design review on 2026-12-03. **Remove them before beta testers arrive:** `supabase db query --remote --yes -f scripts/demo/remove_demo.sql`. To add them back: `scripts/demo/make_demo_sql.py`.
+- **Demo members:** the 14 fake design-review members were removed on 2026-12-03. To add them back for a review: `scripts/demo/make_demo_sql.py`; to remove them: `supabase db query --remote --yes -f scripts/demo/remove_demo.sql`.
 - **Root:** the owner is @tyfi (`claim_root` only works for `app_settings.root_email`).
-- **Feedback and errors:** `supabase db query --remote "select at, handle, url, body from feedback order by at desc limit 20"` (and the same for `client_errors`).
+- **Feedback and errors:** the floating Feedback button writes to `feedback`. Read it with `supabase db query --remote "select at, handle, contact, url, body from feedback order by at desc limit 20"` (and the same for `client_errors`).
 
 ## Cloudflare
 
@@ -68,7 +68,7 @@ There's no single copy file; text sits next to the thing it labels.
 | Page copy (home, invite, sign-in, list editor, person page, chart, graph) | `web/src/routes/<Page>.svelte` |
 | How it works page | `web/src/routes/About.svelte` |
 | Beta checklist | `web/src/routes/Beta.svelte` |
-| Masthead, footer and credits, forms, search, publish button | `web/src/lib/*.svelte` (`Masthead`, `Footer`, `EmailForm`, `ClaimHandle`, `AlbumSearch`, `LinksForm`, `PosterBuilder`) |
+| Masthead, footer and credits, forms, search, publish button | `web/src/lib/*.svelte` (`Masthead`, `Footer`, `FeedbackButton`, `EmailForm`, `ClaimHandle`, `AlbumSearch`, `LinksForm`, `PosterBuilder`) |
 | Poster and link-card text | `web/src/lib/poster.ts` |
 | Site title, description, default link preview | `web/index.html` |
 | Per-person link previews (`/i/…`, `/u/…`) | `web/functions/i/[code].ts`, `web/functions/u/[handle].ts` |

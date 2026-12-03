@@ -117,6 +117,8 @@ One element per screen may bleed off the edge: the #1 cover on a person page (ro
 | **Closest taste** | Up to three people with shared albums as dithered tiles, labelled with both ranks. |
 | **Chart table** | Rank, dithered cover (photo on hover), title and artist, points, lists. Rows expand to show who listed it. |
 | **Graph** | Canvas. Dithered node tiles; **solid invite lines only** (taste pulls but isn't drawn). "By taste" and "By steps" chips, a WXYC toggle, drag, tap to recenter, a circle control in a side sheet, and a text list of people by step. |
+| **Beta chip** | A small uppercase pill ("BETA") in saddle outline after the wordmark; links to /beta. Remove at launch. |
+| **Feedback button** | Floating pill, bottom right, on every page (respecting safe-area insets). Opens a small panel (textarea, optional contact when signed out, Send) that writes to `feedback` via `submit_feedback` with the page path. Escape closes it and returns focus. The footer's "send feedback" link opens the same panel. |
 | **Poster builder** | "What's on it" checkboxes (one per posted list) with Refresh; Feed 4:5 and Story 9:16 chips, a live canvas preview, Share (where supported) and Download. |
 | **Footer** | Credit line ("made by @tyfi. it's on github…"), how-it-works and beta links, feedback form, palette swatches, ground switch, and credits. |
 

@@ -6,7 +6,10 @@
 </script>
 
 <header class="mast">
-  <a class="mark" href="/" aria-label="Wrapped Together, home">Wrapped Together</a>
+  <div class="brand">
+    <a class="mark" href="/" aria-label="Wrapped Together, home">Wrapped Together</a>
+    <a class="beta" href="/beta" aria-label="Beta: what to try">beta</a>
+  </div>
   <nav aria-label="Main">
     <a href="/chart" aria-current={current === 'chart' ? 'page' : undefined}>Chart</a>
     <a href="/graph" aria-current={current === 'graph' ? 'page' : undefined}>Graph</a>
@@ -21,7 +24,7 @@
 
 <style>
   .mast {
-    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-1) var(--s-4);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-4);
     padding: var(--s-4) var(--gutter);
     max-width: calc(var(--content-max) + 2 * var(--gutter));
     margin: 0 auto;
@@ -32,6 +35,17 @@
     text-decoration: none;
     white-space: nowrap;
   }
+  .brand { display: inline-flex; align-items: center; gap: var(--s-2); }
+  .beta {
+    display: inline-flex; align-items: center;
+    padding: 1px var(--s-2) 2px;
+    border: 1px solid var(--saddle); border-radius: 999px;
+    color: var(--saddle);
+    font: 500 0.6875rem/1.3 var(--font-text); letter-spacing: 0.06em; text-transform: uppercase;
+    text-decoration: none;
+    transform: translateY(-1px);
+  }
+  .beta:hover { background: var(--saddle); color: var(--saddle-ink); }
   nav { display: flex; flex-wrap: wrap; gap: 0 var(--s-4); font-size: var(--step-14); font-weight: 500; }
   nav a { text-decoration: none; color: var(--sage-400); padding: var(--s-2) 0; white-space: nowrap; }
   nav a:hover { color: var(--sage-200); }
