@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Avatar from '../lib/Avatar.svelte';
   import { setBackdrop } from '../lib/backdrop.svelte';
   import { role } from '../lib/theme.svelte';
   import { coverSeed } from '../lib/customCover';
@@ -102,7 +103,7 @@
     </section>
   {:else}
     <header class="head">
-      <h1>@{session.profile.handle}</h1>
+      <div class="ident"><Avatar handle={session.profile.handle} size={72} /><h1>@{session.profile.handle}</h1></div>
       <p class="sub">Name your top {MIN_ALBUMS} of {LIST_YEAR} (up to {SLOTS}): albums, songs, artists, or all three. One list is enough. <a href={`/u/${session.profile.handle}`}>See your public page</a></p>
     </header>
 
@@ -174,6 +175,9 @@
   .gate { max-width: 40rem; display: grid; gap: var(--s-6); padding-top: var(--s-8); }
   h1 { font-size: clamp(var(--step-44), 9vw, var(--step-72)); overflow-wrap: anywhere; }
   .sub { font-size: var(--step-20); color: var(--sage-400); }
+  .ident { display: flex; align-items: center; gap: var(--s-4); min-width: 0; }
+  .ident :global(.avatar) { width: clamp(44px, 6vw, 72px); height: auto; }
+  .ident h1 { min-width: 0; }
   .head { display: grid; gap: var(--s-2); margin-bottom: var(--s-8); }
   .head .sub { font-size: var(--step-16); }
   .tabs { display: flex; gap: var(--s-1); margin-bottom: var(--s-8); border-bottom: 1px solid var(--loden-800); }

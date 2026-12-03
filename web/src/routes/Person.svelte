@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Avatar from '../lib/Avatar.svelte';
   import { setBackdrop } from '../lib/backdrop.svelte';
   import { inkFor } from '../lib/theme.svelte';
   import Cover from '../lib/Cover.svelte';
@@ -103,7 +104,7 @@
         </figure>
       {/if}
       <div class="band">
-        <h1>@{member.handle}</h1>
+        <div class="ident"><Avatar handle={member.handle} size={96} /><h1>@{member.handle}</h1></div>
         <p class="meta">
           {#if inviter}Invited by <a href={`/u/${inviter.handle}`}>@{inviter.handle}</a>{:else}Started this{/if}
           {#if invited.length} · brought in {invited.length}{/if}
@@ -175,7 +176,7 @@
           <ul>
             {#each matches as m (m.other.id)}
               <li>
-                <p class="who"><a href={`/u/${m.other.handle}`}>@{m.other.handle}</a> <span>shares {m.shared.length}</span></p>
+                <p class="who"><Avatar handle={m.other.handle} size={28} /><a href={`/u/${m.other.handle}`}>@{m.other.handle}</a> <span>shares {m.shared.length}</span></p>
                 <div class="shared">
                   {#each m.shared as s (s.key)}
                     <figure>
@@ -267,7 +268,10 @@
   .artist { color: var(--sage-400); font-size: var(--step-14); }
 
   .taste ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-8); }
-  .who { font-size: var(--step-20); }
+  .who { font-size: var(--step-20); display: flex; align-items: center; gap: var(--s-2) var(--s-3); flex-wrap: wrap; }
+  .ident { display: flex; align-items: center; gap: var(--s-4); min-width: 0; }
+  .ident :global(.avatar) { width: clamp(44px, 7vw, 96px); height: auto; }
+  .ident h1 { min-width: 0; }
   .who span { color: var(--sage-400); font-size: var(--step-16); }
   .shared { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: var(--s-2); margin-top: var(--s-3); }
   .shared figure { margin: 0; display: grid; gap: var(--s-1); }
