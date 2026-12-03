@@ -4,7 +4,6 @@
   import { inkFor } from '../lib/theme.svelte';
   import Cover from '../lib/Cover.svelte';
   import { coverSeed } from '../lib/customCover';
-  import { dyeGradient } from '../lib/colors';
   import { affinities } from '../lib/ranking';
   import { allItems, decodeEntry, loadWorld, type Entry, type World } from '../lib/world';
   import { LIST_KINDS, type ListKind } from '../../../supabase/functions/_shared/itunes';
@@ -49,7 +48,6 @@
         }))
       : [],
   );
-  const gradient = $derived(dyeGradient(list.slice(0, 3).map((a) => a.colors?.[0]).filter((c) => !!c)));
 
   // Closest taste across albums, songs and artists (shared entries of any kind).
   const matches = $derived.by(() => {
@@ -97,7 +95,7 @@
   </main>
 {:else}
   <main>
-    <section class="field" style:background={gradient}>
+    <section class="field">
       {#if list[0]}
         <figure class="one">
           <Cover base={list[0].artwork_base} seed={coverSeed(list[0])} px={1200} develop alt={`${list[0].title} by ${list[0].artist}`} />
@@ -234,7 +232,6 @@
   @media (min-width: 900px) { .one { right: 6%; top: -10%; } }
   .band {
     position: relative;
-    background: var(--loden-950);
     padding: var(--s-6) var(--gutter);
     display: grid; gap: var(--s-2);
     width: fit-content; max-width: 100%;

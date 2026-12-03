@@ -44,7 +44,7 @@ Accents come from [NatParksPalettes](https://github.com/kevinsblake/NatParksPale
 
 ### 2.3 Dye
 
-From each cover's three dominant colors (k-means in OKLab on a 64px sample, saved to `albums.colors` after a list is published), a gradient with chroma −15% and lightness pulled toward the middle, interpolated in OKLCH. It's used behind the person-page header and the poster's list panel. It never sits behind text: text over dye sits on a solid ground band.
+From each cover's three dominant colors (k-means in OKLab on a 64px sample, saved to `albums.colors` after a list is published), a gradient with chroma −15% and lightness pulled toward the middle, interpolated in OKLCH. It's no longer used on the page: the person-page header and the poster both dropped it (the poster on 2026-12-03, the header after it). The colours are still extracted and saved, should a later design want them. It never sits behind text: text over dye sits on a solid ground band.
 
 ### 2.4 Contrast and browser surfaces
 
