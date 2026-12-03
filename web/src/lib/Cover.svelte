@@ -1,9 +1,9 @@
 <script lang="ts">
   // Album cover with the dither motif.
   //  - dither (or grid > 0): a two-tone dithered tile in a Chamonix ink
-  //  - develop: starts dithered, then the photo fades in over it, like a print developing
   //  - hoverDevelop: dithered at rest; the photo fades in while hovered or `active`
-  //  - none of these: the plain photo
+  //  - otherwise the photo, which arrives by a pixel refine-in (6 → 12 → 24 → 48 → photo);
+  //    `develop` with a changing `developKey` replays it (e.g. a newly added album)
   // Custom albums (no artwork) are always dithered, from a seeded picture.
   import { artworkAt } from '../../../supabase/functions/_shared/itunes';
   import { drawDitherTile } from './customCover';
@@ -44,18 +44,19 @@
   let box = $state<HTMLDivElement | null>(null);
   let canvas = $state<HTMLCanvasElement | null>(null);
   let width = $state(0);
-  let developed = $state(false);
   let hovering = $state(false);
   let failed = $state(false);
 
   const src = $derived(base ? artworkAt(base, px) : '');
-  const dithered = $derived(!base || dither || grid > 0 || develop || hoverDevelop);
+  /** Rests as a dither (patchwork, chart rows, taste tiles, custom albums); otherwise rests as the photo. */
+  const restsAsDither = $derived(!base || dither || grid > 0 || hoverDevelop);
+  let refined = $state(false); // photo covers: the pixel refine-in has finished
   const showPhoto = $derived(
-    !!base && !failed && (!dithered || (develop && developed) || (hoverDevelop && (active ?? hovering))),
+    !!base && !failed && (restsAsDither ? hoverDevelop && (active ?? hovering) : refined),
   );
   const seedKey = $derived(seed || alt || src);
 
-  // Size the dither to the rendered size: ~3 CSS px per cell on small covers, ~5 on big ones.
+  // Size the canvas to the rendered size.
   $effect(() => {
     if (!box) return;
     const ro = new ResizeObserver(([e]) => (width = Math.round(e!.contentRect.width)));
@@ -63,11 +64,47 @@
     return () => ro.disconnect();
   });
 
-  // Pixel steps play once per cover, as it loads; resizes and palette changes redraw quietly.
-  let pixelated = false;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+  // Photo covers: pixel refine-in, 6 → 12 → 24 → 48 cells → the photo. Plays once per
+  // cover (and again when `developKey` changes, e.g. a newly added album).
+  let playedFor: unknown = Symbol('none'); // the developKey the refine-in last played for
   $effect(() => {
-    if (!dithered || !canvas || !width) return;
+    const key = developKey;
+    if (restsAsDither || !src) return;
+    if (prefersReducedMotion()) {
+      refined = true;
+      return;
+    }
+    if (!canvas || !width) return; // wait until the canvas has its rendered size
+    if (playedFor === key) return; // resizes don't replay it
+    playedFor = key;
+    refined = false;
+    const run = { cancelled: false };
+    loadImage(src).then(
+      async (img) => {
+        for (const grid of [...PIXEL_STEPS, 48]) {
+          if (run.cancelled || !canvas || !width) break;
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = canvas.height = Math.round(width * dpr);
+          pixelate(canvas, img, grid, crop);
+          await wait(PIXEL_STEP_MS);
+        }
+        if (!run.cancelled) refined = true;
+      },
+      () => (failed = true),
+    );
+    return () => {
+      run.cancelled = true;
+      if (!refined) playedFor = Symbol('restart'); // interrupted (e.g. resized): let it play again
+    };
+  });
+
+  // Dither covers: pixel steps 6 → 12 → 24 on first load, then the dither. Resizes and
+  // palette changes redraw quietly.
+  let pixelated = false;
+  $effect(() => {
+    if (!restsAsDither || !canvas || !width) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const cells = Math.min(140, Math.max(14, Math.round(width / (width > 240 ? 5 : 3))));
     const tileInk = ink ?? inkFor(seedKey); // read here so palette changes redraw
@@ -86,28 +123,13 @@
             for (const grid of PIXEL_STEPS) {
               if (run.cancelled) return;
               pixelate(target, img, grid, crop);
-              await new Promise((r) => setTimeout(r, PIXEL_STEP_MS));
+              await wait(PIXEL_STEP_MS);
             }
           }
           draw(img);
         },
         () => draw(null),
       );
-    return () => (run.cancelled = true);
-  });
-
-  // develop: reveal the photo once it has loaded (instantly with reduced motion).
-  $effect(() => {
-    void developKey;
-    developed = false;
-    if (!develop || !src) return;
-    const run = { cancelled: false };
-    // After the pixel steps (3 × 110ms) and a beat of dither.
-    const delay = prefersReducedMotion() ? 0 : 750;
-    loadImage(src).then(
-      () => setTimeout(() => !run.cancelled && (developed = true), delay),
-      () => (failed = true),
-    );
     return () => (run.cancelled = true);
   });
 </script>
@@ -120,11 +142,11 @@
   onpointerenter={() => (hovering = true)}
   onpointerleave={() => (hovering = false)}
 >
-  {#if dithered}<canvas bind:this={canvas} aria-hidden="true"></canvas>{/if}
+  {#if restsAsDither || !refined}<canvas bind:this={canvas} aria-hidden="true"></canvas>{/if}
   {#if base && !failed}
     <img
       class:shown={showPhoto}
-      class:instant={!dithered}
+      class:instant={!restsAsDither}
       src={src}
       alt=""
       crossorigin="anonymous"

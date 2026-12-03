@@ -67,9 +67,9 @@ export function paintPins(
   tone: Float32Array,
   cols: number,
   rows: number,
-  opts: { pitch: number; pin: number; ink: string; alpha?: number; x?: number; y?: number; gain?: number },
+  opts: { pitch: number; pin: number; ink: string; alpha?: number; x?: number; y?: number; gain?: number; progress?: number },
 ) {
-  const { pitch, pin, ink, alpha = 1, x = 0, y = 0, gain } = opts;
+  const { pitch, pin, ink, alpha = 1, x = 0, y = 0, gain, progress = 1 } = opts;
   const off = (pitch - pin) / 2;
   ctx.save();
   ctx.fillStyle = ink;
@@ -77,7 +77,8 @@ export function paintPins(
   for (let r = 0; r < rows; r++) {
     const brow = BAYER_8[r & 7]!;
     for (let c = 0; c < cols; c++) {
-      if (coverage(tone[r * cols + c]!, gain) * 64 > brow[c & 7]! + 0.5) {
+      // `progress` < 1 raises the threshold: pins arrive in Bayer order, the classic ordered-dither fade.
+      if (coverage(tone[r * cols + c]!, gain) * progress * 64 > brow[c & 7]! + 0.5) {
         ctx.fillRect(x + c * pitch + off, y + r * pitch + off, pin, pin);
       }
     }
@@ -118,23 +119,33 @@ export function seededTone(seed: string, cols: number, rows: number): Float32Arr
   return out;
 }
 
-/** Full-viewport background field. */
-export function drawDither(canvas: HTMLCanvasElement, src: CoverSource | null, opts: { ink: string; alpha?: number; seed?: string }) {
-  const pitch = 4, pin = 2;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+/** Full-viewport background field: prepare once per picture/size, then paint at any progress. */
+export type Field = { cols: number; rows: number; tone: Float32Array; w: number; h: number };
+const FIELD_PITCH = 4;
+const FIELD_PIN = 2;
+
+export function prepareField(canvas: HTMLCanvasElement, src: CoverSource | null, seed?: string): Field | null {
   const w = canvas.clientWidth, h = canvas.clientHeight;
-  if (!w || !h) return;
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
-  const ctx = canvas.getContext('2d')!;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
-  const cols = Math.ceil(w / pitch), rows = Math.ceil(h / pitch);
+  if (!w || !h) return null;
+  const cols = Math.ceil(w / FIELD_PITCH), rows = Math.ceil(h / FIELD_PITCH);
   let tone: Float32Array;
   try {
-    tone = src ? levels(toneOf(src, cols, rows, { zoom: 1.15 })) : opts.seed ? seededTone(opts.seed, cols, rows) : grooves(cols, rows);
+    tone = src ? levels(toneOf(src, cols, rows, { zoom: 1.15 })) : seed ? seededTone(seed, cols, rows) : grooves(cols, rows);
   } catch {
     tone = grooves(cols, rows); // e.g. a tainted canvas: never leave the page bare
   }
-  paintPins(ctx, tone, cols, rows, { pitch, pin, ink: opts.ink, alpha: opts.alpha ?? 0.42 });
+  return { cols, rows, tone, w, h };
+}
+
+export function paintField(canvas: HTMLCanvasElement, f: Field, ink: string, progress = 1, alpha = 0.3) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = Math.round(f.w * dpr), H = Math.round(f.h * dpr);
+  if (canvas.width !== W || canvas.height !== H) {
+    canvas.width = W;
+    canvas.height = H;
+  }
+  const ctx = canvas.getContext('2d')!;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, f.w, f.h);
+  paintPins(ctx, f.tone, f.cols, f.rows, { pitch: FIELD_PITCH, pin: FIELD_PIN, ink, alpha, progress });
 }

@@ -103,3 +103,10 @@ export function oklchToHex({ l, c, h }: Lch): string {
     })
     .join('');
 }
+
+/** A quieter version of a colour for large background fields: less chroma, lightness eased toward the middle. */
+export function mute(hex: string, chroma = 0.5): string {
+  const n = parseInt(hex.slice(1), 16);
+  const { l, c, h } = labToLch(rgbToOklab((n >> 16) & 255, (n >> 8) & 255, n & 255));
+  return oklchToHex({ l: l * 0.75 + 0.6 * 0.25, c: c * chroma, h });
+}

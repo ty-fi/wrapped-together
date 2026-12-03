@@ -27,6 +27,7 @@
   });
 
   $effect(() => {
+    if (phase === 'loading') return;
     setBackdrop({
       base: preview?.artwork_base ?? null,
       seed: preview?.title ? coverSeed({ artist: preview.artist ?? '', title: preview.title }) : '',

@@ -57,7 +57,9 @@
     if (dirty && count >= MIN_ALBUMS) e.preventDefault();
   }
 
+  // Background: your #1, once your list has loaded (so it builds in once, gradually).
   $effect(() => {
+    if (session.ready && session.profile && !draft.loaded) return;
     const one = draft.slots.find((s) => !!s);
     setBackdrop({ base: one?.artwork_base ?? null, seed: one ? coverSeed(one) : '', ink: role('me') });
   });

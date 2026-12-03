@@ -43,8 +43,9 @@
       });
   });
 
-  // Background: this person's #1, in a Chamonix colour that's theirs.
+  // Background: this person's #1, in a palette colour that's theirs.
   $effect(() => {
+    if (!world) return;
     const one = list[0];
     setBackdrop({ base: one?.artwork_base ?? null, seed: one ? coverSeed(one) : '', ink: inkFor(handle) });
   });

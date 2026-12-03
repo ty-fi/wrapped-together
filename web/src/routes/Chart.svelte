@@ -27,6 +27,7 @@
   }
 
   $effect(() => {
+    if (!world) return;
     const first = ranking[0] && world?.albums.get(ranking[0].album_id);
     setBackdrop({ base: first?.artwork_base ?? null, seed: first ? coverSeed(first) : '', ink: role('chart') });
   });

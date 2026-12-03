@@ -75,7 +75,9 @@ Covers are shown as two-tone ordered dithers instead of pixel mosaics: the cover
 
 The pixel-font title animation (Redaction 100 → 20 → regular) and those font cuts were removed with it.
 
-**Pixel load (kept from the mosaic):** while a cover loads it steps through 6 → 12 → 24-cell full-colour pixel mosaics (110ms each), then settles into the dither, or the photo where one develops in. Once per cover, not on hover; skipped with reduced motion.
+**Pixel load (kept from the mosaic):** photo covers (your list, person pages, the chart preview) arrive by the original refine-in: 6 → 12 → 24 → 48-cell full-colour pixel mosaics (110ms each), then the photo. Dither covers step 6 → 12 → 24, then settle into the dither. Once per cover, not on hover; skipped with reduced motion.
+
+**Background field:** inks are muted for the field only (chroma × 0.5, lightness eased toward the middle, 30% opacity). A new picture builds in over 1.6s by raising the dither threshold, so pins arrive in Bayer order (ease-out); data pages wait for their data first, so the field builds once instead of grooves-then-picture. Resizes and palette changes repaint in place.
 
 ### 4.2 Dye: gradients from the covers
 
