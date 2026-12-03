@@ -14,6 +14,15 @@
   let textarea = $state<HTMLTextAreaElement | null>(null);
   let trigger = $state<HTMLButtonElement | null>(null);
 
+  // On phones the label shows for a moment after the page loads, then the button
+  // shrinks to its icon (CSS applies this only on narrow screens). First visits wait
+  // for the rise-in and rings to finish.
+  let compact = $state(false);
+  $effect(() => {
+    const t = setTimeout(() => (compact = true), seen ? 2500 : 6500);
+    return () => clearTimeout(t);
+  });
+
   // The design-directions board (a Cloudflare preview of the design/options branch).
   const DESIGN_BOARD = 'https://design-options.wrapped-together.pages.dev/design/';
 
@@ -106,8 +115,8 @@
     {/if}
   </div>
 {:else}
-  <button class="fab" class:nudge={!seen} type="button" bind:this={trigger} onclick={() => (feedbackPanel.open = true)}>
-    <Icon name="note" size={18} />Feedback<span class="beta-pill">beta</span>
+  <button class="fab" class:nudge={!seen} class:compact type="button" aria-label="Feedback (beta)" bind:this={trigger} onclick={() => (feedbackPanel.open = true)}>
+    <Icon name="note" size={18} /><span class="label">Feedback<span class="beta-pill">beta</span></span>
   </button>
 {/if}
 
@@ -127,7 +136,17 @@
     transition: border-color 120ms var(--ease-out), color 120ms var(--ease-out);
   }
   .fab:hover { border-color: var(--saddle); color: var(--sage-200); }
+  .label { display: inline-flex; align-items: center; gap: var(--s-2); white-space: nowrap; }
   .fab .beta-pill { margin-left: calc(-1 * var(--s-1)); }
+  /* Phones: after a moment, just the icon in a 44px circle. The label stays in the
+     accessibility tree (clipped, not removed), so the button keeps its name. */
+  @media (max-width: 640px) {
+    .label { max-width: 10rem; overflow: hidden; transition: max-width 320ms var(--ease-out), opacity 200ms var(--ease-out); }
+    .fab { transition: padding 320ms var(--ease-out), gap 320ms var(--ease-out), border-color 120ms var(--ease-out); }
+    .fab { min-width: 44px; justify-content: center; }
+    .fab.compact { padding: 0; gap: 0; }
+    .fab.compact .label { max-width: 0; opacity: 0; }
+  }
 
   /* First visits only: rise in after the page settles, then two slow saddle rings. */
   .fab.nudge { animation: fab-in 600ms var(--ease-out) 1200ms both; }
@@ -165,7 +184,7 @@
   .actions { display: flex; gap: var(--s-2); flex-wrap: wrap; }
   .sent { color: var(--sage-200); }
   @media (prefers-reduced-motion: reduce) {
-    .fab { transition: none; }
+    .fab, .label { transition: none; }
     .fab.nudge, .fab.nudge::after { animation: none; }
   }
 </style>
