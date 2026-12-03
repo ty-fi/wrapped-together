@@ -1,16 +1,16 @@
 <script lang="ts">
   import { setBackdrop } from '../lib/backdrop.svelte';
-  import { role, theme } from '../lib/theme.svelte';
+  import { activePalette, groundColor, role, theme } from '../lib/theme.svelte';
+  import { avatarCanvas } from '../lib/avatar';
+  import { mute } from '../lib/colors';
   import { onMount, untrack } from 'svelte';
-  import { artworkAt } from '../../../supabase/functions/_shared/itunes';
   import Cover from '../lib/Cover.svelte';
-  import { coverSeed, ditherTile } from '../lib/customCover';
+  import { coverSeed } from '../lib/customCover';
   import { GraphView, type GLink, type GNode, type Layout } from '../lib/graph';
-  import { loadImage } from '../lib/mosaic';
   import { affinities, artistAffinities, distances, rankAlbums } from '../lib/ranking';
   import { navigate } from '../lib/router.svelte';
   import { session } from '../lib/session.svelte';
-  import { allItems, artistKeyOf, firstPick, loadWorld, type World } from '../lib/world';
+  import { allItems, artistKeyOf, loadWorld, type World } from '../lib/world';
   import { TAB_ORDER, type ListKind } from '../../../supabase/functions/_shared/itunes';
 
   let { params }: { params: URLSearchParams } = $props();
@@ -105,23 +105,17 @@
     if (location.pathname + location.search !== next) history.replaceState(null, '', next);
   });
 
-  // Tiles: each member's #1 as a 6×6 mosaic.
-  // Tiles depend on the palette (their ink), so the cache is keyed by it.
-  const tiles = new Map<string, HTMLCanvasElement | null>();
-  async function tileFor(uid: string): Promise<HTMLCanvasElement | null> {
-    const key = `${theme.id}|${theme.ground}|${uid}`;
-    if (tiles.has(key)) return tiles.get(key)!;
-    const album = world ? firstPick(world, uid) : null;
-    if (!album) return tiles.set(key, null), null;
-    try {
-      const img = album.artwork_base ? await loadImage(artworkAt(album.artwork_base, 100)) : null;
-      const c = ditherTile(img, coverSeed(album), 48, 12);
+  // Nodes are members' avatars (6×6 blocks in muted palette colours, as elsewhere).
+  // They depend on the palette and ground, so the cache is keyed by both.
+  const tiles = new Map<string, HTMLCanvasElement>();
+  function tileFor(handle: string): HTMLCanvasElement {
+    const key = `${theme.id}|${theme.ground}|${handle}`;
+    let c = tiles.get(key);
+    if (!c) {
+      c = avatarCanvas(handle, activePalette().colors.map((x) => mute(x, 0.6)), groundColor('loden-800'));
       tiles.set(key, c);
-      return c;
-    } catch {
-      tiles.set(key, null);
-      return null;
     }
+    return c;
   }
 
   onMount(() => {
@@ -143,7 +137,9 @@
   // Push data into the view when the world, centre or edge set changes.
   $effect(() => {
     if (!world || !center || !view) return;
-    const nodes: GNode[] = world.members.map((m) => ({ id: m.id, handle: m.handle, tile: tiles.get(m.id) ?? null, dist: dist.get(m.id) ?? Infinity }));
+    void theme.id; // re-colour avatars when the palette or ground changes
+    void theme.ground;
+    const nodes: GNode[] = world.members.map((m) => ({ id: m.id, handle: m.handle, tile: tileFor(m.handle), dist: dist.get(m.id) ?? Infinity }));
     const links: GLink[] = [
       ...world.members.filter((m) => m.referred_by).map((m) => ({ source: m.id, target: m.referred_by!, kind: 'invite' as const, weight: 1, shared: 0 })),
       ...pulls.map((p) => ({ source: p.a, target: p.b, kind: 'taste' as const, weight: p.weight, shared: p.shared })),
@@ -154,7 +150,6 @@
     void theme.ground;
     view.setData(nodes, links, center.id);
     view.setRadius(radius);
-    Promise.all(nodes.map(async (nd) => (nd.tile = await tileFor(nd.id)))).then(() => view?.draw());
   });
 
   $effect(() => {
@@ -195,6 +190,7 @@
       <div class="canvas-wrap" bind:this={stage}>
         <!-- Pointer-only view; the circle control and the list below carry the same information. -->
         <canvas bind:this={canvas} aria-hidden="true"></canvas>
+        <button class="recenter" type="button" onclick={() => view?.recenter()}>Re-center</button>
         {#if hovered}<p class="hover" aria-hidden="true">@{hovered}</p>{/if}
       </div>
       {#if layout === 'taste' && hasWxyc}
@@ -321,7 +317,14 @@
   .wxyc { display: flex; gap: var(--s-2); align-items: center; min-height: 36px; font-size: var(--step-14); color: var(--paper-500); cursor: pointer; }
   .wxyc input { accent-color: var(--saddle); width: 18px; height: 18px; margin: 0; flex: none; }
   .wxyc a { color: var(--paper-ink); }
-  .hover { pointer-events: none; position: absolute; right: var(--s-4); top: var(--s-3); margin: 0; font-size: var(--step-14); color: var(--paper-500); }
+  .recenter {
+    position: absolute; top: var(--s-3); right: var(--s-3); z-index: 1;
+    min-height: 36px; padding: 0 var(--s-3); border-radius: 8px;
+    border: 1px solid var(--paper-300); background: var(--paper-50); color: var(--paper-ink);
+    font: 500 var(--step-14) var(--font-text); cursor: pointer;
+  }
+  .recenter:hover { border-color: var(--paper-500); }
+  .hover { pointer-events: none; position: absolute; left: var(--s-4); bottom: var(--s-3); margin: 0; font-size: var(--step-14); color: var(--paper-500); }
   .sheet { background: var(--loden-900); padding: var(--s-6) var(--s-4); display: grid; gap: var(--s-6); align-content: start; border-radius: var(--radius-sheet); }
   @media (min-width: 1000px) { .sheet { max-height: min(72vh, 720px); min-height: 380px; overflow-y: auto; padding: var(--s-6); } }
   .control { display: grid; gap: var(--s-4); }

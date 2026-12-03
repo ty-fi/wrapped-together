@@ -27,3 +27,16 @@ export function avatarPattern(handle: string, paletteSize: number): AvatarPatter
   }
   return { cells, colors };
 }
+
+/** The avatar as a tiny canvas (one pixel per block), for drawing on other canvases. */
+export function avatarCanvas(handle: string, colors: string[], ground: string): HTMLCanvasElement {
+  const { cells, colors: pick } = avatarPattern(handle, colors.length);
+  const c = document.createElement('canvas');
+  c.width = c.height = AVATAR_SIZE;
+  const ctx = c.getContext('2d')!;
+  cells.forEach((v, i) => {
+    ctx.fillStyle = v === 0 ? ground : colors[pick[v - 1]!]!;
+    ctx.fillRect(i % AVATAR_SIZE, Math.floor(i / AVATAR_SIZE), 1, 1);
+  });
+  return c;
+}

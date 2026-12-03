@@ -160,6 +160,18 @@ export class GraphView {
     this.relayout();
   }
 
+  /** Fit everyone into view: undoes any zoom and pan, centred on the group. */
+  recenter() {
+    const pts = this.nodes.filter((n) => n.x != null);
+    if (!pts.length || !this.w) return;
+    const xs = pts.map((n) => n.x!), ys = pts.map((n) => n.y!);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const pad = 56; // room for the tiles and their labels
+    const k = Math.max(0.3, Math.min(2, (this.w - pad * 2) / Math.max(1, x1 - x0), (this.h - pad * 2) / Math.max(1, y1 - y0)));
+    const t = zoomIdentity.translate(this.w / 2 - k * (x0 + x1) / 2, this.h / 2 - k * (y0 + y1) / 2).scale(k);
+    select(this.canvas).call(this.zoomer.transform, t);
+  }
+
   setLayout(layout: Layout) {
     if (layout === this.layout) return;
     this.layout = layout;
