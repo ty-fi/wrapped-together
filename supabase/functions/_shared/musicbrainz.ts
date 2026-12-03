@@ -68,3 +68,27 @@ export type MbRecording = {
 };
 
 export type MbArtist = { id: string; name: string; score?: number; disambiguation?: string; country?: string; type?: string };
+
+/** Trim a MusicBrainz search response to what the client needs (shared by both proxies). */
+export function shapeSearch(type: MbSearchType, data: Record<string, unknown>) {
+  if (type === 'recording') {
+    return ((data.recordings ?? []) as MbRecording[])
+      .filter((r) => (r.score ?? 0) >= 50)
+      .map((r) => {
+        // Prefer a release from an album or EP (for the cover), else any.
+        const rel = r.releases?.find((x) => ['Album', 'EP'].includes(x['release-group']?.['primary-type'] ?? '')) ?? r.releases?.[0];
+        return {
+          mbid: r.id, title: r.title, artist: creditName(r as MbReleaseGroup), date: r['first-release-date'] ?? null,
+          album: rel?.title ?? null, rg: rel?.['release-group']?.id ?? null,
+        };
+      });
+  }
+  if (type === 'artist') {
+    return ((data.artists ?? []) as MbArtist[])
+      .filter((a) => (a.score ?? 0) >= 60)
+      .map((a) => ({ mbid: a.id, name: a.name, note: [a.disambiguation, a.country].filter(Boolean).join(' · ') || null }));
+  }
+  return ((data['release-groups'] ?? []) as MbReleaseGroup[])
+    .filter((rg) => isListable(rg) && (rg.score ?? 0) >= 50)
+    .map((rg) => ({ mbid: rg.id, title: rg.title, artist: creditName(rg), date: rg['first-release-date'] ?? null }));
+}

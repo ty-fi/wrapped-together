@@ -2,10 +2,7 @@
 // requests carry an identifying User-Agent (MusicBrainz throttles anonymous
 // browser requests hard). Results are trimmed and cached for ten minutes.
 
-import {
-  MB_API, buildQuery, creditName, isListable,
-  type MbArtist, type MbRecording, type MbReleaseGroup, type MbSearchType,
-} from '../_shared/musicbrainz.ts';
+import { MB_API, buildQuery, shapeSearch, type MbSearchType } from '../_shared/musicbrainz.ts';
 
 const UA = 'WrappedTogether/1.0 ( https://wrapped-together.pages.dev )';
 const TTL_MS = 10 * 60 * 1000;
@@ -30,29 +27,6 @@ async function search(q: string, type: MbSearchType): Promise<Response> {
   return new Response(null, { status: 503 });
 }
 
-function shape(type: MbSearchType, data: Record<string, unknown>) {
-  if (type === 'recording') {
-    return ((data.recordings ?? []) as MbRecording[])
-      .filter((r) => (r.score ?? 0) >= 50)
-      .map((r) => {
-        // Prefer a release from an album or EP (for the cover), else any.
-        const rel = r.releases?.find((x) => ['Album', 'EP'].includes(x['release-group']?.['primary-type'] ?? '')) ?? r.releases?.[0];
-        return {
-          mbid: r.id, title: r.title, artist: creditName(r as MbReleaseGroup), date: r['first-release-date'] ?? null,
-          album: rel?.title ?? null, rg: rel?.['release-group']?.id ?? null,
-        };
-      });
-  }
-  if (type === 'artist') {
-    return ((data.artists ?? []) as MbArtist[])
-      .filter((a) => (a.score ?? 0) >= 60)
-      .map((a) => ({ mbid: a.id, name: a.name, note: [a.disambiguation, a.country].filter(Boolean).join(' · ') || null }));
-  }
-  return ((data['release-groups'] ?? []) as MbReleaseGroup[])
-    .filter((rg) => isListable(rg) && (rg.score ?? 0) >= 50)
-    .map((rg) => ({ mbid: rg.id, title: rg.title, artist: creditName(rg), date: rg['first-release-date'] ?? null }));
-}
-
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   const params = new URL(req.url).searchParams;
@@ -66,7 +40,7 @@ Deno.serve(async (req) => {
 
   const res = await search(q, type);
   if (!res.ok) return json(JSON.stringify({ error: 'MusicBrainz is busy. Try again in a moment.' }), {}, 502);
-  const body = JSON.stringify(shape(type, await res.json()));
+  const body = JSON.stringify(shapeSearch(type, await res.json()));
   if (cache.size > 2000) cache.clear();
   cache.set(key, { at: Date.now(), body });
   return json(body, { 'Cache-Control': 'public, max-age=600' });
