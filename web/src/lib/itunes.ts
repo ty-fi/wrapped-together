@@ -13,8 +13,9 @@ export type SearchAlbum = {
   year: number | null;
   artwork_base: string | null;
   explicit: boolean;
-  source: 'apple' | 'musicbrainz';
-  /** MusicBrainz release-group id (MusicBrainz results only). */
+  /** 'member': already saved here by a member (hand-added or from MusicBrainz), with its real negative id. */
+  source: 'apple' | 'musicbrainz' | 'member';
+  /** MusicBrainz id (MusicBrainz results, and member entries that came from MusicBrainz). */
   mbid?: string;
   editions: SearchAlbum[]; // other versions (deluxe, clean, remaster) grouped under this one
 };
@@ -131,17 +132,45 @@ export async function searchMusicBrainz(term: string, signal?: AbortSignal, kind
 const resultKey = (a: SearchAlbum) =>
   a.kind === 'artists' ? normalizeTitle(a.title) : `${a.artist.toLowerCase()}\u0000${normalizeTitle(a.title)}`;
 
-/** Apple first; then MusicBrainz results Apple doesn't already have (same artist + title, or same name). */
-export function mergeResults(apple: SearchAlbum[], mb: SearchAlbum[], max = 20): SearchAlbum[] {
+/**
+ * Apple first; then entries members already added (see shared-search.ts), then MusicBrainz.
+ * A later source's result is dropped when an earlier one has it: same artist + title,
+ * same name (artists), or same MusicBrainz id.
+ */
+export function mergeResults(apple: SearchAlbum[], mb: SearchAlbum[], shared: SearchAlbum[] = [], max = 20): SearchAlbum[] {
   const seen = new Set(apple.flatMap((a) => [a, ...a.editions]).map(resultKey));
-  const extra: SearchAlbum[] = [];
-  for (const a of mb) {
-    const k = resultKey(a);
-    if (seen.has(k)) continue;
-    seen.add(k);
-    extra.push(a);
-  }
-  return [...apple, ...extra.slice(0, 8)].slice(0, max);
+  const take = (list: SearchAlbum[], limit: number) => {
+    const out: SearchAlbum[] = [];
+    for (const a of list) {
+      const keys = [resultKey(a), ...(a.mbid ? [`mbid:${a.mbid}`] : [])];
+      if (keys.some((k) => seen.has(k))) continue;
+      for (const k of keys) seen.add(k);
+      out.push(a);
+    }
+    return out.slice(0, limit);
+  };
+  const members = take(shared, 5);
+  return [...apple, ...members, ...take(mb, 8)].slice(0, max);
+}
+
+/**
+ * Words for PostgREST `ilike` filters. Characters that are syntax inside `or=(...)`
+ * (commas, parentheses, quotes, backslashes, colons) and the wildcards `*` and `%`
+ * become spaces. At most four words.
+ */
+export function filterWords(term: string): string[] {
+  return term
+    .toLowerCase()
+    .replace(/[,()*%"'\\:]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length > 0)
+    .slice(0, 4);
+}
+
+/** One `or` filter per word, so every word must appear in one of the entry's columns. */
+export function sharedFilters(term: string, kind: ListKind): string[] {
+  const cols = kind === 'artists' ? ['name'] : ['title', 'artist'];
+  return filterWords(term).map((w) => cols.map((c) => `${c}.ilike.*${w}*`).join(','));
 }
 
 // ---------------------------------------------------------------------------

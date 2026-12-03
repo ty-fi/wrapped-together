@@ -37,6 +37,36 @@ describe('mergeResults', () => {
     ];
     expect(mergeResults(apple, mb).map((r) => r.id)).toEqual([1, -2]);
   });
+  it('puts member entries after Apple and drops MusicBrainz results they already cover', () => {
+    const apple = [a(1, 'Big Record', 2026, false, 'Artist')];
+    const shared = [
+      { ...a(-5, 'Big Record', 2026, false, 'Artist'), source: 'member' as const }, // Apple has it
+      { ...a(-6, 'Tape Only', 2026, false, 'Artist'), source: 'member' as const },
+      { ...a(-7, 'Basement Demos', 2026, false, 'Other'), source: 'member' as const, mbid: 'z' },
+    ];
+    const mb = [
+      { ...a(-1e12 - 1, 'Tape Only', 2026, false, 'Artist'), source: 'musicbrainz' as const, mbid: 'y' }, // same title + artist
+      { ...a(-1e12 - 2, 'Basement Demos (Tape)', 2026, false, 'Other Band'), source: 'musicbrainz' as const, mbid: 'z' }, // same MBID
+      { ...a(-1e12 - 3, 'Fresh', 2026, false, 'Artist'), source: 'musicbrainz' as const, mbid: 'w' },
+    ];
+    expect(mergeResults(apple, mb, shared).map((r) => r.id)).toEqual([1, -6, -7, -1e12 - 3]);
+  });
+});
+
+import { filterWords, sharedFilters } from './itunes';
+describe('shared search filters', () => {
+  it('strips characters that would break a PostgREST or= filter', () => {
+    expect(filterWords('  Sgt. Pepper\'s (Remix), *live* 100% ')).toEqual(['sgt.', 'pepper', 's', 'remix']);
+    expect(filterWords('a\\b:c"d')).toEqual(['a', 'b', 'c', 'd']);
+    expect(filterWords('(),*')).toEqual([]);
+  });
+  it('matches title or artist per word, or name for artists', () => {
+    expect(sharedFilters('big thief', 'albums')).toEqual([
+      'title.ilike.*big*,artist.ilike.*big*',
+      'title.ilike.*thief*,artist.ilike.*thief*',
+    ]);
+    expect(sharedFilters('Mt. Eerie', 'artists')).toEqual(['name.ilike.*mt.*', 'name.ilike.*eerie*']);
+  });
 });
 
 import { rankSongs } from './itunes';

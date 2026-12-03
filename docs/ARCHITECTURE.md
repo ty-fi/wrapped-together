@@ -176,6 +176,7 @@ The editor (`/me`) has a tab per kind; `AlbumSearch` takes a `kind`. Song result
 
 - **Apple** (browser → iTunes Search, CORS allowed): 250ms debounce, aborted on new input, cached per term. Singles are filtered out. Editions are grouped by artist plus normalised title. List-year releases sort first.
 - **MusicBrainz** (browser → `search-musicbrainz`): 700ms debounce. Results Apple already has (same artist and normalised title) are dropped; up to 8 extras are appended, tagged.
+- **Added by a member** (browser → PostgREST, `lib/shared-search.ts`): 400ms debounce. Hand-added and MusicBrainz entries (`source` custom or musicbrainz) already on someone's list (`list_items!inner`), matched with `ilike` per word on title or artist (name for artists); filter syntax characters are stripped (`filterWords`). Up to 5, placed after Apple and before MusicBrainz, which drops results they already cover (same artist and title, or same MBID). Picking one keeps its real negative id, so `save-list` takes it as `{ id }` and no duplicate is made. Failures are silent.
 - **Hand-added:** "Can't find it? Add it yourself" (artist and album, up to 200 characters each).
 - **Picks** carry their source until they're saved: Apple ids, MusicBrainz MBIDs with a temporary id, custom albums with a temporary id. After a save, the server's albums (real ids) replace the draft.
 
