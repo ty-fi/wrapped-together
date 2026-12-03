@@ -1,6 +1,6 @@
 # Wrapped Together
 
-An invite-only site where friends name their top albums of the year: five, up to ten. Everyone's lists get wrapped together into one chart. Each person gets a poster to share, and a graph shows who brought in whom and whose taste runs close.
+An invite-only site where friends name their top artists, songs and albums of the year: five of each, up to ten, and one list is enough. Everyone's lists get wrapped together into one chart per kind. Each person gets a poster to share, and a graph shows who brought in whom and whose taste runs close.
 
 **Live:** https://wrapped-together.pages.dev · **Status:** beta (December 2026)
 
@@ -11,13 +11,15 @@ An invite-only site where friends name their top albums of the year: five, up to
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Stack, data model, functions, every flow |
 | [docs/PLAN.md](docs/PLAN.md) | What's done, what's left, ideas |
 | [AGENTS.md](AGENTS.md) | Operating notes and gotchas: deploy order, production config, testing |
+| [supabase/schema.sql](supabase/schema.sql) | Read-only snapshot of production's schema (tables, functions, policies, grants); refresh with `scripts/schema/refresh.sh` |
 
 ## Stack
 
-- **Web:** Vite, Svelte 5 and TypeScript in `web/`, on Cloudflare Pages, with two Pages Functions for link previews.
-- **Backend:** Supabase: Postgres with row-level security, email magic-link auth sent through Resend, one Edge Function (`save-list`), and Storage for posters.
-- **Album data:** Apple Music (iTunes Search and Lookup), MusicBrainz with the Cover Art Archive, and hand-added albums.
-- **Taste data:** shared albums, plus related artists from the [WXYC semantic index](https://github.com/WXYC/semantic-index).
+- **Web:** Vite, Svelte 5 and TypeScript in `web/`, on Cloudflare Pages, with Pages Functions for link previews and the MusicBrainz search proxy (`/api/musicbrainz`).
+- **Backend:** Supabase: Postgres with row-level security, email magic-link auth sent through Resend, two Edge Functions (`save-list`, `send-invite`), and Storage for posters.
+- **Email:** Resend, from `noreply@wrapped.tyfi.computer` (sign-in through Supabase's SMTP; invites through Resend's API).
+- **Music data:** Apple Music (iTunes Search and Lookup), MusicBrainz with the Cover Art Archive, hand-added entries, and entries other members already added.
+- **Taste data:** shared entries, plus related artists from the [WXYC semantic index](https://github.com/WXYC/semantic-index).
 - **Colors:** [NatParksPalettes](https://github.com/kevinsblake/NatParksPalettes).
 
 ## Develop
@@ -26,7 +28,8 @@ An invite-only site where friends name their top albums of the year: five, up to
 # Database (repo root; needs Docker)
 supabase start                 # local Postgres, Auth, Storage, Mailpit
 supabase db reset              # migrations + the 8-member dev seed
-supabase functions serve       # save-list on :54321
+supabase functions serve       # save-list and send-invite on :54321 (send-invite needs RESEND_API_KEY;
+                               #   point RESEND_API_URL at a stand-in to test without emailing anyone)
 supabase test db               # pgTAP tests
 
 # Web

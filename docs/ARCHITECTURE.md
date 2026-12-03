@@ -9,7 +9,8 @@ As built (December 2026). Operating notes and gotchas live in [AGENTS.md](../AGE
  │ Vite + Svelte 5 + TypeScript SPA (web/)                               │
  │ /  /i/:code  /auth/callback  /me  /u/:handle  /chart  /graph          │
  │ /about  /beta                                                         │
- │ Pages Functions: /i/:code, /u/:handle → per-person link previews      │
+ │ Pages Functions: /i/:code, /u/:handle → per-person link previews;     │
+ │   /api/musicbrainz → MusicBrainz search (edge-cached)                 │
  └───┬─────────────────┬───────────────────────┬───────────────────┬─────┘
      │ album search    │ supabase-js           │ covers            │ MB search
      ▼                 ▼                       ▼                   ▼
@@ -20,7 +21,7 @@ As built (December 2026). Operating notes and gotchas live in [AGENTS.md](../AGE
                     │ Edge Functions:                         │
                     │   save-list ──► iTunes lookup,          │
                     │                 MusicBrainz, WXYC       │
-                    │                                         │
+                    │   send-invite ──► Resend API            │
                     │ Storage: posters (public bucket)        │
                     └─────────────────────────────────────────┘
 ```
@@ -30,9 +31,10 @@ As built (December 2026). Operating notes and gotchas live in [AGENTS.md](../AGE
 | Hosting | Cloudflare Pages, Git integration on `main` (root `web`, build `npm run build`, output `dist`) |
 | Backend | Supabase project `our-top-10` (ref `ydjsuchsmylgwegotwhq`) |
 | Access | Invite link required to join; @tyfi is the root. Reading is public. |
-| Sign-in | Email magic link via Resend SMTP; branded template; token-hash links verified by the app |
-| Albums | Apple Music, then MusicBrainz release groups, then hand-added; 5–10 per list |
-| Taste | Shared albums plus WXYC related artists |
+| Sign-in | Email magic link via Resend SMTP from `noreply@wrapped.tyfi.computer`; branded template; token-hash links verified by the app |
+| Invites | Invite links (Copy, Share, or emailed by `send-invite`); posters carry the link as a QR code |
+| Lists | Artists, songs and albums (tabs in that order, artists first), 5–10 each, any one counts. Sources: Apple Music, members' existing entries, MusicBrainz, hand-added |
+| Taste | Shared entries plus WXYC related artists |
 | Year | 2026 lists; any release year may be listed |
 
 ## 2. Frontend (`web/`)
@@ -51,6 +53,7 @@ As built (December 2026). Operating notes and gotchas live in [AGENTS.md](../AGE
   - `dither.ts` and `customCover.ts`: dither core and covers.
   - `mosaic.ts`: image loading and the pixel refine-in.
   - `poster.ts`: canvas posters.
+  - `avatar.ts`, `Avatar.svelte`: 6×6 block avatars seeded by handle, in muted palette colours.
   - `graph.ts`: d3-force on canvas.
   - `colors.ts`: OKLab maths and dye.
 - **Libraries:** `@supabase/supabase-js`, `d3-force`, `d3-zoom`, `d3-selection`, `qrcode`, and `@fontsource` packages for Redaction and Schibsted Grotesk. No UI kit.
@@ -247,7 +250,8 @@ On any failure they return the plain page. Every other route uses the static `og
 
 ## 12. Beta tools
 
-- **Feedback:** a form in the footer, which needs no account. `submit_feedback` stores the text, contact, page, and handle if signed in.
+- **Feedback:** the floating Feedback button (bottom right of every page; the footer's "send feedback" link opens it too) needs no account. `submit_feedback` stores the text, contact, page, and handle if signed in. The panel links to the design-directions board.
+- **Beta markers:** the BETA pill by the wordmark (links to `/beta`) and on the Feedback button.
 - **Errors:** `lib/telemetry.ts` sends browser errors, unhandled rejections, failed saves and failed profile loads to `log_client_error` (deduplicated, at most 20 per session).
 - **Reading them:** `supabase db query --remote "select * from feedback order by at desc"` (and the same for `client_errors`).
 - **GitHub:** `.github/ISSUE_TEMPLATE/feedback.yml` is a two-field issue form; the about page links to it.
@@ -262,19 +266,21 @@ On any failure they return the plain page. Every other route uses the static `og
 │  ├─ src/routes/          one component per page
 │  ├─ src/lib/             state, rendering, search, ranking, tests (*.test.ts)
 │  ├─ src/styles/          tokens.css, base.css
-│  ├─ functions/, preview/ Pages Functions for link previews
-│  ├─ public/              og.png, favicon.svg
+│  ├─ functions/, preview/ Pages Functions: link previews, api/musicbrainz
+│  ├─ public/              og.png, favicon.svg, apple-touch-icon.png
 │  ├─ .env.production      public Supabase URL and key (committed on purpose)
 │  └─ wrangler.toml        Pages project config
 ├─ supabase/
 │  ├─ migrations/          schema history (never edit an applied one)
-│  ├─ functions/           save-list, _shared (itunes, musicbrainz, wxyc)
+│  ├─ schema.sql           read-only snapshot of production's schema (scripts/schema/refresh.sh)
+│  ├─ functions/           save-list, send-invite, _shared (itunes, musicbrainz, wxyc, invite-email)
 │  ├─ templates/sign-in.html
 │  ├─ tests/core.test.sql  pgTAP
 │  ├─ seed.sql             local dev seed: 8 members with real albums
 │  └─ config.toml          LOCAL settings (never push it whole; see AGENTS.md)
 ├─ scripts/demo/           add or remove demo members (production design review)
 ├─ scripts/wxyc/           WXYC re-match backfill
+├─ scripts/schema/         refresh.sh: regenerate supabase/schema.sql from production
 ├─ .claude/                impeccable skill and agents for Claude Code
 └─ .github/ISSUE_TEMPLATE/ feedback form
 ```

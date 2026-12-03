@@ -1,50 +1,54 @@
 # Plan and status
 
-Updated 2026-12-03. The site is live at https://wrapped-together.pages.dev and in pre-beta.
+Updated 2026-12-03. The site is live at https://wrapped-together.pages.dev and ready for beta testers.
 
 ## Done
 
 | Area | What's there |
 |---|---|
-| Foundations | Repo `ty-fi/wrapped-together`; Cloudflare Pages from `main`; Supabase project with 8 migrations; Resend SMTP with a branded sign-in email |
-| Joining | Invite links, invite landing with the inviter's #1, email links that work in any browser, handle claim, root claim for the owner, recovery from joining in another tab |
-| Lists | Albums, songs and artists, each 5–10 entries (any one list counts); search across Apple Music and MusicBrainz; hand-added albums; drag and keyboard reordering; drafts survive reloads; server-verified saves |
-| Pages | Home patchwork and chart preview, person pages with links and closest taste, "Our 2026, wrapped" chart, graph with circle charts, how it works, beta checklist, not found |
-| Sharing | Feed and story posters (pick which lists go on them) with a QR invite code; a link card; per-person link previews for `/i/` and `/u/` links |
-| Taste | Shared albums plus WXYC related artists (fuzzy matched, cached, backfilled); a taste-weighted graph layout |
-| Design | Dither system, pixel refine-in, gradual muted background, four NatParksPalettes palettes, three grounds, triangle-shows style footer |
-| Beta tools | Beta chip by the title, floating Feedback button on every page, automatic error capture, GitHub issue form, demo-data scripts |
-| Profiles | Optional Instagram, Bluesky, Last.fm, Rate Your Music, Bandcamp and website links |
-| Tests | 34 unit tests (vitest), 52 database tests (pgTAP), browser runs of each main flow against the local stack |
+| Foundations | Repo `ty-fi/wrapped-together`; Cloudflare Pages from `main`; Supabase project with 10 migrations and a read-only schema snapshot (`supabase/schema.sql`); Resend email from `noreply@wrapped.tyfi.computer` |
+| Joining | Invite-only during the beta. Invite links (Copy, Share, or emailed from the site), invite landing with the inviter's avatar and #1, email links that work in any browser, handle claim, root claim for the owner |
+| Lists | Artists, songs and albums (tabs in that order, artists first), 5–10 each, any one counts. Search across Apple Music, MusicBrainz (Cloudflare proxy, edge-cached) and entries other members added; hand-added entries; drag and keyboard reordering; drafts survive reloads; server-verified saves |
+| Pages | Home, a chart per kind, person pages with every posted list, avatars, links and closest taste, graph with per-kind circle charts, how it works, beta checklist |
+| Sharing | "Invite friends" on `/me`: invite link, invite emails (limited, addresses never stored), and the poster builder. Feed and story posters (pick which lists) with a QR invite code; link cards; per-person link previews |
+| Taste | Shared entries plus WXYC related artists; a taste-weighted graph layout |
+| Design | Dither system, pixel refine-in, muted background, four NatParksPalettes palettes, three grounds, block avatars, W favicon, triangle-shows style footer |
+| Beta tools | BETA pills, floating Feedback button (first-visit nudge; links to the design board), automatic error capture, GitHub issue form, demo-data scripts, design-directions board (branch `design/options`) |
+| Tests | 48 unit tests (vitest), 62 database tests (pgTAP), browser runs of each main flow |
 
 ## Before beta testers arrive
 
-1. ~~Remove the demo members~~ (done 2026-12-03).
-2. **Post your own list** as @tyfi, so testers see a real one first.
-3. **Test on real phones:**
-   - the sign-in email arrives and opens the app;
-   - sharing a poster to an Instagram story;
-   - link previews in iMessage, WhatsApp and Instagram DMs.
-4. **Pick the defaults** you want visitors to see first: palette (Chamonix?) and ground (olive?).
+1. **Test email on your phone:** sign out and back in (the first sign-in email through Resend), and send yourself an invite from `/me`. If either doesn't arrive, check Resend's Logs.
+2. **Walk through as a new member** with a second address: invite email → invite page → sign in → handle → a list → publish → poster to an Instagram story → invite link in a group chat (check the preview). Remove the test member afterwards.
+3. **Post your songs and artists lists** as @tyfi, so those charts aren't empty.
+4. **Pick the defaults** visitors see first: palette and ground (Chamonix and olive today).
 
 ## During beta
 
 - Read `feedback` and `client_errors` daily (queries in AGENTS.md); fix what comes up.
-- Watch MusicBrainz "busy" rates. If they hurt, cache search results in the database, or move the proxy to Cloudflare (whose outbound IPs differ from Supabase's).
-- Check Resend's daily limit (100 emails a day on the free plan) if many people join at once.
+- Watch Resend's daily limit (100 emails a day, free plan; invites are capped at 60).
+- Watch MusicBrainz "busy" rates; if they bite, show "MusicBrainz is busy, trying again…" in search.
+- Collect votes on the design board; then build the chosen direction as a style switch.
+
+## Decided, on hold
+
+- "People who know each other" connections (mutual confirmation, plus norms).
+- Spotify-style extras: a taste-twin card, a story sequence.
+- Squashing migrations into one baseline: at the end of the beta, checked against production's grants.
 
 ## Not done yet
 
-- **Design pass** with impeccable: `critique` on the person page, poster and editor; `audit`; `polish`.
+- **Design pass** with impeccable: `critique`, `audit`, `polish`.
 - **Graph performance** with about 300 members on a mid-range phone.
-- **CI:** a GitHub Action running `npm test`, `npm run check`, `npm run build` and `impeccable detect`. Nothing runs automatically today.
-- **Retire the old Cloudflare project** (`our-top-ten`) and its Supabase redirect URLs.
+- **CI:** a GitHub Action running the unit tests, type check, build and `impeccable detect`. Nothing runs automatically today.
+- **Retire the old Cloudflare project** (`our-top-ten`) and its Supabase redirect URLs; delete the `design/options` branch after voting.
 - **Dependabot** for `web/package.json`.
+- **Custom domain** (optional): serve the site from `wrapped.tyfi.computer` so the site and email match.
 
 ## Ideas
 
-- Merge editions in the chart (an `album_aliases` table), so the deluxe and standard editions count as one.
+- Merge editions in the chart (an `album_aliases` table), so deluxe and standard editions count as one.
 - Past years and an archive (the schema already keys lists by year).
 - A graph mode with albums as nodes (people ↔ albums).
-- Send in-app feedback to GitHub issues automatically (needs a GitHub token in Supabase secrets).
+- Send in-app feedback to GitHub issues automatically.
 - Per-person poster themes from their own palette choice.

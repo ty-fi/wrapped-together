@@ -6,7 +6,7 @@ Operating notes for anyone (human or agent) changing this repo. Read ARCHITECTUR
 
 Production is three systems that deploy separately: the Supabase database, the Supabase Edge Functions, and the web app (Cloudflare builds every push to `main`, usually live in about 2 minutes).
 
-1. **Migrations first:** `supabase db push --remote --yes`. The web code reads new columns as soon as it's live (for example, `profiles.links`); shipping the code first breaks every page that loads that table.
+1. **Migrations first:** `supabase db push --remote --yes`. The web code reads new columns as soon as it's live (for example, `profiles.links`); shipping the code first breaks every page that loads that table. Then refresh the reference schema: `scripts/schema/refresh.sh` (commit `supabase/schema.sql` with the migration).
 2. **Functions second:** `supabase functions deploy <name> --yes`. The CLI refuses to deploy to production from an agent without an explicit yes, so ask the owner first.
 3. **Code last:** `git push`.
 
@@ -15,6 +15,8 @@ Check after each step: query the live REST API with the publishable key, curl th
 ## Database
 
 - **Never edit an applied migration.** Add a new one.
+- **What exists now:** read `supabase/schema.sql`, a snapshot of production (with its real grants). It's for reading only; migrations are the source of truth.
+- **Service role needs grants too.** Edge Functions use the service role, and hosted Supabase doesn't grant it table privileges by default either: `send-invite` once couldn't read `invites` in production. Grant what each function reads or writes, and test it in pgTAP.
 - **Grant privileges explicitly.** Hosted Supabase no longer grants table privileges to `anon` or `authenticated` by default; the local stack still does. A missing `grant select` once made every page fail in production while every local test passed. Every new table needs its grants (and revokes) in its migration, and `supabase/tests/core.test.sql` checks the important ones with `has_table_privilege`.
 - **Writes go through security-definer RPCs or the `save-list` function.** Tables have no write policies for `anon` or `authenticated`.
 - **Local quirks:** `supabase db query -f` can't run multi-statement files against the local stack (it works with `--remote`). Locally, pipe them through `docker exec -i <supabase_db_container> psql -U postgres`.

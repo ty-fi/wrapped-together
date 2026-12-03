@@ -2,12 +2,12 @@
 
 ## What it is
 
-An invite-only, year-end album list swap for a group of friends and friends of friends. Each person names their top 5 albums of the year (up to 10). The site:
+An invite-only, year-end list swap for a group of friends and friends of friends. Each person names their top 5 artists, songs or albums of the year (up to 10 of each; one list is enough). The site:
 
 - wraps every list into one shared chart, "Our 2026, wrapped"
 - gives each person a page, a poster sized for Instagram (feed and story) with a QR code for their invite link, and link previews that show their poster
 - maps the group: who invited whom, and who sits close in taste, including through related artists from the WXYC semantic index
-- re-runs the chart for any corner of the group ("top albums within 2 steps of @sam")
+- re-runs the chart for any corner of the group ("top artists within 2 steps of @sam")
 
 The name nods to the year-end "wrapped" season. The design deliberately borrows none of Spotify's branding.
 
