@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupEditions, normalizeTitle, type SearchAlbum } from './itunes';
+import { attachExamples, groupEditions, normalizeTitle, type SearchAlbum } from './itunes';
 
 const a = (id: number, title: string, year = 2026, explicit = false, artist = 'Artist'): SearchAlbum => ({
   id, title, artist, year, explicit, artwork_base: 'x/{w}x{h}bb.jpg', editions: [], source: 'apple',
@@ -80,5 +80,22 @@ describe('rankSongs', () => {
     ];
     expect(rankSongs(results, 'vampire empire big thief').map((r) => r.id)).toEqual([3, 1, 2]);
     expect(rankSongs(results, 'vampire empire').map((r) => r.id)).toEqual([1, 3, 2]); // no artist named: Apple's order, noise last
+  });
+});
+
+describe('attachExamples', () => {
+  const artist = (id: number) => ({ id, kind: 'artists' as const, title: 'Wednesday', artist: 'Alternative', year: null, artwork_base: null, explicit: false, source: 'apple' as const, editions: [] });
+  it('gives each artist its own album, title, year and cover', () => {
+    const out = attachExamples([artist(1), artist(2), artist(3)], [
+      { wrapperType: 'artist', artistId: 1 },
+      { wrapperType: 'collection', artistId: 1, collectionName: 'Bleeds', releaseDate: '2025-09-19T07:00:00Z', artworkUrl100: 'https://is1.mzstatic.com/image/thumb/x/100x100bb.jpg' },
+      { wrapperType: 'collection', artistId: 1, collectionName: 'Second album, ignored', releaseDate: '2020-01-01' },
+      { wrapperType: 'collection', artistId: 2, collectionName: 'Last Kiss', releaseDate: '1974-01-01' },
+    ]);
+    expect(out[0]!.example).toEqual({ title: 'Bleeds', year: 2025 });
+    expect(out[0]!.artwork_base).toMatch(/\{w\}x\{h\}bb\.jpg$/);
+    expect(out[1]!.example).toEqual({ title: 'Last Kiss', year: 1974 });
+    expect(out[1]!.artwork_base).toBeNull();
+    expect(out[2]!.example).toBeUndefined();
   });
 });

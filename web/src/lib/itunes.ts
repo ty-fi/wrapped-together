@@ -18,6 +18,8 @@ export type SearchAlbum = {
   /** MusicBrainz id (MusicBrainz results, and member entries that came from MusicBrainz). */
   mbid?: string;
   editions: SearchAlbum[]; // other versions (deluxe, clean, remaster) grouped under this one
+  /** Artists only: one of their albums, so same-named artists can be told apart. */
+  example?: { title: string; year: number | null };
 };
 
 /** Strips edition noise so "X (Deluxe Edition)" groups with "X". */
@@ -178,8 +180,8 @@ export function sharedFilters(term: string, kind: ListKind): string[] {
 const songCache = new Map<string, SearchAlbum[]>();
 const artistCache = new Map<string, SearchAlbum[]>();
 
-async function itunes(params: Record<string, string>, signal?: AbortSignal) {
-  const url = new URL('https://itunes.apple.com/search');
+async function itunes(params: Record<string, string>, signal?: AbortSignal, endpoint: 'search' | 'lookup' = 'search') {
+  const url = new URL(`https://itunes.apple.com/${endpoint}`);
   url.search = new URLSearchParams({ ...params, country: 'US' }).toString();
   const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`search failed: ${res.status}`);
@@ -237,7 +239,17 @@ export async function searchArtists(term: string, signal?: AbortSignal): Promise
   const hit = artistCache.get(q);
   if (hit) return hit;
   const raw = (await itunes({ term: q, entity: 'musicArtist', limit: '15' }, signal)).filter(isArtist) as ItunesArtist[];
-  const out = raw.map<SearchAlbum>((r) => ({
+  // One album per artist, in one request, so same-named artists can be told apart
+  // ("Wednesday · Bleeds (2025)" vs "Wednesday · Last Kiss (1974)"). Best effort.
+  let albums: Record<string, unknown>[] = [];
+  if (raw.length) {
+    try {
+      albums = await itunes({ id: raw.map((r) => r.artistId).join(','), entity: 'album', limit: '1' }, signal, 'lookup');
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') throw e;
+    }
+  }
+  const out = attachExamples(raw.map<SearchAlbum>((r) => ({
     id: r.artistId,
     kind: 'artists',
     title: r.artistName,
@@ -247,9 +259,28 @@ export async function searchArtists(term: string, signal?: AbortSignal): Promise
     explicit: false,
     source: 'apple',
     editions: [],
-  }));
+  })), albums);
   artistCache.set(q, out);
   return out;
+}
+
+/** Give each artist result its first album from an Apple lookup: a title, year and cover. */
+export function attachExamples(artists: SearchAlbum[], lookup: Record<string, unknown>[]): SearchAlbum[] {
+  const byArtist = new Map<number, Record<string, unknown>>();
+  for (const r of lookup) {
+    if (r.wrapperType !== 'collection' || typeof r.artistId !== 'number' || byArtist.has(r.artistId)) continue;
+    byArtist.set(r.artistId, r);
+  }
+  return artists.map((a) => {
+    const al = byArtist.get(a.id);
+    if (!al || typeof al.collectionName !== 'string') return a;
+    const year = typeof al.releaseDate === 'string' ? Number(al.releaseDate.slice(0, 4)) || null : null;
+    return {
+      ...a,
+      example: { title: al.collectionName, year },
+      artwork_base: a.artwork_base ?? (typeof al.artworkUrl100 === 'string' ? artworkBase(al.artworkUrl100) : null),
+    };
+  });
 }
 
 /** Apple search for any kind. */

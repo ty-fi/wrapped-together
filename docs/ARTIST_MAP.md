@@ -105,12 +105,23 @@ Used to turn our artists into MusicBrainz IDs for ListenBrainz. The search alrea
 
 ### 6.1 Matching our artists (entity resolution)
 
-Names alone are ambiguous: "Wednesday", "Geese" and "MIKE" each match several artists. We know more than the name, though: the albums and songs people picked.
+Names alone are ambiguous: Apple has at least six different artists called "Wednesday". The fix comes in layers, strongest first.
 
-- **Candidates:** search by normalised name, reusing the current `norm()` (accents, "the", abbreviations, first-billed collaborator).
-- **Confirm by works:** prefer the candidate whose releases include a title from our lists (album title, or a song's album). For artists listed only as artists, fall back to name similarity ≥ 0.88 plus popularity tie-breaks, and mark the match as unconfirmed.
-- **Store the match** with its method and confidence, so a wrong one can be corrected by hand.
-- **MusicBrainz → Discogs bridge:** many MusicBrainz artists already carry a Discogs URL relationship. Use it when present; it's the most reliable match.
+**1. The member picks, and we keep the ID.** Artist search shows one album per result, so a member chooses knowingly: "Wednesday · Alternative · Bleeds (2025)" vs "Wednesday · Pop · Last Kiss (1974)". Shipped 2026-12-03 (`attachExamples` in `web/src/lib/itunes.ts`, one batched Apple lookup per search). The pick stores a unique ID: Apple's artist ID, or the MusicBrainz ID for MusicBrainz results.
+
+**2. Follow IDs, don't guess.** MusicBrainz records each artist's links to other services. From the stored Apple ID we can reach the MusicBrainz ID (for ListenBrainz), and from that the Discogs ID, with no name matching at all. Checked: Big Thief's MusicBrainz entry links to Apple Music 1083255351 and Discogs 5009441. Not every artist has these links, so the checks below remain.
+
+**3. Common-sense checks** for entries without a usable ID (hand-added artists, older entries, missing links), in order of strength:
+
+1. **Catalogue match:** the candidate's releases include an album or song from our lists. Decisive.
+2. **Listener volume:** ListenBrainz's popularity endpoint (`POST api.listenbrainz.org/1/popularity/artist` with MBIDs) returns total listens and listeners; Big Thief has 601,772 listens from 10,781 listeners. A candidate with at least 10 times the listeners of the next wins; closer than that is treated as ambiguous.
+3. **Recent activity:** a year-end list favours artists with releases in the last few years.
+4. **The member's other picks:** a candidate whose ListenBrainz neighbours or Discogs styles overlap with the member's other artists is likelier.
+5. **Apple's ranking:** its search order already favours popular, current artists.
+
+A guess is accepted only when these agree clearly. Otherwise the artist is stored as unconfirmed and weighted down, rather than guessed.
+
+**4. Store the result** with its method (`picked`, `id-link`, `catalogue`, `heuristic`, `manual`) and confidence. A small "Not this artist?" control on a member's list lets them re-pick, which then overrides everything.
 
 ### 6.2 Signals
 
@@ -154,7 +165,7 @@ New tables. Each migration includes explicit grants, per AGENTS.md: the public r
 
 | Table | Columns | Notes |
 |---|---|---|
-| `artist_ids` | `artist_key` (our normalised name), `mbid`, `discogs_id`, `match_method`, `match_confidence`, `checked_at` | One row per listed artist. Manual overrides set `match_method = 'manual'`. |
+| `artist_ids` | `artist_key` (our normalised name), `apple_id`, `mbid`, `discogs_id`, `match_method` (`picked`, `id-link`, `catalogue`, `heuristic`, `manual`), `match_confidence`, `checked_at` | One row per listed artist. Re-picks set `match_method = 'manual'`. |
 | `artist_signals` | `artist_key`, `lb_neighbours` jsonb, `styles` jsonb, `labels` jsonb, `fetched_at` | Raw per-artist inputs, for debugging and recompute. Not read by the site. |
 | `artist_similarity` | `a`, `b` (artist keys, a < b), `score`, `distance`, `hops`, `parts` jsonb (per-signal scores), `why` jsonb (top shared label/person, path) | What the site reads. |
 

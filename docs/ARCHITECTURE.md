@@ -191,7 +191,7 @@ friend opens /i/K7Q2MX9A  → invite_preview: "@sam invited you" + Sam's #1
 
 ## 6. Search (client, `lib/itunes.ts`, `AlbumSearch.svelte`)
 
-The editor (`/me`) has a tab per kind, Artists, Songs, Albums, opening on Artists (`TAB_ORDER` in `_shared/itunes.ts`; `LIST_KINDS` is the storage order and must not change); `AlbumSearch` takes a `kind`. Song results are re-ranked (`rankSongs`) so the named artist comes first and karaoke, tribute and cover versions sink. Drafts are kept per kind in localStorage.
+Artist results show one album each (title, year and cover, from one batched Apple lookup), so same-named artists can be told apart; the pick stores Apple's artist ID. The editor (`/me`) has a tab per kind, Artists, Songs, Albums, opening on Artists (`TAB_ORDER` in `_shared/itunes.ts`; `LIST_KINDS` is the storage order and must not change); `AlbumSearch` takes a `kind`. Song results are re-ranked (`rankSongs`) so the named artist comes first and karaoke, tribute and cover versions sink. Drafts are kept per kind in localStorage.
 
 - **Apple** (browser → iTunes Search, CORS allowed): 250ms debounce, aborted on new input, cached per term. Singles are filtered out. Editions are grouped by artist plus normalised title. List-year releases sort first.
 - **MusicBrainz** (browser → `/api/musicbrainz`): 700ms debounce. Results Apple already has (same artist and normalised title) are dropped; up to 8 extras are appended, tagged.

@@ -224,7 +224,7 @@
           {:else}<span class="noart" aria-hidden="true"></span>{/if}
           <span class="meta">
             <span class="title">{r.title}</span>
-            <span class="sub">{r.artist}{r.year ? ` · ${r.year}` : ''}{r.explicit ? ' · Explicit' : ''}{r.source === 'musicbrainz' ? ' · MusicBrainz' : r.source === 'member' ? ' · Added by a member' : ''}</span>
+            <span class="sub">{r.artist}{r.example ? ` · ${r.example.title}${r.example.year ? ` (${r.example.year})` : ''}` : ''}{r.year ? ` · ${r.year}` : ''}{r.explicit ? ' · Explicit' : ''}{r.source === 'musicbrainz' ? ' · MusicBrainz' : r.source === 'member' ? ' · Added by a member' : ''}</span>
           </span>
           {#if taken}<span class="tag">On your list</span>{/if}
         </li>
