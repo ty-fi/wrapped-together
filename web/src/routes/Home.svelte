@@ -8,6 +8,8 @@
   import { session } from '../lib/session.svelte';
   import { LIST_YEAR } from '../lib/supabase';
   import { TAB_ORDER, type ListKind } from '../../../supabase/functions/_shared/itunes';
+  import Avatar from '../lib/Avatar.svelte';
+  import { averageDistances, tastePairs } from '../lib/taste';
 
   let world = $state<World | null>(null);
   loadWorld().then((w) => (world = w), () => {});
@@ -32,6 +34,37 @@
     `On ${r.mentions} ${r.mentions === 1 ? 'list' : 'lists'}${r.firsts ? `, #1 on ${r.firsts}` : ''}`;
   const chartHref = $derived(kind === TAB_ORDER[0] ? '/chart' : `/chart?kind=${kind}`);
   const lists = $derived(world ? postedMembers(world).size : 0); // people who've posted anything
+
+  // Two more charts, about people rather than music.
+  type Tab = ListKind | 'tastemakers' | 'pairs';
+  let tab = $state<Tab>(TAB_ORDER[0]!);
+  const pickKind = (k: ListKind) => ((kind = k), (tab = k));
+  const posted = $derived(world ? [...postedMembers(world)] : []);
+  const pairs = $derived(world ? tastePairs(world) : []);
+  const handleOf = (id: string) => world?.byId.get(id)?.handle ?? '';
+  /** Each member's closest other member. */
+  const nearestOf = $derived.by(() => {
+    const best = new Map<string, { id: string; w: number }>();
+    for (const p of pairs) for (const [x, y] of [[p.a, p.b], [p.b, p.a]] as const) if (!best.has(x) || best.get(x)!.w < p.weight) best.set(x, { id: y, w: p.weight });
+    return best;
+  });
+  // Tastemakers: average taste distance to everyone else, most shared or most singular first.
+  let tmWay = $state<'similar' | 'unique'>('similar');
+  const tastemakers = $derived.by(() => {
+    const d = [...averageDistances(pairs, posted)];
+    d.sort((x, y) => (tmWay === 'similar' ? x[1] - y[1] : y[1] - x[1]));
+    // The bar means the same in both views: overlap with everyone (1 − average distance),
+    // scaled to the most connected member. "Unique" simply lists the shortest bars first.
+    const max = Math.max(0.0001, ...d.map(([, dist]) => 1 - dist));
+    return d.slice(0, 10).map(([id, dist]) => ({ id, share: (1 - dist) / max }));
+  });
+  // Closest pairs: the ten most similar pairs of members.
+  const closestPairs = $derived.by(() => {
+    const top10 = [...pairs].filter((p) => p.weight > 0).sort((x, y) => y.weight - x.weight).slice(0, 10);
+    const max = Math.max(0.0001, ...top10.map((p) => p.weight));
+    return top10.map((p) => ({ ...p, share: p.weight / max }));
+  });
+  const enoughPeople = $derived(posted.length >= 3);
 
   // Background: the #1 of the first kind anyone has posted (artists first), set once
   // when the data is in, so switching tabs doesn't rebuild the field.
@@ -77,10 +110,61 @@
       <h2 id="top-h">Our {LIST_YEAR}, wrapped, so far</h2>
       <div class="tabs" role="tablist" aria-label="Chart">
         {#each TAB_ORDER as k (k)}
-          <button type="button" role="tab" aria-selected={kind === k} onclick={() => (kind = k)}>{LABEL[k]}</button>
+          <button type="button" role="tab" aria-selected={tab === k} onclick={() => pickKind(k)}>{LABEL[k]}</button>
         {/each}
+        <button type="button" role="tab" aria-selected={tab === 'tastemakers'} onclick={() => (tab = 'tastemakers')}>Tastemakers</button>
+        <button type="button" role="tab" aria-selected={tab === 'pairs'} onclick={() => (tab = 'pairs')}>Closest pairs</button>
       </div>
-      {#if top.length}
+      {#if tab === 'tastemakers'}
+        <p class="statement">
+          Members with taste most
+          <label class="pick">
+            <span class="visually-hidden">Most similar or most unique</span>
+            <select bind:value={tmWay}>
+              <option value="similar">similar to</option>
+              <option value="unique">unique from</option>
+            </select>
+          </label>
+          everyone else's
+        </p>
+        {#if enoughPeople}
+          <ol>
+            {#each tastemakers as t, i (t.id)}
+              {@const near = nearestOf.get(t.id)}
+              <li>
+                <span class="num tabular" class:first={i === 0} aria-hidden="true">{i + 1}</span>
+                <a class="art" href={`/u/${handleOf(t.id)}`} aria-hidden="true" tabindex="-1"><Avatar handle={handleOf(t.id)} size={56} /></a>
+                <span class="m">
+                  <a class="t" href={`/u/${handleOf(t.id)}`}>@{handleOf(t.id)}</a>
+                  <span class="a">{near ? `Closest to @${handleOf(near.id)}` : 'No overlap with anyone yet'}</span>
+                  <span class="bar" aria-hidden="true"><i style:width={`${t.share * 100}%`}></i></span>
+                </span>
+              </li>
+            {/each}
+          </ol>
+        {:else}
+          <p class="lede quiet">This needs at least three people's lists; {posted.length} so far.</p>
+        {/if}
+        <p class="help-text">Bars show how much each person's taste overlaps with everyone else's (shared picks and related artists), scaled to the most connected member.</p>
+      {:else if tab === 'pairs'}
+        {#if closestPairs.length}
+          <ol>
+            {#each closestPairs as p, i (p.a + p.b)}
+              <li>
+                <span class="num tabular" class:first={i === 0} aria-hidden="true">{i + 1}</span>
+                <span class="duo" aria-hidden="true"><Avatar handle={handleOf(p.a)} size={40} /><Avatar handle={handleOf(p.b)} size={40} /></span>
+                <span class="m">
+                  <span class="t"><a href={`/u/${handleOf(p.a)}`}>@{handleOf(p.a)}</a> &amp; <a href={`/u/${handleOf(p.b)}`}>@{handleOf(p.b)}</a></span>
+                  <span class="a">{p.shared ? `${p.shared} shared ${p.shared === 1 ? 'pick' : 'picks'}` : 'Related artists, no shared picks'}</span>
+                  <span class="bar" aria-hidden="true"><i style:width={`${p.share * 100}%`}></i></span>
+                </span>
+              </li>
+            {/each}
+          </ol>
+        {:else}
+          <p class="lede quiet">No two people overlap yet. Pairs show up as more lists come in.</p>
+        {/if}
+      {:else if top.length}
         <ol>
           {#each top as row, i (row.album_id)}
             {@const a = world.byKind[kind].entries.get(row.album_id)!}
@@ -98,7 +182,7 @@
       {:else}
         <p class="lede quiet">No {NOUN[kind]} lists yet. {#if session.profile}<a href="/me">Post yours</a>.{/if}</p>
       {/if}
-      <p class="links"><a href={chartHref}>Full {NOUN[kind]} chart</a> <a href="/graph">Who's connected</a> {#if session.profile}<a href="/me">Your lists</a>{/if}</p>
+      <p class="links">{#if tab === 'tastemakers' || tab === 'pairs'}<a href="/graph">See everyone on the graph</a>{:else}<a href={chartHref}>Full {NOUN[kind]} chart</a>{/if} <a href="/graph">Who's connected</a> {#if session.profile}<a href="/me">Your lists</a>{/if}</p>
     </section>
   {:else if world}
     <section class="top">
@@ -143,11 +227,22 @@
   .m { display: grid; min-width: 0; }
   .t { font-weight: 500; }
   .a { font-size: var(--step-14); color: var(--sage-400); }
+  a.t, .t a { color: inherit; text-decoration: none; }
+  a.t:hover, .t a:hover { text-decoration: underline; text-decoration-color: var(--saddle); text-underline-offset: 0.2em; }
+  .duo { display: inline-flex; }
+  .duo :global(.avatar + .avatar) { margin-left: -14px; outline: 2px solid var(--loden-950); }
+  .statement { font-family: var(--font-display); font-size: var(--step-28); line-height: 1.4; text-wrap: balance; }
+  .pick select {
+    font: inherit; color: var(--saddle); background: transparent; cursor: pointer;
+    border: 0; border-bottom: 2px solid var(--loden-600); padding: 0 var(--s-1);
+    field-sizing: content;
+  }
+  .pick select:focus-visible { border-bottom-color: var(--saddle); }
   /* Relative strength: one thin bar per row, scaled to #1, on a faint track. Square at the start, rounded at the data end. */
   .bar { display: block; height: 6px; margin-top: var(--s-2); max-width: 28rem; background: var(--loden-800); border-radius: 0 3px 3px 0; }
   .bar i { display: block; height: 100%; background: var(--saddle); border-radius: 0 3px 3px 0; transition: width 320ms var(--ease-out); }
   @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
-  .tabs { display: flex; gap: var(--s-1); border-bottom: 1px solid var(--loden-800); }
+  .tabs { display: flex; flex-wrap: wrap; gap: var(--s-1); border-bottom: 1px solid var(--loden-800); }
   .tabs button {
     background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
     min-height: 44px; padding: 0 var(--s-4); cursor: pointer;

@@ -4,14 +4,15 @@
   import { avatarCanvas } from '../lib/avatar';
   import { mute } from '../lib/colors';
   import Avatar from '../lib/Avatar.svelte';
+  import { pairId, styleMatches as styleMatchSet, tastePairs } from '../lib/taste';
   import { onMount, untrack } from 'svelte';
   import Cover from '../lib/Cover.svelte';
   import { coverSeed } from '../lib/customCover';
   import { GraphView, type GLink, type GNode, type Layout } from '../lib/graph';
-  import { affinities, artistAffinities, distances, rankAlbums } from '../lib/ranking';
+  import { affinities, distances, rankAlbums } from '../lib/ranking';
   import { navigate } from '../lib/router.svelte';
   import { session } from '../lib/session.svelte';
-  import { allItems, artistKeyOf, loadWorld, type World } from '../lib/world';
+  import { allItems, loadWorld, type World } from '../lib/world';
   import { TAB_ORDER, type ListKind } from '../../../supabase/functions/_shared/itunes';
 
   let { params }: { params: URLSearchParams } = $props();
@@ -44,39 +45,18 @@
   // Taste counts every kind: shared albums, songs and artists (combined ids).
   const everything = $derived(world ? allItems(world) : []);
   const taste = $derived(world ? affinities(everything) : []); // ≥ 2 shared: counts as a step
-  const overlap = $derived(world ? affinities(everything, 1) : []); // any overlap: pulls in the taste layout
-  const maxScore = $derived(Math.max(0.01, ...overlap.map((p) => p.score)));
   // Related artists count too (the artist map: ListenBrainz + Discogs). `wxyc=off` still works in old links.
   let useRelated = $state(p0.get('related') !== 'off' && p0.get('wxyc') !== 'off');
-  const related = $derived(
-    world && useRelated ? artistAffinities(everything, (code) => artistKeyOf(world!, code), world.similar) : [],
-  );
   const hasRelated = $derived((world?.similar.size ?? 0) > 0);
-  /** One weight per pair in 0..1: shared albums, blended with related artists when that's on. */
-  const pulls = $derived.by(() => {
-    const m = new Map<string, { a: string; b: string; album: number; artist: number; shared: number }>();
-    for (const p of overlap) m.set(`${p.a}|${p.b}`, { a: p.a, b: p.b, album: p.score / maxScore, artist: 0, shared: p.shared });
-    for (const p of related) {
-      const k = `${p.a}|${p.b}`;
-      const e = m.get(k) ?? { a: p.a, b: p.b, album: 0, artist: 0, shared: 0 };
-      e.artist = p.score;
-      m.set(k, e);
-    }
-    const blend = useRelated && related.length ? 0.5 : 0;
-    return [...m.values()].map((e) => ({ ...e, weight: (1 - blend) * e.album + blend * e.artist }));
-  });
+  /** One weight per pair in 0..1: shared picks, blended with related artists when that's on (lib/taste.ts). */
+  const pulls = $derived(world ? tastePairs(world, useRelated) : []);
   // Taste distance = 1 − similarity (the same blend the taste layout pulls with).
   // Style matches: the closest 10% of all member pairs, among pairs with any overlap.
   const STYLE_SHARE = 0.1;
   const byCloseness = $derived([...pulls].filter((p) => p.weight > 0).sort((x, y) => y.weight - x.weight));
-  const styleMatches = $derived.by(() => {
-    const n = world?.members.length ?? 0;
-    const count = Math.ceil((STYLE_SHARE * n * (n - 1)) / 2);
-    return new Set(byCloseness.slice(0, count).map((p) => (p.a < p.b ? `${p.a}|${p.b}` : `${p.b}|${p.a}`)));
-  });
+  const styleMatches = $derived(styleMatchSet(pulls, world?.members.length ?? 0, STYLE_SHARE));
   // Sidebar: "Shared Media" (the circle chart) or "Shared Taste" (everyone ranked by closeness to the centre).
   let sideTab = $state<'media' | 'taste'>('media');
-  const pairId = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
   /** Everyone with any overlap with the centre person, closest first. */
   const closest = $derived(
     center && world
