@@ -9,8 +9,8 @@
   import { LIST_YEAR } from '../lib/supabase';
   import { TAB_ORDER, type ListKind } from '../../../supabase/functions/_shared/itunes';
   import Avatar from '../lib/Avatar.svelte';
-  import { averageDistances, tastePairs } from '../lib/taste';
-  import { allMemberStyles, rankStyles } from '../lib/styles';
+  import { averageDistances, pairWhy, tastePairs, whyLine } from '../lib/taste';
+  import { allMemberStyles, memberArtists, rankStyles, type MemberStyles } from '../lib/styles';
 
   let world = $state<World | null>(null);
   loadWorld().then((w) => (world = w), () => {});
@@ -66,8 +66,39 @@
     return top10.map((p) => ({ ...p, share: p.weight / max }));
   });
   const enoughPeople = $derived(posted.length >= 3);
+  // Who picked each entry of the current kind, best rank first.
+  const pickers = $derived.by(() => {
+    const m = new Map<number, { handle: string; rank: number }[]>();
+    if (!world) return m;
+    for (const it of world.byKind[kind].items) {
+      const handle = handleOf(it.user_id);
+      if (!handle) continue;
+      const l = m.get(it.album_id) ?? [];
+      l.push({ handle, rank: it.rank });
+      m.set(it.album_id, l);
+    }
+    for (const l of m.values()) l.sort((a, b) => a.rank - b.rank || a.handle.localeCompare(b.handle));
+    return m;
+  });
+  // Why each closest pair is close (related artists, shared styles).
+  const styleMix = $derived(world ? allMemberStyles(world) : new Map<string, MemberStyles>());
+  const artistsByMember = $derived(world ? memberArtists(world) : new Map<string, Map<string, number>>());
+  const pairWhyLine = (a: string, b: string) => (world ? whyLine(pairWhy(world, a, b, artistsByMember, styleMix)) : '');
   // Styles: the Discogs styles of everyone's artists, each person counting equally.
-  const styleRows = $derived(world ? rankStyles(allMemberStyles(world)).slice(0, 10) : []);
+  const styleRows = $derived(world ? rankStyles(styleMix).slice(0, 10) : []);
+  /** Who has each style in their top three, most into it first. */
+  const styleFans = $derived.by(() => {
+    const m = new Map<string, { handle: string; share: number }[]>();
+    for (const [uid, mix] of styleMix) {
+      for (const st of mix.styles.slice(0, 3)) {
+        const l = m.get(st.style) ?? [];
+        l.push({ handle: handleOf(uid), share: st.share });
+        m.set(st.style, l);
+      }
+    }
+    for (const l of m.values()) l.sort((a, b) => b.share - a.share);
+    return m;
+  });
   const maxStyle = $derived(Math.max(0.0001, ...styleRows.map((r) => r.score)));
   const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
 
@@ -132,6 +163,9 @@
                   <span class="t">{r.style}</span>
                   <span class="a">{r.top3 ? `A top-three style for ${people(r.top3)}` : `In ${people(r.people)}'s picks`}</span>
                   <span class="bar" aria-hidden="true"><i style:width={`${(r.score / maxStyle) * 100}%`}></i></span>
+                  {#if styleFans.get(r.style)?.length}
+                    <span class="who">{#each styleFans.get(r.style)! as f, j (f.handle)}{j ? ', ' : ''}<a href={`/u/${f.handle}`}>@{f.handle}</a>{/each}</span>
+                  {/if}
                 </span>
               </li>
             {/each}
@@ -182,6 +216,7 @@
                   <span class="t"><a href={`/u/${handleOf(p.a)}`}>@{handleOf(p.a)}</a> &amp; <a href={`/u/${handleOf(p.b)}`}>@{handleOf(p.b)}</a></span>
                   <span class="a">{p.shared ? `${p.shared} shared ${p.shared === 1 ? 'pick' : 'picks'}` : 'Related artists, no shared picks'}</span>
                   <span class="bar" aria-hidden="true"><i style:width={`${p.share * 100}%`}></i></span>
+                  {#if pairWhyLine(p.a, p.b)}<span class="who">{pairWhyLine(p.a, p.b)}</span>{/if}
                 </span>
               </li>
             {/each}
@@ -200,6 +235,9 @@
                 <span class="t">{a.title}</span>{#if a.artist}<span class="a">{a.artist}</span>{/if}
                 <span class="bar" aria-hidden="true"><i style:width={`${(row.points / maxPoints) * 100}%`}></i></span>
                 <span class="visually-hidden">{onLists(row)}</span>
+                {#if pickers.get(row.album_id)?.length}
+                  <span class="who">{#each pickers.get(row.album_id)! as pk, j (pk.handle)}{j ? ', ' : ''}<a href={`/u/${pk.handle}`}>@{pk.handle}</a> <span class="tabular">#{pk.rank}</span>{/each}</span>
+                {/if}
               </span>
             </li>
           {/each}
@@ -255,6 +293,10 @@
   a.t, .t a { color: inherit; text-decoration: none; }
   a.t:hover, .t a:hover { text-decoration: underline; text-decoration-color: var(--saddle); text-underline-offset: 0.2em; }
   .duo { display: inline-flex; }
+  /* Who picked it (or why two people are close): one quiet line under the bar. */
+  .who { font-size: var(--step-14); color: var(--sage-400); margin-top: var(--s-1); line-height: 1.4; }
+  .who a { color: var(--sage-200); text-decoration: none; }
+  .who a:hover { text-decoration: underline; text-decoration-color: var(--saddle); text-underline-offset: 0.2em; }
   .duo :global(.avatar + .avatar) { margin-left: -14px; outline: 2px solid var(--loden-950); }
   .statement { font-family: var(--font-display); font-size: var(--step-28); line-height: 1.4; text-wrap: balance; }
   .pick select {

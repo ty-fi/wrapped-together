@@ -1,6 +1,6 @@
 # Design: an artist map from ListenBrainz and Discogs
 
-Status: proposal, 2026-12-03. Replaces the WXYC semantic index as the source of "related artists".
+Status: built and live (2026-12-04); this is the original proposal and its measurements. For how the running system works, see [RELATEDNESS.md](RELATEDNESS.md).
 
 ## 1. Summary
 

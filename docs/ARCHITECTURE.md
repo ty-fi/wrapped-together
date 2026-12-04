@@ -62,7 +62,7 @@ As built (December 2026). Operating notes and gotchas live in [AGENTS.md](../AGE
 
 | Route | Who | What |
 |---|---|---|
-| `/` | public | "Wrapped, Together" hero over the background field, everyone's #1 (artists first), and "Our 2026, wrapped, so far": tabs Artists / Songs / Albums (top 10, a bar per row scaled to #1, no points), Tastemakers ("Members with taste most [similar to / unique from] everyone else's": ranked by average taste distance) and Closest pairs (the ten most similar pairs). Member similarity comes from `lib/taste.ts`, shared with the graph |
+| `/` | public | "Wrapped, Together" hero over the background field, everyone's #1 (artists first), and "Our 2026, wrapped, so far": tabs Artists / Songs / Albums (top 10, a bar per row scaled to #1, no points, and who picked each at what rank), Styles (everyone's Discogs styles, each person counting equally, with who has each in their top three), Tastemakers ("Members with taste most [similar to / unique from] everyone else's": ranked by average taste distance) and Closest pairs (the ten most similar pairs, each with its why line). Member similarity comes from `lib/taste.ts`, shared with the graph |
 | `/i/:code` | public | Invite landing: who invited you and their #1; email sign-in |
 | `/auth/callback` | — | Verifies the email link, then picking a handle (claim) or on to `/me` |
 | `/me` | member | Editor with Albums, Songs and Artists tabs, publish; "Invite friends" section (invite link with Copy, Share and Email an invite, and the poster builder); invite link, social links, poster link |
@@ -210,7 +210,7 @@ Artist results show one album each (title, year and cover, from one batched Appl
 
 ### 7.2 Related artists (the artist map)
 
-Design, measurements and decisions: [ARTIST_MAP.md](ARTIST_MAP.md). Pipeline: `scripts/artist-map/`, run by `.github/workflows/artist-map.yml`.
+How it works, end to end: [RELATEDNESS.md](RELATEDNESS.md). Design, measurements and decisions: [ARTIST_MAP.md](ARTIST_MAP.md). Pipeline: `scripts/artist-map/`, run by `.github/workflows/artist-map.yml`.
 
 - **Which artist:**
   - a member's MusicBrainz pick (`picked`);
