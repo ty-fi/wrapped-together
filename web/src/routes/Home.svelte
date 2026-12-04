@@ -369,8 +369,14 @@
   .duo { display: inline-flex; }
   /* Who picked it (or why two people are close): one quiet line under the bar. */
   .who { font-size: var(--step-14); color: var(--sage-400); margin-top: var(--s-1); line-height: 1.4; }
-  .who a { color: var(--sage-200); text-decoration: none; }
-  .who a:hover { text-decoration: underline; text-decoration-color: var(--saddle); text-underline-offset: 0.2em; }
+  /* Handles in the highlight colour; the underline fades in on hover or focus. */
+  .who a {
+    color: var(--saddle);
+    text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 0.2em; text-decoration-thickness: 1px;
+    transition: text-decoration-color 150ms var(--ease-out);
+  }
+  .who a:hover, .who a:focus-visible { text-decoration-color: currentColor; }
+  @media (prefers-reduced-motion: reduce) { .who a { transition: none; } }
   .duo :global(.avatar + .avatar) { margin-left: -14px; outline: 2px solid var(--loden-950); }
   .statement { font-family: var(--font-display); font-size: var(--step-28); line-height: 1.4; text-wrap: balance; }
   .pick select {
