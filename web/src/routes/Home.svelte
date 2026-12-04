@@ -26,6 +26,10 @@
   let kind = $state<ListKind>(TAB_ORDER[0]!);
   const topOf = (w: World, k: ListKind) => rankAlbums(w.byKind[k].items).slice(0, 10);
   const top = $derived(world ? topOf(world, kind) : []);
+  // Bars show each entry's strength relative to #1 (points stay unpublished on the home page).
+  const maxPoints = $derived(Math.max(1, ...top.map((r) => r.points)));
+  const onLists = (r: { mentions: number; firsts: number }) =>
+    `On ${r.mentions} ${r.mentions === 1 ? 'list' : 'lists'}${r.firsts ? `, #1 on ${r.firsts}` : ''}`;
   const chartHref = $derived(kind === TAB_ORDER[0] ? '/chart' : `/chart?kind=${kind}`);
   const lists = $derived(world ? postedMembers(world).size : 0); // people who've posted anything
 
@@ -80,10 +84,14 @@
         <ol>
           {#each top as row, i (row.album_id)}
             {@const a = world.byKind[kind].entries.get(row.album_id)!}
-            <li>
+            <li title={onLists(row)}>
               <span class="num tabular" class:first={i === 0} aria-hidden="true">{i + 1}</span>
               <div class="art"><Cover base={a.artwork_base} seed={coverSeed(a)} px={200} alt="" /></div>
-              <span class="m"><span class="t">{a.title}</span>{#if a.artist}<span class="a">{a.artist}</span>{/if}</span>
+              <span class="m">
+                <span class="t">{a.title}</span>{#if a.artist}<span class="a">{a.artist}</span>{/if}
+                <span class="bar" aria-hidden="true"><i style:width={`${(row.points / maxPoints) * 100}%`}></i></span>
+                <span class="visually-hidden">{onLists(row)}</span>
+              </span>
             </li>
           {/each}
         </ol>
@@ -135,6 +143,10 @@
   .m { display: grid; min-width: 0; }
   .t { font-weight: 500; }
   .a { font-size: var(--step-14); color: var(--sage-400); }
+  /* Relative strength: one thin bar per row, scaled to #1, on a faint track. Square at the start, rounded at the data end. */
+  .bar { display: block; height: 6px; margin-top: var(--s-2); max-width: 28rem; background: var(--loden-800); border-radius: 0 3px 3px 0; }
+  .bar i { display: block; height: 100%; background: var(--saddle); border-radius: 0 3px 3px 0; transition: width 320ms var(--ease-out); }
+  @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
   .tabs { display: flex; gap: var(--s-1); border-bottom: 1px solid var(--loden-800); }
   .tabs button {
     background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;

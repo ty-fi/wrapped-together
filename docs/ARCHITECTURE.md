@@ -62,7 +62,7 @@ As built (December 2026). Operating notes and gotchas live in [AGENTS.md](../AGE
 
 | Route | Who | What |
 |---|---|---|
-| `/` | public | "Wrapped, Together" hero over the background field, everyone's #1 (artists first), and "Our 2026, wrapped, so far": top 10 per kind in Artists / Songs / Albums tabs (order only, no points) |
+| `/` | public | "Wrapped, Together" hero over the background field, everyone's #1 (artists first), and "Our 2026, wrapped, so far": top 10 per kind in Artists / Songs / Albums tabs, with a bar per row scaled to #1 (no points shown) |
 | `/i/:code` | public | Invite landing: who invited you and their #1; email sign-in |
 | `/auth/callback` | — | Verifies the email link, then picking a handle (claim) or on to `/me` |
 | `/me` | member | Editor with Albums, Songs and Artists tabs, publish; "Invite friends" section (invite link with Copy, Share and Email an invite, and the poster builder); invite link, social links, poster link |
