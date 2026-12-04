@@ -3,6 +3,7 @@
   import { activePalette, groundColor, role, theme } from '../lib/theme.svelte';
   import { avatarCanvas } from '../lib/avatar';
   import { mute } from '../lib/colors';
+  import Avatar from '../lib/Avatar.svelte';
   import { onMount, untrack } from 'svelte';
   import Cover from '../lib/Cover.svelte';
   import { coverSeed } from '../lib/customCover';
@@ -73,6 +74,19 @@
     const count = Math.ceil((STYLE_SHARE * n * (n - 1)) / 2);
     return new Set(byCloseness.slice(0, count).map((p) => (p.a < p.b ? `${p.a}|${p.b}` : `${p.b}|${p.a}`)));
   });
+  // Sidebar: "Shared Media" (the circle chart) or "Shared Taste" (everyone ranked by closeness to the centre).
+  let sideTab = $state<'media' | 'taste'>('media');
+  const pairId = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+  /** Everyone with any overlap with the centre person, closest first. */
+  const closest = $derived(
+    center && world
+      ? byCloseness
+          .filter((p) => p.a === center.id || p.b === center.id)
+          .map((p) => ({ m: world!.byId.get(p.a === center!.id ? p.b : p.a)!, weight: p.weight, shared: p.shared, style: styleMatches.has(pairId(p.a, p.b)) }))
+          .filter((x) => x.m)
+      : [],
+  );
+  const noOverlap = $derived(world && center ? world.members.length - 1 - closest.length : 0);
   /** The centre person's nearest members, closest first. */
   const nearest = $derived(center ? byCloseness.filter((p) => p.a === center.id || p.b === center.id).slice(0, 3).map((p) => (p.a === center!.id ? p.b : p.a)) : []);
 
@@ -88,7 +102,6 @@
   const circle = $derived(new Set([...dist].filter(([, d]) => d <= radius).map(([id]) => id)));
   // Circle charts rank one kind at a time.
   const CIRCLE_LABEL: Record<ListKind, string> = { albums: 'albums', songs: 'songs', artists: 'artists' };
-  const KIND_TAB: Record<ListKind, string> = { albums: 'Albums', songs: 'Songs', artists: 'Artists' };
   let circleKind = $state<ListKind>(TAB_ORDER[0]!);
   const circleData = $derived(world?.byKind[circleKind]);
   const withLists = $derived(world ? [...circle].filter((id) => circleData!.listsByUser.has(id)).length : 0);
@@ -217,14 +230,22 @@
 
     <aside class="sheet" aria-labelledby="circle-h">
       {#if world && center}
-        <div class="tabs" role="tablist" aria-label="What to rank">
-          {#each TAB_ORDER as k (k)}
-            <button type="button" role="tab" aria-selected={circleKind === k} onclick={() => (circleKind = k)}>{KIND_TAB[k]}</button>
-          {/each}
+        <div class="tabs" role="tablist" aria-label="Sidebar">
+          <button type="button" role="tab" id="tab-media" aria-selected={sideTab === 'media'} aria-controls="panel-media" onclick={() => (sideTab = 'media')}>Shared Media</button>
+          <button type="button" role="tab" id="tab-taste" aria-selected={sideTab === 'taste'} aria-controls="panel-taste" onclick={() => (sideTab = 'taste')}>Shared Taste</button>
         </div>
+        {#if sideTab === 'media'}
+        <div class="panel" id="panel-media" role="tabpanel" aria-labelledby="tab-media">
         <div class="control">
           <h2 id="circle-h" class="line">
-            Top {CIRCLE_LABEL[circleKind]} within
+            Top
+            <label class="who">
+              <span class="visually-hidden">What to rank</span>
+              <select bind:value={circleKind}>
+                {#each TAB_ORDER as k (k)}<option value={k}>{CIRCLE_LABEL[k]}</option>{/each}
+              </select>
+            </label>
+            within
             <span class="stepper">
               <button type="button" aria-label="Fewer steps" disabled={radius <= 1} onclick={() => (n = Math.max(1, radius - 1))}>−</button>
               <output aria-live="polite">{everyone ? 'all' : radius}</output>
@@ -269,6 +290,43 @@
           {#if !everyone}<p class="help-text">+/− is the album's place here compared with the overall chart.</p>{/if}
         {:else}
           <p class="help-text">No one in this circle has posted a list yet.</p>
+        {/if}
+        </div>
+        {:else}
+        <div class="panel" id="panel-taste" role="tabpanel" aria-labelledby="tab-taste">
+          <div class="control">
+            <h2 class="line">
+              Closest to
+              <label class="who">
+                <span class="visually-hidden">Person</span>
+                <select bind:value={centerHandle}>
+                  {#each world.members as m (m.id)}<option value={m.handle}>@{m.handle}</option>{/each}
+                </select>
+              </label>
+            </h2>
+            <p class="help-text">Ranked by shared picks and related artists. Style matches are the closest 10% of all pairs. Tap someone to put them in the middle.</p>
+          </div>
+          {#if closest.length}
+            <ol class="near">
+              {#each closest as c, i (c.m.id)}
+                <li class:top={i < 3} style:--near={i < 3 ? [0.9, 0.6, 0.35][i] : 0}>
+                  <span class="num tabular">{i + 1}</span>
+                  <button type="button" class="who-row" onclick={() => (centerHandle = c.m.handle)}>
+                    <Avatar handle={c.m.handle} size={32} />
+                    <span class="m">
+                      <span class="t">@{c.m.handle}</span>
+                      <span class="a">{c.shared ? `${c.shared} shared ${c.shared === 1 ? 'pick' : 'picks'}` : 'Related artists'}{#if c.style}{' · '}<span class="style-tag">Style match</span>{/if}</span>
+                      <span class="bar" aria-hidden="true"><i style:width={`${(c.weight / closest[0]!.weight) * 100}%`}></i></span>
+                    </span>
+                  </button>
+                </li>
+              {/each}
+            </ol>
+          {:else}
+            <p class="help-text">No overlap with anyone yet. Once more people post lists, the closest show up here.</p>
+          {/if}
+          {#if noOverlap > 0 && closest.length}<p class="help-text">No overlap yet with {noOverlap} {noOverlap === 1 ? 'other person' : 'others'}.</p>{/if}
+        </div>
         {/if}
       {:else if !failed}
         <p class="help-text" role="status">Loading…</p>
@@ -365,6 +423,16 @@
     field-sizing: content; /* as wide as the chosen option, where supported */
   }
   .who select:focus-visible { border-bottom-color: var(--saddle); }
+  .panel { display: grid; gap: var(--s-6); align-content: start; }
+  .near { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); }
+  .near li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: var(--s-2); align-items: center; border-left: 3px solid oklch(from var(--saddle) l c h / var(--near)); padding-left: var(--s-2); }
+  .near .num { font-family: var(--font-display); font-size: var(--step-20); text-align: right; color: var(--sage-400); }
+  .near li.top .num { color: var(--saddle); }
+  .who-row { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: var(--s-3); align-items: center; width: 100%; padding: var(--s-2); border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .who-row:hover { background: var(--loden-800); }
+  .style-tag { color: var(--saddle); }
+  .near .bar { display: block; height: 4px; margin-top: var(--s-1); background: var(--loden-800); border-radius: 0 2px 2px 0; }
+  .near .bar i { display: block; height: 100%; background: var(--saddle); border-radius: 0 2px 2px 0; }
   .ranked { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); }
   .ranked li { display: grid; grid-template-columns: 2rem 40px minmax(0, 1fr) auto; gap: var(--s-3); align-items: center; }
   .num { font-family: var(--font-display); font-size: var(--step-28); line-height: 1; text-align: right; color: var(--sage-400); }

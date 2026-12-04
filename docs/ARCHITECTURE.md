@@ -240,6 +240,7 @@ Design, measurements and decisions: [ARTIST_MAP.md](ARTIST_MAP.md). Pipeline: `s
   - **Style matches:** thin dotted lines in the taste colour. These are the closest 10% of all member pairs by taste distance (1 − the similarity the taste layout pulls with: shared picks plus related artists), among pairs with any overlap.
   - **The centre person's nearest three:** bold taste-colour lines, fading from the closest to the third.
   - A key under the canvas explains all three. Other taste links pull in the layout but aren't drawn.
+- **Sidebar:** two tabs. *Shared Media*: the circle chart, whose sentence holds three dropdowns (what to rank, whose circle, what counts as a step) and a step stepper. *Shared Taste*: "Closest to @x", everyone with any overlap ranked by closeness (avatar, shared picks, a bar, a "Style match" tag for the closest 10% of pairs); the top three carry the same fading accent as their graph lines; tapping a person re-centres.
 - **Circle charts:** "Top artists (or songs, or albums) within n of @x, counting invites (or invites and shared taste)", with the kind chosen by tabs at the top of the sidebar. Breadth-first search over invites (or invites plus pairs with ≥ 2 shared entries); a Borda ranking over just those people; +/− against the overall chart. URL state: `center`, `n`, `via`, `layout`, `wxyc`.
 - **Accessibility:** a text list of the people in the circle, grouped by step. The canvas is `aria-hidden`.
 
