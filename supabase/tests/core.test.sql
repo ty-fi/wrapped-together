@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(70);
+select plan(75);
 
 -- Start from empty tables (the local seed is present); all of this rolls back.
 truncate public.invite_emails, public.list_save_log, public.list_items, public.lists, public.invites, public.albums, public.app_settings, public.profiles cascade;
@@ -164,6 +164,9 @@ select is((select count(*)::int from public.album_ranking where year = 2026 and 
 select is(
   (select count(*)::int from public.invite_preview((select code from public.invites where owner_id = '00000000-0000-0000-0000-000000000002'), 2026::smallint)),
   1, 'invite preview returns one row when a member has several lists');
+select is(
+  (select kind || ':' || title from public.invite_preview((select code from public.invites where owner_id = '00000000-0000-0000-0000-000000000002'), 2026::smallint)),
+  'artists:Artist 1', 'invite preview leads with the #1 artist');
 
 -- Invite emails -----------------------------------------------------------------
 reset role;
@@ -205,6 +208,10 @@ select ok(not has_table_privilege('authenticated', 'public.artist_similarity', '
 select ok(has_table_privilege('service_role', 'public.artist_similarity', 'insert'), 'pipeline can write artist similarity');
 select ok(has_table_privilege('service_role', 'public.artist_signals', 'update'), 'pipeline can update artist signals');
 select ok(has_table_privilege('service_role', 'public.artist_ids', 'delete'), 'pipeline can prune artist ids');
+select ok(has_column_privilege('anon', 'public.artist_signals', 'styles', 'select'), 'anon can read artist styles');
+select ok(not has_column_privilege('anon', 'public.artist_signals', 'labels', 'select'), 'anon cannot read artist labels');
+select ok(not has_column_privilege('anon', 'public.artist_signals', 'lb_neighbours', 'select'), 'anon cannot read listening neighbours');
+select hasnt_table('public', 'artist_wxyc', 'the WXYC index is gone');
 
 select * from finish();
 rollback;

@@ -5,11 +5,11 @@
   import { supabase, LIST_YEAR } from './supabase';
   import { theme } from './theme.svelte';
 
-  let { member, lists }: { member: { id: string; handle: string }; lists: PosterSection[] } = $props();
+  let { member, lists, styles = [] }: { member: { id: string; handle: string }; lists: PosterSection[]; styles?: string[] } = $props();
 
   const LABEL = { albums: 'Albums', songs: 'Songs', artists: 'Artists' } as const;
   // Which lists go on the poster. Starts with all of them; Refresh redraws.
-  let checked = $state<Record<string, boolean>>({ albums: true, songs: true, artists: true });
+  let checked = $state<Record<string, boolean>>({ albums: true, songs: true, artists: true, styles: false });
   let nonce = $state(0);
   const sections = $derived(lists.filter((l) => checked[l.kind] && l.entries.length >= 5));
 
@@ -27,6 +27,7 @@
   $effect(() => {
     const f = format;
     const chosen = sections;
+    const withStyles = checked.styles && styles.length ? styles : [];
     void nonce;
     if (!chosen.length) {
       status = 'error';
@@ -37,7 +38,7 @@
     status = 'rendering';
     void theme.id; // the #1's ink follows the palette
     void theme.ground; // and the poster's ground follows the site's
-    renderPosterFor(f, member.handle, LIST_YEAR, chosen, url).then(
+    renderPosterFor(f, member.handle, LIST_YEAR, chosen, url, withStyles).then(
       (c) => {
         canvas = c;
         c.setAttribute('role', 'img');
@@ -106,12 +107,15 @@
 <section class="poster" aria-labelledby="poster-h">
   <div class="controls">
     <h2 id="poster-h">Your poster</h2>
-    {#if lists.length > 1}
+    {#if lists.length > 1 || styles.length}
       <fieldset class="which">
         <legend class="field-label">What's on it</legend>
-        {#each lists as l (l.kind)}
-          <label><input type="checkbox" bind:checked={checked[l.kind]} /> {LABEL[l.kind]}</label>
-        {/each}
+        {#if lists.length > 1}
+          {#each lists as l (l.kind)}
+            <label><input type="checkbox" bind:checked={checked[l.kind]} /> {LABEL[l.kind]}</label>
+          {/each}
+        {/if}
+        {#if styles.length}<label><input type="checkbox" bind:checked={checked.styles} /> Top styles</label>{/if}
         <button class="btn btn-quiet refresh" type="button" onclick={() => nonce++} disabled={status === 'rendering'}>Refresh</button>
       </fieldset>
     {/if}

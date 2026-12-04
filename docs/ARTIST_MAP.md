@@ -231,8 +231,8 @@ New tables. Each migration includes explicit grants, per AGENTS.md: the public r
 | 1. Offline prototype ✓ | ListenBrainz + Discogs style fingerprints for the 87-artist panel | Done 2026-12-03 | 100% coverage of the owner's artists; 90% of pairs connected; won the blind test |
 | 2. Blind test ✓ | Three unlabelled lists (WXYC, ListenBrainz-only, combined) for 15 artists the owner knows | Done 2026-12-03 | Combined was the strong favourite |
 | 3. Production data (live) | Migration `20261206000000_artist_map`, pipeline `scripts/artist-map/`, workflow `.github/workflows/artist-map.yml`. Verified end to end on the local stack | Live 2026-12-04: daily in GitHub Actions; the monthly Discogs step is run by hand from the owner's Mac (`scripts/artist-map/monthly-from-mac.py`) because data.discogs.com blocks GitHub's runners | Tables filled; spot checks pass |
-| 4. Site switch (built) | The graph reads `artist_similarity`; checkbox, footer and How it works credit ListenBrainz and Discogs. "Why" lines on person pages still to do | Built with Phase 3 | Graph looks right on real data |
-| 5. Clean up | Drop `artist_wxyc`, the WXYC function code and the credits | ~1 hour | — |
+| 4. Site switch ✓ | The graph reads `artist_similarity`; checkbox, footer and How it works credit ListenBrainz and Discogs; why lines on person pages and in Shared Taste; members' top styles (`artist_signals.styles` made public) | Live 2026-12-04 | Graph looks right on real data |
+| 5. Clean up ✓ | `artist_wxyc` dropped (migration `20261207000000`); WXYC removed from `save-list`; name matching moved to `_shared/names.ts` | Done 2026-12-04 | — |
 
 Production steps follow AGENTS.md: migrations first, then functions (owner approval), then the push.
 

@@ -25,6 +25,8 @@ export type World = {
   listsByUser: Map<string, number[]>; // album ids in rank order
   /** Related-artist scores from the artist map (empty if it hasn't run yet). */
   similar: ArtistSimilarity;
+  /** Each listed artist's Discogs styles and genres ('s:Indie Pop' / 'g:Rock' → weight), by artist key. */
+  styles: Map<string, Record<string, number>>;
 };
 
 const PAGE = 1000;
@@ -52,7 +54,7 @@ let cached: Promise<World> | null = null;
 
 export function loadWorld(): Promise<World> {
   cached ??= (async () => {
-    const [members, rows, simRows] = await Promise.all([
+    const [members, rows, simRows, styleRows] = await Promise.all([
       paged<Member>((f, t) => supabase.from('profiles').select('id, handle, referred_by, created_at, links').order('created_at').range(f, t)),
       paged<Row>((f, t) =>
         supabase
@@ -71,6 +73,9 @@ export function loadWorld(): Promise<World> {
       paged<{ a: string; b: string; score: number; why: Why | null; hops: number | null }>((f, t) =>
         supabase.from('artist_similarity').select('a, b, score, why, hops').range(f, t),
       ).catch(() => []), // related artists are a bonus; the page works without them
+      paged<{ artist_key: string; styles: Record<string, number> }>((f, t) =>
+        supabase.from('artist_signals').select('artist_key, styles').order('artist_key').range(f, t),
+      ).catch(() => []), // so are styles
     ]);
     const byKind = Object.fromEntries(
       LIST_KINDS.map((k) => [k, { items: [], entries: new Map(), listsByUser: new Map() } as KindData]),
@@ -101,6 +106,7 @@ export function loadWorld(): Promise<World> {
       albums,
       listsByUser,
       similar: new Map(simRows.map((r) => [pairKey(r.a, r.b), { score: r.score, why: r.why, hops: r.hops }])),
+      styles: new Map(styleRows.filter((r) => r.styles && Object.keys(r.styles).length).map((r) => [r.artist_key, r.styles])),
     };
   })();
   cached.catch(() => (cached = null));
@@ -143,7 +149,6 @@ export function artistKeyOf(w: World, code: number): string | undefined {
   return (e.kind === 'artists' ? e.title : e.artist).trim().toLowerCase() || undefined;
 }
 
-/** A member's #1 from their first published list (albums, then songs, then artists). */
 /** A member's #1 from their first posted list, in display order (artists, songs, albums). */
 export function firstPick(w: World, uid: string): (Entry & { kind: ListKind }) | undefined {
   for (const kind of TAB_ORDER) {

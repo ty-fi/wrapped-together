@@ -6,8 +6,8 @@
 // 1. Apple entries are verified with the iTunes Lookup API; MusicBrainz entries
 //    against MusicBrainz; hand-added entries are found or created by normalised text.
 // 2. The list is replaced in one transaction (public.replace_list_kind).
-// 3. In the background, artists are looked up in the WXYC semantic index
-//    (https://github.com/WXYC/semantic-index) for artist-level taste similarity.
+// Related artists come from the artist map (scripts/artist-map), which picks up new
+// artists on its daily run.
 // See docs/ARCHITECTURE.md §4.
 
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
@@ -15,12 +15,9 @@ import {
   LIST_KINDS, isAlbum, isArtist, isSong, toAlbumRow, toArtistRow, toTrackRow, validateItems, artworkBase,
   type ItunesArtist, type ItunesCollection, type ItunesTrack, type ListItem, type ListKind,
 } from '../_shared/itunes.ts';
-import { artistKey, lookupArtist } from '../_shared/wxyc.ts';
 import { MB_API, caaBase, creditName, mbDate, type MbArtist, type MbRecording, type MbReleaseGroup } from '../_shared/musicbrainz.ts';
 
 const LIST_YEAR = 2026;
-const WXYC_STALE_DAYS = 30; // matched artists: refresh neighbours monthly
-const WXYC_RETRY_DAYS = 1; // unmatched artists: retry daily
 const MB_UA = 'WrappedTogether/1.0 ( https://wrapped-together.pages.dev )';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -140,29 +137,6 @@ async function saveApple(kind: ListKind, ids: number[]): Promise<number[]> {
   return ids.filter((id) => !found.includes(id));
 }
 
-// --- WXYC ----------------------------------------------------------------
-
-async function refreshWxyc(artists: string[]) {
-  const names = [...new Set(artists.filter(Boolean))];
-  const { data: known } = await admin.from('artist_wxyc').select('artist_key, wxyc_id, fetched_at').in('artist_key', names.map(artistKey));
-  const fresh = new Set(
-    (known ?? [])
-      .filter((r) => Date.now() - new Date(r.fetched_at).getTime() < (r.wxyc_id ? WXYC_STALE_DAYS : WXYC_RETRY_DAYS) * 864e5)
-      .map((r) => r.artist_key),
-  );
-  for (const name of names) {
-    const key = artistKey(name);
-    if (fresh.has(key)) continue;
-    fresh.add(key);
-    try {
-      const row = await lookupArtist(name, AbortSignal.timeout(8000));
-      await admin.from('artist_wxyc').upsert({ ...row, fetched_at: new Date().toISOString() });
-    } catch (e) {
-      console.warn('wxyc lookup failed', name, e); // similarity is a bonus; never fail the save
-    }
-  }
-}
-
 // --- Handler -----------------------------------------------------------------
 
 Deno.serve(async (req) => {
@@ -259,13 +233,6 @@ Deno.serve(async (req) => {
   const { data: rows } = await admin.from(TABLE[kind]).select(cols).in('id', ids);
   const byId = new Map(((rows ?? []) as unknown as Entry[]).map((r) => [r.id, { ...r, artist: r.artist ?? '' }]));
   const entries = ids.map((id) => byId.get(id)).filter((e): e is Entry => !!e);
-
-  // WXYC lookups after responding: artists are artists; albums and songs bring their artist.
-  const pending = refreshWxyc(entries.map((e) => (kind === 'artists' ? e.title : e.artist)));
-  // deno-lint-ignore no-explicit-any
-  const runtime = (globalThis as any).EdgeRuntime;
-  if (runtime?.waitUntil) runtime.waitUntil(pending);
-  else await pending;
 
   return reply(200, { ok: true, kind, entries, ...(kind === 'albums' ? { albums: entries } : {}) });
 });

@@ -7,7 +7,7 @@ which is how scripts/demo/remove_demo.sql finds and removes them all.
 Usage:
   python3 -I scripts/demo/make_demo_sql.py > /tmp/demo.sql
   supabase db query --remote --yes -f /tmp/demo.sql
-  node scripts/wxyc/backfill.ts > /tmp/wxyc.sql && supabase db query --remote --yes -f /tmp/wxyc.sql
+  gh workflow run artist-map.yml -f mode=daily   # match the demo artists in the artist map
 """
 import json
 import random

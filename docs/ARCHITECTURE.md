@@ -20,7 +20,7 @@ As built (December 2026). Operating notes and gotchas live in [AGENTS.md](../AGE
                     │ Postgres: tables, RLS, views, RPCs      │
                     │ Edge Functions:                         │
                     │   save-list ──► iTunes lookup,          │
-                    │                 MusicBrainz, WXYC       │
+                    │                 MusicBrainz             │
                     │   send-invite ──► Resend API            │
                     │ Storage: posters (public bucket)        │
                     └─────────────────────────────────────────┘
@@ -34,7 +34,7 @@ As built (December 2026). Operating notes and gotchas live in [AGENTS.md](../AGE
 | Sign-in | Email magic link via Resend SMTP from `noreply@wrapped.tyfi.computer`; branded template; token-hash links verified by the app |
 | Invites | Invite links (Copy, Share, or emailed by `send-invite`); posters carry the link as a QR code |
 | Lists | Artists, songs and albums (tabs in that order, artists first; wherever the site shows someone's "first" list, it's in that order too: home #1s, the lead list on person pages and posters, link previews), 5–10 each, any one counts. Sources: Apple Music, members' existing entries, MusicBrainz, hand-added |
-| Taste | Shared entries plus WXYC related artists |
+| Taste | Shared entries plus related artists from the artist map (ListenBrainz + Discogs); members' top styles from Discogs |
 | Year | 2026 lists; any release year may be listed |
 
 ## 2. Frontend (`web/`)
@@ -42,7 +42,7 @@ As built (December 2026). Operating notes and gotchas live in [AGENTS.md](../AGE
 - **Routing:** a small history-API router (`lib/router.svelte.ts`). Cloudflare serves `index.html` for unknown paths, so deep links work.
 - **Config:** the Supabase URL and publishable key are public by design and committed in `web/.env.production` (build) and `web/wrangler.toml` (Pages Functions). Local dev uses `web/.env.local` (gitignored) pointed at the local stack.
 - **Data loading:**
-  - `lib/world.ts` loads everything public for the year in paged requests (1000 rows per page): profiles with links, list items with their albums embedded, and `artist_wxyc`. It's cached for the session and refreshed after saves.
+  - `lib/world.ts` loads everything public for the year in paged requests (1000 rows per page): profiles with links, list items with their entries embedded, related-artist pairs (`artist_similarity`), and each listed artist's Discogs styles (`artist_signals.styles`, the only readable columns). It's cached for the session and refreshed after saves.
   - The chart, person pages, graph and circle charts are all computed client-side from that load (`lib/ranking.ts`).
 - **State modules:**
   - `session.svelte.ts`: auth, profile, invite code, link errors, token-hash verification.
@@ -83,6 +83,9 @@ Migrations in `supabase/migrations/`, in order:
 6. `musicbrainz`.
 7. `profile_links`.
 8. `songs_and_artists`: `tracks`, `artists`, and a `kind` on lists.
+9. `invite_emails`, `invites_service_read`: invite emails and their limits.
+10. `artist_map`: the artist map's tables (§7.2).
+11. `styles_invite_artists_drop_wxyc`: artist styles readable, `invite_preview` leads with the first posted list (artists, songs, albums) and says its `kind`, `artist_wxyc` dropped.
 
 | Table | Purpose |
 |---|---|
@@ -90,8 +93,7 @@ Migrations in `supabase/migrations/`, in order:
 | `invites` | One 8-character Crockford-base32 code per member; readable only by its owner |
 | `albums`, `tracks`, `artists` | One row per album, song or artist, whatever the source (below). Tracks and artists use their own negative-id sequences |
 | `lists`, `list_items` | Up to three lists per member per year, keyed by `kind` (`albums`, `songs`, `artists`). Each item fills exactly one of `album_id`, `track_id`, `artist_id`; ranks 1–10, entries distinct, 5–10 items. Any one list makes a member "in" |
-| `artist_wxyc` | Retiring: WXYC matches, still written by `save-list`, no longer read |
-| `artist_ids`, `artist_signals`, `artist_similarity`, `artist_map_runs` | The artist map (§7.2): which artist each listed name is, its signals, pair scores (public read), and a run log (public read). Written only by the pipeline (service role) |
+| `artist_ids`, `artist_signals`, `artist_similarity`, `artist_map_runs` | The artist map (§7.2): which artist each listed name is, its signals (only `artist_key` and `styles` are public), pair scores (public read), and a run log (public read). Written only by the pipeline (service role) |
 | `client_errors`, `feedback` | Beta tools; no read access except SQL by the owner |
 | `app_settings` | Private settings (`root_email`) |
 | `list_save_log` | Rate limit: 30 saves per member per hour |
@@ -128,7 +130,7 @@ The client mirrors these in `lib/ranking.ts`, and tests use the same fixtures as
 | `claim_invite_sends(sender, hashes)` | service role only | Used by `send-invite`: enforces 10 invite emails a day per member, 60 a day site-wide, and once a week per member per address; records and returns the sends allowed |
 | `replace_list_kind(user, year, kind, ids)` (`replace_list` = albums), `upsert_custom_album`, `upsert_external_album`, `upsert_custom_track`, `upsert_mb_track`, `upsert_custom_artist`, `upsert_mb_artist` | service role only | Used by `save-list` |
 
-**Access:** RLS gives public read on profiles, albums, lists, list items and `artist_wxyc`; owner-only read on invites; and no direct writes for `anon` or `authenticated`. Grants are explicit in migrations, because hosted Supabase doesn't add them by default.
+**Access:** RLS gives public read on profiles, albums, lists, list items, artist similarity and artist styles; owner-only read on invites; and no direct writes for `anon` or `authenticated`. Grants are explicit in migrations, because hosted Supabase doesn't add them by default.
 
 **Storage:** the `posters` bucket is public. Members write only under their own `<user_id>/` folder (`2026-portrait.png`, `2026-story.png`, `2026-card.png`).
 
@@ -148,7 +150,7 @@ Songs use iTunes track ids and MusicBrainz recordings (art from the recording's 
 4. **MusicBrainz:** looks up each release group with an identifying User-Agent, spaced about 1.1s apart, retrying 503s at 1.2s and then 2.5s. It checks the Cover Art Archive for a front cover, then calls `upsert_external_album`.
 5. **Custom:** `upsert_custom_album` (find or create by match key).
 6. Calls `replace_list_kind` (one transaction, rate-limited), then returns `{ kind, entries }` (plus `albums` for album lists).
-7. **After responding** (`EdgeRuntime.waitUntil`), looks up new or stale artists in WXYC (§7.2).
+New artists reach the artist map on its next daily run (§7.2).
 
 ### `send-invite`
 
@@ -204,7 +206,7 @@ Artist results show one album each (title, year and cover, from one batched Appl
 
 ### 7.1 Shared entries
 
-`affinities()` in `lib/ranking.ts`: per pair, `Σ(11 − ra)(11 − rb)/100` over shared entries. Albums, songs and artists are pooled with combined ids (`encodeEntry`: id × 3 + kind) so they never collide. The person page's "Closest taste" uses pairs with ≥ 1 shared album. In the graph, steps can count pairs with ≥ 2.
+`affinities()` in `lib/ranking.ts`: per pair, `Σ(11 − ra)(11 − rb)/100` over shared entries. Albums, songs and artists are pooled with combined ids (`encodeEntry`: id × 3 + kind) so they never collide. In the graph, steps can count pairs with ≥ 2. "Closest" everywhere (person pages, Shared Taste, Tastemakers, Closest pairs) uses `tastePairs` in `lib/taste.ts`: shared entries (normalised) blended 50/50 with related artists.
 
 ### 7.2 Related artists (the artist map)
 
@@ -227,10 +229,17 @@ Design, measurements and decisions: [ARTIST_MAP.md](ARTIST_MAP.md). Pipeline: `s
 - **Schedule:** daily in GitHub Actions (new artists, ListenBrainz refresh after 30 days, rescore); monthly by hand from the owner's Mac (`scripts/artist-map/monthly-from-mac.py`: Discogs dumps, streamed, ~5 minutes of processing for 19.7M releases), because data.discogs.com blocks GitHub's runners. Each run is logged in `artist_map_runs`.
 - **People:** `artistAffinities` in `lib/ranking.ts` compares two people's artists through these scores (rank-weighted, cosine-normalised).
 - **Graph:** springs are 50% shared picks (normalised) and 50% related artists. The checkbox (`related=off`; old `wxyc=off` links still work) turns related artists off.
+- **Why two people are close** (`pairWhy`/`whyLine` in `lib/taste.ts`): the strongest related pair of *different* artists between them (rank-weighted map score) with its `why` ("MUNA and Remember Sports (both on Saddle Creek)"), and the styles in both their top threes. Shown under each person in Shared Taste (top 10) and Closest taste on person pages.
+
+### 7.3 Styles (`lib/styles.ts`)
+
+- **Per artist:** Discogs styles from `artist_signals.styles` (`s:` keys; genres, `g:`, only for artists with no styles), as shares summing to 1.
+- **Per member:** rank-weighted mix over their artists with styles ((11 − best rank)/10 across every list). "Top styles" are the top three; under 15% for the top one reads as "All over the map".
+- **Across people** (`rankStyles`): each member's shares sum to 1, so everyone counts equally. Used by the home page's Styles tab, the graph's Shared Media ("Top styles within n of @x"), person pages ("Your top styles") and, optionally, the poster.
 
 ## 8. Graph and circle charts (`/graph`)
 
-- **Surface and controls:** the graph sits on light paper (`--paper-*`, tinted from the ground) for clarity; palette edge colours are darkened to read on it (`onPaper` in `graph.ts`), and labels get a paper halo. Artists / Songs / Albums tabs at the top of the sidebar pick what the circle chart ranks (the graph itself pools every kind). On the stage, "By taste" / "By invite" tabs pick the layout, and the WXYC checkbox sits in a strip along the bottom (taste layout only). "What counts as a step" is a dropdown inside the sidebar's sentence ("Top artists within 2 of @x, counting invites").
+- **Surface and controls:** the graph sits on light paper (`--paper-*`, tinted from the ground) for clarity; palette edge colours are darkened to read on it (`onPaper` in `graph.ts`), and labels get a paper halo. The sidebar sentence's first dropdown picks what the circle chart ranks: artists, songs, albums or styles (the graph itself pools every kind). On the stage, "By taste" / "By invite" tabs pick the layout, and the related-artists checkbox sits in a strip along the bottom (taste layout only). "What counts as a step" is a dropdown inside the sidebar's sentence ("Top artists within 2 of @x, counting invites").
 - **Rendering:** d3-force on a canvas, with d3-zoom (zoom only on the background). Nodes can be dragged; a press without movement is a tap. Nodes are each person's block avatar (`avatarCanvas` in `avatar.ts`). "Re-center" (`GraphView.recenter`) fits every node into view, clearing any zoom or pan.
 - **Layouts** (`layout=` in the URL):
   - **By taste** (default): springs proportional to taste; charge and collision keep nodes apart.
@@ -240,14 +249,14 @@ Design, measurements and decisions: [ARTIST_MAP.md](ARTIST_MAP.md). Pipeline: `s
   - **Style matches:** thin dotted lines in the taste colour. These are the closest 10% of all member pairs by taste distance (1 − the similarity the taste layout pulls with: shared picks plus related artists), among pairs with any overlap.
   - **The centre person's nearest three:** bold taste-colour lines, fading from the closest to the third.
   - A key under the canvas explains all three. Other taste links pull in the layout but aren't drawn.
-- **Sidebar:** two tabs. *Shared Media*: the circle chart, whose sentence holds three dropdowns (what to rank, whose circle, what counts as a step) and a step stepper. *Shared Taste*: "Closest to @x", everyone with any overlap ranked by closeness (avatar, shared picks, a bar, a "Style match" tag for the closest 10% of pairs); the top three carry the same fading accent as their graph lines; tapping a person re-centres.
-- **Circle charts:** "Top artists (or songs, or albums) within n of @x, counting invites (or invites and shared taste)", with the kind chosen by tabs at the top of the sidebar. Breadth-first search over invites (or invites plus pairs with ≥ 2 shared entries); a Borda ranking over just those people; +/− against the overall chart. URL state: `center`, `n`, `via`, `layout`, `wxyc`.
+- **Sidebar:** two tabs. *Shared Media*: the circle chart, whose sentence holds three dropdowns (what to rank, whose circle, what counts as a step) and a step stepper. *Shared Taste*: "Closest to @x", everyone with any overlap ranked by closeness (avatar, shared picks, a bar, a "Style match" tag for the closest 10% of pairs, and a why line for the top 10); the top three carry the same fading accent as their graph lines; tapping a person re-centres.
+- **Circle charts:** "Top artists (or songs, albums, styles) within n of @x, counting invites (or invites and shared taste)", with the kind chosen by the sentence's first dropdown. Breadth-first search over invites (or invites plus pairs with ≥ 2 shared entries); a Borda ranking over just those people; +/− against the overall chart. URL state: `center`, `n`, `via`, `layout`, `related`.
 - **Accessibility:** a text list of the people in the circle, grouped by step. The canvas is `aria-hidden`.
 
 ## 9. Poster (`lib/poster.ts`, `PosterBuilder.svelte`)
 
 - **Process:** canvas 2D, using the current ground, palette ink and fonts (waits for `document.fonts`). Covers come from mzstatic or the Cover Art Archive with CORS, so the canvas stays exportable.
-- **What's on it:** checkboxes for each posted list, and a Refresh button. One list draws the single-list layout; two or three draw `renderCombined` (one column per list). The card always uses the first list.
+- **What's on it:** checkboxes for each posted list, "Top styles" (off by default; tags across the top of the picture), and a Refresh button. One list draws the single-list layout; two or three draw `renderCombined` (one column per list). The card always uses the first list.
 - **Formats:** feed 1080×1350, story 1080×1920, plus a 1200×630 card for link previews (DESIGN.md §7).
 - **Share:** `navigator.share({ files })` where supported, otherwise Download.
 - **Upload:** the chosen format and the card go to Storage at `posters/<user_id>/2026-<format>.png`.
@@ -292,13 +301,13 @@ On any failure they return the plain page. Every other route uses the static `og
 ├─ supabase/
 │  ├─ migrations/          schema history (never edit an applied one)
 │  ├─ schema.sql           read-only snapshot of production's schema (scripts/schema/refresh.sh)
-│  ├─ functions/           save-list, send-invite, _shared (itunes, musicbrainz, wxyc, invite-email)
+│  ├─ functions/           save-list, send-invite, _shared (itunes, musicbrainz, names, invite-email)
 │  ├─ templates/sign-in.html
 │  ├─ tests/core.test.sql  pgTAP
 │  ├─ seed.sql             local dev seed: 8 members with real albums
 │  └─ config.toml          LOCAL settings (never push it whole; see AGENTS.md)
 ├─ scripts/demo/           add or remove demo members (production design review)
-├─ scripts/wxyc/           WXYC re-match backfill
+├─ scripts/artist-map/     the artist map pipeline (daily in Actions; monthly-from-mac.py)
 ├─ scripts/schema/         refresh.sh: regenerate supabase/schema.sql from production
 ├─ .claude/                impeccable skill and agents for Claude Code
 └─ .github/ISSUE_TEMPLATE/ feedback form

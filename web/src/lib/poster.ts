@@ -83,7 +83,30 @@ async function qr(url: string, size: number): Promise<HTMLCanvasElement> {
   return c;
 }
 
-export async function renderPoster(format: PosterFormat, handle: string, year: number, albums: PosterAlbum[], url: string) {
+/** "Top styles" as a strip of tags across the top of the dithered field (below Instagram's bar on stories). */
+function drawStyles(ctx: CanvasRenderingContext2D, styles: string[], x: number, maxW: number, story: boolean) {
+  if (!styles.length) return;
+  const size = story ? 26 : 22;
+  const padX = 16, h = size + 20, gap = 10;
+  ctx.font = `600 ${size}px ${TEXT}`;
+  const tags = ['Top styles', ...styles];
+  let cx = x;
+  const y = story ? 230 : 44;
+  tags.forEach((t, i) => {
+    const label = fit(ctx, t, maxW - (cx - x) - 2 * padX);
+    const w = ctx.measureText(label).width + 2 * padX;
+    if (cx + w > x + maxW) return;
+    ctx.fillStyle = i === 0 ? C.saddle : C.ground;
+    ctx.beginPath();
+    ctx.roundRect(cx, y, w, h, h / 2);
+    ctx.fill();
+    ctx.fillStyle = i === 0 ? C.ground : C.sage200;
+    ctx.fillText(label, cx + padX, y + h / 2 + size * 0.36);
+    cx += w + gap;
+  });
+}
+
+export async function renderPoster(format: PosterFormat, handle: string, year: number, albums: PosterAlbum[], url: string, styles: string[] = []) {
   const [W, H] = SIZES[format];
   const canvas = document.createElement('canvas');
   canvas.width = W;
@@ -137,6 +160,7 @@ export async function renderPoster(format: PosterFormat, handle: string, year: n
 
   // 1. #1 as a dithered field across the top
   paintDitherField(ctx, albums[0]!.artwork_base ? one : null, coverSeed(albums[0]!), ink, 0, 0, W, fieldH, { zoom: 1.15, ...focus });
+  drawStyles(ctx, styles, M, W - 2 * M, story);
 
   // 2. #1 band
   ctx.fillStyle = C.ground;
@@ -214,13 +238,13 @@ export type PosterSection = { kind: 'albums' | 'songs' | 'artists'; entries: Pos
 const SECTION_TITLE = { albums: 'Top albums', songs: 'Top songs', artists: 'Top artists' } as const;
 
 /** One section: the current layout. Several: the combined layout below. */
-export async function renderPosterFor(format: PosterFormat, handle: string, year: number, sections: PosterSection[], url: string) {
+export async function renderPosterFor(format: PosterFormat, handle: string, year: number, sections: PosterSection[], url: string, styles: string[] = []) {
   const usable = sections.filter((s) => s.entries.length > 0);
-  if (usable.length <= 1 || format === 'card') return renderPoster(format, handle, year, (usable[0] ?? sections[0]!).entries, url);
-  return renderCombined(format, handle, year, usable, url);
+  if (usable.length <= 1 || format === 'card') return renderPoster(format, handle, year, (usable[0] ?? sections[0]!).entries, url, format === 'card' ? [] : styles);
+  return renderCombined(format, handle, year, usable, url, styles);
 }
 
-async function renderCombined(format: PosterFormat, handle: string, year: number, sections: PosterSection[], url: string) {
+async function renderCombined(format: PosterFormat, handle: string, year: number, sections: PosterSection[], url: string, styles: string[] = []) {
   const [W, H] = SIZES[format];
   const story = format === 'story';
   const canvas = document.createElement('canvas');
@@ -244,6 +268,7 @@ async function renderCombined(format: PosterFormat, handle: string, year: number
   // 1. The headline #1 as a dithered field, then a title band.
   const fieldH = story ? 640 : 360;
   paintDitherField(ctx, lead.artwork_base ? leadCover : null, coverSeed(lead), ink, 0, 0, W, fieldH, { zoom: 1.15, ...hotQuadrant(leadCover) });
+  drawStyles(ctx, styles, M, W - 2 * M, story);
   ctx.fillStyle = C.sage200;
   ctx.font = `400 ${story ? 76 : 64}px ${DISPLAY}`;
   ctx.fillText(fit(ctx, `@${handle}`, W - 2 * M), M, fieldH + (story ? 100 : 84));

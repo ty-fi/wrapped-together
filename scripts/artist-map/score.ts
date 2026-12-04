@@ -1,7 +1,7 @@
 // Step 4: score every pair of listed artists and replace artist_similarity.
 //   score = min(1, 0.3·listening + 0.7·style + 0.2·labels + 0.2·credits)   (docs/ARTIST_MAP.md §6.3)
 // Missing listening or style: the other carries the base. Kept: pairs scoring ≥ MIN, top 50 per artist.
-import { norm } from '../../supabase/functions/_shared/wxyc.ts';
+import { norm } from '../../supabase/functions/_shared/names.ts';
 import { log, primary, remove, selectAll, upsert } from './common.ts';
 import type { Listed } from './listed.ts';
 

@@ -1,6 +1,6 @@
 -- Reference snapshot of production's public schema. READ-ONLY: never apply this file.
 -- Source of truth is supabase/migrations/. Refresh with scripts/schema/refresh.sh
--- after each migration push. Generated 2026-12-04T03:17Z.
+-- after each migration push. Generated 2026-12-04T04:46Z.
 
 
 
@@ -193,15 +193,27 @@ $$;
 ALTER FUNCTION "public"."gen_invite_code"() OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."invite_preview"("p_code" "text", "p_year" smallint) RETURNS TABLE("handle" "text", "album_id" bigint, "title" "text", "artist" "text", "artwork_base" "text")
+CREATE OR REPLACE FUNCTION "public"."invite_preview"("p_code" "text", "p_year" smallint) RETURNS TABLE("handle" "text", "kind" "text", "album_id" bigint, "title" "text", "artist" "text", "artwork_base" "text")
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
-  select p.handle::text, a.id, a.title, a.artist, a.artwork_base
+  select p.handle::text, top.kind, top.id, top.title, top.artist, top.artwork_base
   from public.invites i
   join public.profiles p on p.id = i.owner_id
-  left join public.list_items li on li.user_id = p.id and li.year = p_year and li.kind = 'albums' and li.rank = 1
-  left join public.albums a on a.id = li.album_id
+  left join lateral (
+    select li.kind::text as kind,
+           coalesce(ar.id, t.id, a.id) as id,
+           coalesce(ar.name, t.title, a.title) as title,
+           coalesce(t.artist, a.artist, '') as artist,
+           coalesce(ar.artwork_base, t.artwork_base, a.artwork_base) as artwork_base
+    from public.list_items li
+    left join public.artists ar on ar.id = li.artist_id
+    left join public.tracks t on t.id = li.track_id
+    left join public.albums a on a.id = li.album_id
+    where li.user_id = p.id and li.year = p_year and li.rank = 1
+    order by case li.kind when 'artists' then 0 when 'songs' then 1 else 2 end
+    limit 1
+  ) top on true
   where i.code = upper(trim(p_code))
 $$;
 
@@ -682,21 +694,6 @@ CREATE TABLE IF NOT EXISTS "public"."artist_similarity" (
 ALTER TABLE "public"."artist_similarity" OWNER TO "postgres";
 
 
-CREATE TABLE IF NOT EXISTS "public"."artist_wxyc" (
-    "artist_key" "text" NOT NULL,
-    "wxyc_id" integer,
-    "name" "text",
-    "community" integer,
-    "neighbors" "jsonb" DEFAULT '[]'::"jsonb" NOT NULL,
-    "fetched_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "match_score" real,
-    CONSTRAINT "artist_wxyc_match_score_check" CHECK ((("match_score" >= (0)::double precision) AND ("match_score" <= (1)::double precision)))
-);
-
-
-ALTER TABLE "public"."artist_wxyc" OWNER TO "postgres";
-
-
 CREATE TABLE IF NOT EXISTS "public"."artists" (
     "id" bigint NOT NULL,
     "name" "text" NOT NULL,
@@ -918,11 +915,6 @@ ALTER TABLE ONLY "public"."artist_similarity"
 
 
 
-ALTER TABLE ONLY "public"."artist_wxyc"
-    ADD CONSTRAINT "artist_wxyc_pkey" PRIMARY KEY ("artist_key");
-
-
-
 ALTER TABLE ONLY "public"."artists"
     ADD CONSTRAINT "artists_pkey" PRIMARY KEY ("id");
 
@@ -1122,6 +1114,10 @@ CREATE POLICY "artist similarity is public" ON "public"."artist_similarity" FOR 
 
 
 
+CREATE POLICY "artist styles are public" ON "public"."artist_signals" FOR SELECT TO "authenticated", "anon" USING (true);
+
+
+
 ALTER TABLE "public"."artist_ids" ENABLE ROW LEVEL SECURITY;
 
 
@@ -1132,9 +1128,6 @@ ALTER TABLE "public"."artist_signals" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."artist_similarity" ENABLE ROW LEVEL SECURITY;
-
-
-ALTER TABLE "public"."artist_wxyc" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."artists" ENABLE ROW LEVEL SECURITY;
@@ -1169,10 +1162,6 @@ ALTER TABLE "public"."profiles" ENABLE ROW LEVEL SECURITY;
 
 
 CREATE POLICY "public read" ON "public"."albums" FOR SELECT TO "authenticated", "anon" USING (true);
-
-
-
-CREATE POLICY "public read" ON "public"."artist_wxyc" FOR SELECT TO "authenticated", "anon" USING (true);
 
 
 
@@ -1348,15 +1337,19 @@ GRANT ALL ON TABLE "public"."artist_signals" TO "service_role";
 
 
 
+GRANT SELECT("artist_key") ON TABLE "public"."artist_signals" TO "anon";
+GRANT SELECT("artist_key") ON TABLE "public"."artist_signals" TO "authenticated";
+
+
+
+GRANT SELECT("styles") ON TABLE "public"."artist_signals" TO "anon";
+GRANT SELECT("styles") ON TABLE "public"."artist_signals" TO "authenticated";
+
+
+
 GRANT ALL ON TABLE "public"."artist_similarity" TO "service_role";
 GRANT SELECT ON TABLE "public"."artist_similarity" TO "anon";
 GRANT SELECT ON TABLE "public"."artist_similarity" TO "authenticated";
-
-
-
-GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."artist_wxyc" TO "anon";
-GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."artist_wxyc" TO "authenticated";
-GRANT SELECT,INSERT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN,UPDATE ON TABLE "public"."artist_wxyc" TO "service_role";
 
 
 

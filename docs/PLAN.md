@@ -11,7 +11,7 @@ Updated 2026-12-03. The site is live at https://wrapped-together.pages.dev and r
 | Lists | Artists, songs and albums (tabs in that order, artists first), 5–10 each, any one counts. Search across Apple Music, MusicBrainz (Cloudflare proxy, edge-cached) and entries other members added; hand-added entries; drag and keyboard reordering; drafts survive reloads; server-verified saves |
 | Pages | Home ("Wrapped, Together", everyone's #1, chart preview with Artists / Songs / Albums tabs), a chart per kind, person pages with every posted list, avatars, links and closest taste, graph (light surface, avatar nodes, Re-center, By taste / By invite) with per-kind circle charts, how it works, beta checklist |
 | Sharing | "Invite friends" on `/me`: invite link, invite emails (limited, addresses never stored), and the poster builder. Feed and story posters (pick which lists) with a QR invite code; link cards; per-person link previews |
-| Taste | Shared entries plus WXYC related artists; a taste-weighted graph layout |
+| Taste | Shared entries plus related artists (ListenBrainz + Discogs); a taste-weighted graph layout; members' top styles |
 | Design | Dither system, pixel refine-in, muted background, four NatParksPalettes palettes (Olympic by default), three grounds, block avatars, pixel-W favicon, triangle-shows style footer. Artists come first everywhere |
 | Beta tools | BETA pills, floating Feedback button (first-visit nudge, shrinks to an icon on phones; links to the design board), automatic error capture, GitHub issue form, demo-data scripts, design-directions board (branch `design/options`) |
 | Tests | 48 unit tests (vitest), 62 database tests (pgTAP), browser runs of each main flow |
@@ -37,10 +37,6 @@ Updated 2026-12-03. The site is live at https://wrapped-together.pages.dev and r
 - Squashing migrations into one baseline: at the end of the beta, checked against production's grants.
 
 ## Not done yet
-
-- **Artist map:** replace WXYC with ListenBrainz + Discogs; design and phased plan in [ARTIST_MAP.md](ARTIST_MAP.md). Phases 0–2 done (100% coverage, 90% of pairs connected, won the blind test). Phases 3–4 built and tested locally; production rollout pending (migration, the GitHub secret, first runs).
-
-- **Invite page #1:** `invite_preview` still shows the inviter's #1 album; making it artists-first needs a migration.
 
 - **Design pass** with impeccable: `critique`, `audit`, `polish`.
 - **Graph performance** with about 300 members on a mid-range phone.

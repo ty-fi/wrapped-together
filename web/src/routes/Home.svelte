@@ -10,6 +10,7 @@
   import { TAB_ORDER, type ListKind } from '../../../supabase/functions/_shared/itunes';
   import Avatar from '../lib/Avatar.svelte';
   import { averageDistances, tastePairs } from '../lib/taste';
+  import { allMemberStyles, rankStyles } from '../lib/styles';
 
   let world = $state<World | null>(null);
   loadWorld().then((w) => (world = w), () => {});
@@ -36,7 +37,7 @@
   const lists = $derived(world ? postedMembers(world).size : 0); // people who've posted anything
 
   // Two more charts, about people rather than music.
-  type Tab = ListKind | 'tastemakers' | 'pairs';
+  type Tab = ListKind | 'styles' | 'tastemakers' | 'pairs';
   let tab = $state<Tab>(TAB_ORDER[0]!);
   const pickKind = (k: ListKind) => ((kind = k), (tab = k));
   const posted = $derived(world ? [...postedMembers(world)] : []);
@@ -65,6 +66,10 @@
     return top10.map((p) => ({ ...p, share: p.weight / max }));
   });
   const enoughPeople = $derived(posted.length >= 3);
+  // Styles: the Discogs styles of everyone's artists, each person counting equally.
+  const styleRows = $derived(world ? rankStyles(allMemberStyles(world)).slice(0, 10) : []);
+  const maxStyle = $derived(Math.max(0.0001, ...styleRows.map((r) => r.score)));
+  const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
 
   // Background: the #1 of the first kind anyone has posted (artists first), set once
   // when the data is in, so switching tabs doesn't rebuild the field.
@@ -112,10 +117,30 @@
         {#each TAB_ORDER as k (k)}
           <button type="button" role="tab" aria-selected={tab === k} onclick={() => pickKind(k)}>{LABEL[k]}</button>
         {/each}
+        <button type="button" role="tab" aria-selected={tab === 'styles'} onclick={() => (tab = 'styles')}>Styles</button>
         <button type="button" role="tab" aria-selected={tab === 'tastemakers'} onclick={() => (tab = 'tastemakers')}>Tastemakers</button>
         <button type="button" role="tab" aria-selected={tab === 'pairs'} onclick={() => (tab = 'pairs')}>Closest pairs</button>
       </div>
-      {#if tab === 'tastemakers'}
+      {#if tab === 'styles'}
+        {#if styleRows.length}
+          <ol>
+            {#each styleRows as r, i (r.style)}
+              <li>
+                <span class="num tabular" class:first={i === 0} aria-hidden="true">{i + 1}</span>
+                <div class="art"><Cover base={null} seed={coverSeed({ title: r.style, artist: '' })} px={200} alt="" /></div>
+                <span class="m">
+                  <span class="t">{r.style}</span>
+                  <span class="a">{r.top3 ? `A top-three style for ${people(r.top3)}` : `In ${people(r.people)}'s picks`}</span>
+                  <span class="bar" aria-hidden="true"><i style:width={`${(r.score / maxStyle) * 100}%`}></i></span>
+                </span>
+              </li>
+            {/each}
+          </ol>
+          <p class="help-text">Styles of everyone's artists, from <a href="https://www.discogs.com">Discogs</a>. Each person counts equally; bars are scaled to #1.</p>
+        {:else}
+          <p class="lede quiet">No styles yet. They come from Discogs once the artist map has matched people's artists.</p>
+        {/if}
+      {:else if tab === 'tastemakers'}
         <p class="statement">
           Members with taste most
           <label class="pick">
@@ -182,7 +207,7 @@
       {:else}
         <p class="lede quiet">No {NOUN[kind]} lists yet. {#if session.profile}<a href="/me">Post yours</a>.{/if}</p>
       {/if}
-      <p class="links">{#if tab === 'tastemakers' || tab === 'pairs'}<a href="/graph">See everyone on the graph</a>{:else}<a href={chartHref}>Full {NOUN[kind]} chart</a>{/if} <a href="/graph">Who's connected</a> {#if session.profile}<a href="/me">Your lists</a>{/if}</p>
+      <p class="links">{#if tab === 'tastemakers' || tab === 'pairs' || tab === 'styles'}<a href="/graph">See everyone on the graph</a>{:else}<a href={chartHref}>Full {NOUN[kind]} chart</a>{/if} <a href="/graph">Who's connected</a> {#if session.profile}<a href="/me">Your lists</a>{/if}</p>
     </section>
   {:else if world}
     <section class="top">

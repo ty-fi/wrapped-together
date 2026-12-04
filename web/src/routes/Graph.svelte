@@ -4,7 +4,8 @@
   import { avatarCanvas } from '../lib/avatar';
   import { mute } from '../lib/colors';
   import Avatar from '../lib/Avatar.svelte';
-  import { pairId, styleMatches as styleMatchSet, tastePairs } from '../lib/taste';
+  import { pairId, pairWhy, styleMatches as styleMatchSet, tastePairs, whyLine } from '../lib/taste';
+  import { allMemberStyles, memberArtists, rankStyles, type MemberStyles } from '../lib/styles';
   import { onMount, untrack } from 'svelte';
   import Cover from '../lib/Cover.svelte';
   import { coverSeed } from '../lib/customCover';
@@ -80,11 +81,22 @@
   const radius = $derived(Math.min(n, maxHop));
   const everyone = $derived(n >= maxHop);
   const circle = $derived(new Set([...dist].filter(([, d]) => d <= radius).map(([id]) => id)));
-  // Circle charts rank one kind at a time.
-  const CIRCLE_LABEL: Record<ListKind, string> = { albums: 'albums', songs: 'songs', artists: 'artists' };
-  let circleKind = $state<ListKind>(TAB_ORDER[0]!);
-  const circleData = $derived(world?.byKind[circleKind]);
-  const withLists = $derived(world ? [...circle].filter((id) => circleData!.listsByUser.has(id)).length : 0);
+  // Why each of the centre person's closest is close (related artists, shared styles).
+  const artistsByMember = $derived(world ? memberArtists(world) : new Map<string, Map<string, number>>());
+  const styleMix = $derived(world ? allMemberStyles(world) : new Map<string, MemberStyles>());
+  const whyFor = (a: string, b: string) => (world ? whyLine(pairWhy(world, a, b, artistsByMember, styleMix)) : '');
+
+  // Circle charts rank one kind at a time, or styles.
+  type CircleKind = ListKind | 'styles';
+  const CIRCLE_LABEL: Record<CircleKind, string> = { albums: 'albums', songs: 'songs', artists: 'artists', styles: 'styles' };
+  let circleKind = $state<CircleKind>(TAB_ORDER[0]!);
+  const circleData = $derived(circleKind === 'styles' ? world?.byKind[TAB_ORDER[0]!] : world?.byKind[circleKind]);
+  const overallStyles = $derived(circleKind === 'styles' ? rankStyles(styleMix) : []);
+  const overallStylePos = $derived(new Map(overallStyles.map((r, i) => [r.style, i + 1])));
+  const circleStyles = $derived(circleKind === 'styles' ? rankStyles(styleMix, (u) => circle.has(u)) : []);
+  const withLists = $derived(
+    world ? [...circle].filter((id) => (circleKind === 'styles' ? styleMix.has(id) : circleData!.listsByUser.has(id))).length : 0,
+  );
 
   const overall = $derived(circleData ? rankAlbums(circleData.items) : []);
   const overallPos = $derived(new Map(overall.map((r, i) => [r.album_id, i + 1])));
@@ -223,6 +235,7 @@
               <span class="visually-hidden">What to rank</span>
               <select bind:value={circleKind}>
                 {#each TAB_ORDER as k (k)}<option value={k}>{CIRCLE_LABEL[k]}</option>{/each}
+                <option value="styles">{CIRCLE_LABEL.styles}</option>
               </select>
             </label>
             within
@@ -247,10 +260,30 @@
               </select>
             </label>
           </h2>
-          <p class="help-text">{circle.size} {circle.size === 1 ? 'person' : 'people'}, {withLists} with lists.{#if withLists > 0 && withLists < 3}{' '}One or two lists are driving this.{/if}</p>
+          <p class="help-text">{circle.size} {circle.size === 1 ? 'person' : 'people'}, {withLists} with {circleKind === 'styles' ? 'styles' : 'lists'}.{#if withLists > 0 && withLists < 3}{' '}One or two lists are driving this.{/if}</p>
         </div>
 
-        {#if ranked.length}
+        {#if circleKind === 'styles'}
+          {#if circleStyles.length}
+            <ol class="ranked">
+              {#each circleStyles.slice(0, shown) as r, i (r.style)}
+                {@const delta = overallStylePos.get(r.style)! - (i + 1)}
+                <li>
+                  <span class="num tabular" class:first={i === 0}>{i + 1}</span>
+                  <div class="art"><Cover base={null} seed={coverSeed({ title: r.style, artist: '' })} px={100} alt="" /></div>
+                  <span class="m"><span class="t">{r.style}</span><span class="a">{r.top3 ? `Top three for ${r.top3} of ${r.people}` : `In ${r.people} ${r.people === 1 ? "person's" : "people's"} picks`}</span></span>
+                  <span class="stats tabular">
+                    <span class="delta" class:up={delta > 0} title="Compared with everyone's styles">{everyone ? '' : delta > 0 ? `+${delta}` : delta < 0 ? `−${-delta}` : '='}</span>
+                  </span>
+                </li>
+              {/each}
+            </ol>
+            {#if circleStyles.length > shown}<button class="btn btn-quiet" type="button" onclick={() => (shown = 25)}>Show more</button>{/if}
+            <p class="help-text">Styles of this circle's artists, from <a href="https://www.discogs.com">Discogs</a>; each person counts equally.{#if !everyone}{' '}+/− compares with everyone's styles.{/if}</p>
+          {:else}
+            <p class="help-text">No styles for this circle yet. They come from Discogs once the artist map has matched people's artists.</p>
+          {/if}
+        {:else if ranked.length}
           <ol class="ranked">
             {#each ranked.slice(0, shown) as r, i (r.album_id)}
               {@const a = circleData!.entries.get(r.album_id)!}
@@ -296,6 +329,7 @@
                     <span class="m">
                       <span class="t">@{c.m.handle}</span>
                       <span class="a">{c.shared ? `${c.shared} shared ${c.shared === 1 ? 'pick' : 'picks'}` : 'Related artists'}{#if c.style}{' · '}<span class="style-tag">Style match</span>{/if}</span>
+                      {#if i < 10}{@const why = whyFor(center.id, c.m.id)}{#if why}<span class="why">{why}</span>{/if}{/if}
                       <span class="bar" aria-hidden="true"><i style:width={`${(c.weight / closest[0]!.weight) * 100}%`}></i></span>
                     </span>
                   </button>
@@ -411,6 +445,7 @@
   .who-row { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: var(--s-3); align-items: center; width: 100%; padding: var(--s-2); border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .who-row:hover { background: var(--loden-800); }
   .style-tag { color: var(--saddle); }
+  .why { font-size: var(--step-14); color: var(--sage-400); line-height: 1.35; }
   .near .bar { display: block; height: 4px; margin-top: var(--s-1); background: var(--loden-800); border-radius: 0 2px 2px 0; }
   .near .bar i { display: block; height: 100%; background: var(--saddle); border-radius: 0 2px 2px 0; }
   .ranked { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); }

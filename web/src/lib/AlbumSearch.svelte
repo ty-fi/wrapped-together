@@ -39,7 +39,7 @@
   // Between them come entries members already added (by hand or from MusicBrainz).
   let apple = $state<SearchAlbum[]>([]);
   let mb = $state<SearchAlbum[]>([]);
-  let mbStatus = $state<'idle' | 'loading' | 'done' | 'error'>('idle');
+  let mbStatus = $state<'idle' | 'loading' | 'retrying' | 'done' | 'error'>('idle');
   let shared = $state<SearchAlbum[]>([]);
   let sharedController: AbortController | undefined;
   let sharedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -86,7 +86,8 @@
         },
       );
     }, 250);
-    mbTimer = setTimeout(() => {
+    // MusicBrainz is often busy (the proxy already retried): try once more, and say so.
+    const askMb = (attempt: number) => {
       mbController = new AbortController();
       searchMusicBrainz(q, mbController.signal, kind).then(
         (r) => {
@@ -97,10 +98,14 @@
           if (active < 0 && results.length) active = 0;
         },
         (e: unknown) => {
-          if ((e as Error).name !== 'AbortError') mbStatus = 'error';
+          if ((e as Error).name === 'AbortError' || q !== term) return;
+          if (attempt > 0) return (mbStatus = 'error');
+          mbStatus = 'retrying';
+          mbTimer = setTimeout(() => askMb(1), 2500);
         },
       );
-    }, 700);
+    };
+    mbTimer = setTimeout(() => askMb(0), 700);
     // Failures are silent: Apple and MusicBrainz still answer.
     sharedTimer = setTimeout(() => {
       sharedController = new AbortController();
@@ -196,7 +201,10 @@
   <p class="help-text status" aria-live="polite">
     {#if status === 'loading'}Searching…
     {:else if status === 'error'}Search isn't responding. Try again in a moment.
+    {:else if status === 'done' && mbStatus === 'retrying'}MusicBrainz is busy; trying again…
     {:else if status === 'done' && !results.length && mbStatus === 'loading'}Checking MusicBrainz too…
+    {:else if status === 'done' && mbStatus === 'error' && !results.length}Nothing from Apple for "{term}", and MusicBrainz is busy. Try again in a moment, or add it yourself below.
+    {:else if status === 'done' && mbStatus === 'error'}MusicBrainz is busy, so these are Apple's results only. Try again in a moment for more.
     {:else if status === 'done' && !results.length}Nothing found for "{term}". Try the artist's name, or add it yourself below.
     {/if}
   </p>

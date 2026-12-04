@@ -1,7 +1,9 @@
 // Member-to-member taste: one similarity per pair (0..1), shared by the graph and the home page,
 // so "closest" means the same everywhere. Distance = 1 − similarity.
-import { affinities, artistAffinities } from './ranking';
+import { affinities, artistAffinities, pairKey, type Why } from './ranking';
 import { allItems, artistKeyOf, type World } from './world';
+import { memberArtists, type MemberStyles } from './styles';
+import { LIST_KINDS } from '../../../supabase/functions/_shared/itunes';
 
 export type TastePair = { a: string; b: string; weight: number; shared: number };
 
@@ -45,4 +47,73 @@ export function averageDistances(pairs: TastePair[], members: string[]): Map<str
     out.set(a, total / (members.length - 1));
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// Why two members are close: their strongest related-artist link, and styles they share.
+// ---------------------------------------------------------------------------
+
+const names = new WeakMap<World, Map<string, string>>();
+/** Display name for an artist key (the first spelling anyone listed). */
+export function artistName(w: World, key: string): string {
+  let m = names.get(w);
+  if (!m) {
+    m = new Map();
+    for (const kind of LIST_KINDS) {
+      for (const e of w.byKind[kind].entries.values()) {
+        const name = (kind === 'artists' ? e.title : e.artist).trim();
+        const k = name.toLowerCase();
+        if (k && !m.has(k)) m.set(k, name);
+      }
+    }
+    names.set(w, m);
+  }
+  return m.get(key) ?? key;
+}
+
+/** One short phrase for why two artists are related. */
+export function whyPhrase(why: Why | null | undefined): string {
+  if (!why) return '';
+  if (why.person) return `both with ${why.person.name}${why.person.role ? `, ${why.person.role.toLowerCase()}` : ''}`;
+  if (why.label) return `both on ${why.label}`;
+  if (why.listeners) return 'listened to together';
+  if (why.styles?.length) return `both ${why.styles.slice(0, 2).join(' and ')}`;
+  return '';
+}
+
+export type PairWhy = { related?: { x: string; y: string; phrase: string }; styles: string[] };
+
+/**
+ * The strongest link between two members' different artists (rank-weighted map score),
+ * and the styles in both their top threes.
+ */
+export function pairWhy(w: World, a: string, b: string, artists = memberArtists(w), mix?: Map<string, MemberStyles>): PairWhy {
+  const A = artists.get(a), B = artists.get(b);
+  let best: PairWhy['related'] & { s: number } | undefined;
+  if (A && B) {
+    for (const [x, wx] of A) {
+      if (B.has(x)) continue; // the same artist is a shared pick, not a relation
+      for (const [y, wy] of B) {
+        if (A.has(y)) continue;
+        const sim = w.similar.get(pairKey(x, y));
+        if (!sim) continue;
+        const s = wx * wy * sim.score;
+        if (!best || s > best.s) best = { x: artistName(w, x), y: artistName(w, y), phrase: whyPhrase(sim.why), s };
+      }
+    }
+  }
+  const top = (id: string) => new Set(mix?.get(id)?.styles.slice(0, 3).map((s) => s.style) ?? []);
+  const tb = top(b);
+  const styles = [...top(a)].filter((s) => tb.has(s));
+  return { related: best && { x: best.x, y: best.y, phrase: best.phrase }, styles };
+}
+
+const andList = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+
+/** pairWhy as one line, or '' when there's nothing to say. */
+export function whyLine(why: PairWhy): string {
+  const parts: string[] = [];
+  if (why.related) parts.push(`${why.related.x} and ${why.related.y}${why.related.phrase ? ` (${why.related.phrase})` : ''}`);
+  if (why.styles.length) parts.push(`both into ${andList(why.styles)}`);
+  return parts.join('; ');
 }

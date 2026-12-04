@@ -7,7 +7,7 @@
 import { createReadStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import { createGunzip } from 'node:zlib';
-import { norm } from '../../supabase/functions/_shared/wxyc.ts';
+import { norm } from '../../supabase/functions/_shared/names.ts';
 import { log, primary, selectAll, update, upsert } from './common.ts';
 
 const NOISE = /lacquer|master|design|photo|artwork|art direction|layout|liner|a&r|manage|legal|cut by|pressed|manufactur|copyright|booking|coordinat|executive/i;

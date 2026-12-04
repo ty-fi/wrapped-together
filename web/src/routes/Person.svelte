@@ -6,6 +6,8 @@
   import { coverSeed } from '../lib/customCover';
   import { affinities } from '../lib/ranking';
   import { allItems, decodeEntry, loadWorld, type Entry, type World } from '../lib/world';
+  import { pairWhy, tastePairs, whyLine } from '../lib/taste';
+  import { allMemberStyles, isEclectic, memberArtists, ECLECTIC_BELOW, type MemberStyles } from '../lib/styles';
   import { TAB_ORDER, type ListKind } from '../../../supabase/functions/_shared/itunes';
   import { session } from '../lib/session.svelte';
   import { LIST_YEAR } from '../lib/supabase';
@@ -49,15 +51,26 @@
       : [],
   );
 
-  // Closest taste across albums, songs and artists (shared entries of any kind).
+  // Closest taste: the same closeness as the graph and home page (shared picks blended with
+  // related artists), with the picks they share and why they're close.
+  const styleMix = $derived(world ? allMemberStyles(world) : new Map<string, MemberStyles>());
+  const myStyles = $derived(member ? styleMix.get(member.id) : undefined);
   const matches = $derived.by(() => {
     if (!member || !world) return [];
-    return affinities(allItems(world), 1)
-      .filter((p) => p.a === member.id || p.b === member.id)
+    const sharedBy = new Map(
+      affinities(allItems(world), 1)
+        .filter((p) => p.a === member.id || p.b === member.id)
+        .map((p) => [p.a === member.id ? p.b : p.a, p.albums]),
+    );
+    const artists = memberArtists(world);
+    return tastePairs(world)
+      .filter((p) => p.weight > 0 && (p.a === member.id || p.b === member.id))
+      .sort((x, y) => y.weight - x.weight)
       .slice(0, 3)
       .map((p) => {
-        const other = world!.byId.get(p.a === member.id ? p.b : p.a)!;
-        const shared = p.albums
+        const otherId = p.a === member.id ? p.b : p.a;
+        const other = world!.byId.get(otherId)!;
+        const shared = (sharedBy.get(otherId) ?? [])
           .map((code) => {
             const { kind, id } = decodeEntry(code);
             const k = world!.byKind[kind];
@@ -66,13 +79,14 @@
               album: k.entries.get(id)!,
               kind,
               mine: (k.listsByUser.get(member.id) ?? []).indexOf(id) + 1,
-              theirs: (k.listsByUser.get(other.id) ?? []).indexOf(id) + 1,
+              theirs: (k.listsByUser.get(otherId) ?? []).indexOf(id) + 1,
             };
           })
           .filter((x) => x.album)
           .sort((x, y) => x.mine - y.mine);
-        return { other, shared, score: p.score };
-      });
+        return { other, shared, why: whyLine(pairWhy(world!, member.id, otherId, artists, styleMix)) };
+      })
+      .filter((m) => m.other);
   });
 
   // Background: this person's #1, in a palette colour that's theirs.
@@ -168,25 +182,46 @@
       </div>
 
       <div class="side">
+      {#if myStyles}
+        <section class="styles" aria-labelledby="styles-h">
+          <h2 id="styles-h">{isMe ? 'Your top styles' : 'Top styles'}</h2>
+          <ol class="style-list">
+            {#each myStyles.styles.slice(0, 3) as st, i (st.style)}
+              <li>
+                <span class="snum tabular" class:first-num={i === 0} aria-hidden="true">{i + 1}</span>
+                <span class="m">
+                  <span class="title">{st.style}</span>
+                  <span class="bar" aria-hidden="true"><i style:width={`${(st.share / myStyles.styles[0]!.share) * 100}%`}></i></span>
+                </span>
+              </li>
+            {/each}
+          </ol>
+          <p class="help-text">
+            {#if isEclectic(myStyles)}All over the map: no one style covers more than {Math.round(ECLECTIC_BELOW * 100)}% of {isMe ? 'your' : 'these'} picks.{' '}{/if}
+            From the <a href="https://www.discogs.com">Discogs</a> styles of {myStyles.artists} of {isMe ? 'your' : `@${member.handle}'s`} artists, weighted by rank.
+          </p>
+        </section>
+      {/if}
       {#if matches.length}
         <section class="taste" aria-labelledby="taste-h">
           <h2 id="taste-h">Closest taste</h2>
           <ul>
             {#each matches as m (m.other.id)}
               <li>
-                <p class="who"><Avatar handle={m.other.handle} size={28} /><a href={`/u/${m.other.handle}`}>@{m.other.handle}</a> <span>shares {m.shared.length}</span></p>
-                <div class="shared">
+                <p class="who"><Avatar handle={m.other.handle} size={28} /><a href={`/u/${m.other.handle}`}>@{m.other.handle}</a> <span>{m.shared.length ? `shares ${m.shared.length}` : 'related artists'}</span></p>
+                {#if m.why}<p class="why">{m.why}</p>{/if}
+                {#if m.shared.length}<div class="shared">
                   {#each m.shared as s (s.key)}
                     <figure>
                       <Cover base={s.album.artwork_base} seed={coverSeed(s.album)} px={200} dither hoverDevelop alt={s.album.artist ? `${s.album.title} by ${s.album.artist}` : s.album.title} />
                       <figcaption class="tabular">#{s.mine} · #{s.theirs}</figcaption>
                     </figure>
                   {/each}
-                </div>
+                </div>{/if}
               </li>
             {/each}
           </ul>
-          <p class="help-text">Numbers are @{member.handle}'s rank, then theirs.</p>
+          <p class="help-text">Closest by shared picks and related artists. Numbers under covers are @{member.handle}'s rank, then theirs.</p>
         </section>
       {/if}
       {#if invited.length}
@@ -199,7 +234,7 @@
       </div>
 
       {#if isMe}
-        <section class="pad"><PosterBuilder {member} {lists} /></section>
+        <section class="pad"><PosterBuilder {member} {lists} styles={myStyles?.styles.slice(0, 3).map((x) => x.style) ?? []} /></section>
       {/if}
     {/if}
   </main>
@@ -274,4 +309,11 @@
   .shared figure { margin: 0; display: grid; gap: var(--s-1); }
   .shared figcaption { font-size: var(--step-14); color: var(--sage-400); }
   .invited p { color: var(--sage-400); }
+  .styles { display: grid; gap: var(--s-4); align-content: start; }
+  .style-list { gap: var(--s-2); }
+  .style-list li { grid-template-columns: 2rem minmax(0, 1fr); }
+  .snum { font-family: var(--font-display); font-size: var(--step-28); line-height: 1; text-align: right; color: var(--sage-400); }
+  .bar { display: block; height: 6px; margin-top: var(--s-1); max-width: 22rem; background: var(--loden-800); border-radius: 0 3px 3px 0; }
+  .bar i { display: block; height: 100%; background: var(--saddle); border-radius: 0 3px 3px 0; }
+  .why { color: var(--sage-400); font-size: var(--step-14); margin-top: var(--s-1); }
 </style>

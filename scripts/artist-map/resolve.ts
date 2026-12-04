@@ -4,7 +4,7 @@
 //   catalogue  MusicBrainz knows an album from our lists, and who made it
 //   heuristic  a clear name match: one strong MusicBrainz hit, or 10x the listeners of the next
 // Discogs IDs then come from MusicBrainz's links; the monthly Discogs step fills the rest.
-import { nameSimilarity } from '../../supabase/functions/_shared/wxyc.ts';
+import { nameSimilarity } from '../../supabase/functions/_shared/names.ts';
 import { inList, log, mb, remove, selectAll, upsert } from './common.ts';
 import type { Listed } from './listed.ts';
 

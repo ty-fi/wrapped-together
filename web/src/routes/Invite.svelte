@@ -10,7 +10,9 @@
 
   let { code }: { code: string } = $props();
 
-  type Preview = { handle: string; album_id: number | null; title: string | null; artist: string | null; artwork_base: string | null };
+  // The inviter's #1 from their first posted list: artists, then songs, then albums.
+  type Preview = { handle: string; kind?: 'albums' | 'songs' | 'artists' | null; album_id: number | null; title: string | null; artist: string | null; artwork_base: string | null };
+  const NOUN = { albums: 'album', songs: 'song', artists: 'artist' } as const;
   let phase = $state<'loading' | 'ok' | 'bad' | 'error'>('loading');
   let preview = $state<Preview | null>(null);
 
@@ -49,12 +51,12 @@
     <p class="sub">Something's off on our end. Reload in a minute.</p>
   {:else if preview}
     <section class="lead">
-      {#if preview.artwork_base}
+      {#if preview.title}
         <figure class="hero">
-          <Cover base={preview.artwork_base} seed={coverSeed({ artist: preview.artist ?? '', title: preview.title ?? '' })} px={1000} develop alt={`${preview.title} by ${preview.artist}`} />
+          <Cover base={preview.artwork_base} seed={coverSeed({ artist: preview.artist ?? '', title: preview.title })} px={1000} develop alt={preview.artist ? `${preview.title} by ${preview.artist}` : preview.title} />
           <figcaption>
             <span class="num">1</span>
-            <span>@{preview.handle}'s #1: <strong>{preview.title}</strong>, {preview.artist}</span>
+            <span>@{preview.handle}'s #1{preview.kind ? ` ${NOUN[preview.kind]}` : ''}: <strong>{preview.title}</strong>{preview.artist ? `, ${preview.artist}` : ''}</span>
           </figcaption>
         </figure>
       {/if}
