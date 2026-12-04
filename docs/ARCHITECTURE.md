@@ -224,7 +224,7 @@ Design, measurements and decisions: [ARTIST_MAP.md](ARTIST_MAP.md). Pipeline: `s
   - labels (small labels weigh more; "Not On Label" ignored);
   - credited people (busy people weigh less; technical and admin roles ignored).
 - **Score** per pair of listed artists: `min(1, 0.3·listening + 0.7·style + 0.2·labels + 0.2·credits)`. Kept when ≥ 0.1, top 50 per artist, with step count (`hops`) and a one-line explanation (`why`: a shared label, person, styles, or listeners) in `artist_similarity`.
-- **Schedule:** daily (new artists, ListenBrainz refresh after 30 days, rescore) and monthly (Discogs dumps, streamed, ~5 minutes for 19.7M releases). Each run is logged in `artist_map_runs`.
+- **Schedule:** daily in GitHub Actions (new artists, ListenBrainz refresh after 30 days, rescore); monthly by hand from the owner's Mac (`scripts/artist-map/monthly-from-mac.py`: Discogs dumps, streamed, ~5 minutes of processing for 19.7M releases), because data.discogs.com blocks GitHub's runners. Each run is logged in `artist_map_runs`.
 - **People:** `artistAffinities` in `lib/ranking.ts` compares two people's artists through these scores (rank-weighted, cosine-normalised).
 - **Graph:** springs are 50% shared picks (normalised) and 50% related artists. The checkbox (`related=off`; old `wxyc=off` links still work) turns related artists off.
 
