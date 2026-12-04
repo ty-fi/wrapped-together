@@ -58,6 +58,23 @@ They fail in different places, so together they should cover far more artists th
 - **The genre check flatters Discogs styles,** whose tags partly define the genre groups.
 - **The blind test is the referee:** in a three-way test (WXYC, ListenBrainz alone, combined) on 15 of the owner's artists, the combined map was the strong favourite.
 
+**Phase 1, step 2 (2026-12-03): labels and credits from the releases file** (19.7M releases; one pass took 5 minutes with ~80 MB of memory):
+
+| | Step 1 (listening + style) | Step 2 (+ labels, credits) |
+|---|---|---|
+| Owner's artists with usable data | 55/59 (93%) | **59/59 (100%)** |
+| Pairs of the owner's artists the map connects | 903 of 1,711 (53%) | **1,540 (90%)** |
+| Pairs linked directly | 84 | 171 |
+| Genre accuracy, top 132 links | 67% | 68% |
+| Strong links per artist | 6.2 | 6.3 |
+
+- **Alone, labels and credits are weak** on genre accuracy (42–48%, chance 31%).
+- **As a bonus on top of listening and style, they're neutral.** Averaging them in instead diluted strong links from 6.2 to 2.8, so §6.3 uses: score = 0.3·listening + 0.7·style, plus 0.2·labels + 0.2·credits, capped at 1.
+- **Their value is coverage, connectedness (the step-count map), and explanations.** Examples: MUNA ↔ Phoebe Bridgers share Dead Oceans and Saddest Factory plus a co-producer; MUNA ↔ HAIM share National Anthem.
+- **Technical and admin credits** (lacquer cutting, mastering, design, photography, A&R, legal) are filtered out.
+
+**Decision: include the releases file in production.**
+
 **Phase 0, Discogs coverage (2026-12-03), from the December 2026 artists and masters dumps** (the releases file not yet used):
 
 | The owner's 59 artists | Result |
@@ -156,7 +173,7 @@ Each signal yields a score in 0..1 for a pair of artists (a, b).
 
 ### 6.3 Combining, and distance
 
-- **Similarity:** `s(a,b) = w1·listening + w2·style + w3·labels + w4·credits`. Starting weights 0.4 / 0.25 / 0.2 / 0.15 are a guess; the real ones are fitted in Phase 1 (§10) against the genre check and the blind test. When a source knows neither artist, its weight is spread over the others, so missing data isn't counted as "unrelated".
+- **Similarity:** `s(a,b) = min(1, 0.3·listening + 0.7·style + 0.2·labels + 0.2·credits)`, from Phase 1 (§3). Labels and credits are a bonus, not averaged in, which kept strong links from being diluted. When a source knows neither artist, its weight is spread over the others, so missing data isn't counted as "unrelated".
 - **Distance ("how many steps apart"):** build one weighted graph with an edge wherever any signal is strong (ListenBrainz neighbour, a shared person, a shared rare label). Edge cost is `−log(strength)`.
   - **Weighted distance:** the cheapest path.
   - **Hop count:** shown alongside, because people understand "3 steps".
@@ -212,8 +229,8 @@ New tables. Each migration includes explicit grants, per AGENTS.md: the public r
 | Phase | What | Effort | Decision gate |
 |---|---|---|---|
 | 0. Discogs coverage ✓ | Match the 59 owner artists (plus the panel) to Discogs, confirmed by album titles | Done 2026-12-03 | Passed: 92% together (§3) |
-| 1. Offline prototype (step 1 ✓) | ListenBrainz + Discogs style fingerprints for the 87-artist panel | Step 1 done 2026-12-03; step 2 (labels, credits from the releases file) in progress | Step 1: 93% coverage of the owner's artists, 5.5 strong links per artist (WXYC 0.3); won the blind test |
-| 2. Blind test | Three unlabelled lists (WXYC, ListenBrainz-only, combined) for 15 artists the owner knows | ~1 hour of the owner's time | Combined wins most picks |
+| 1. Offline prototype ✓ | ListenBrainz + Discogs style fingerprints for the 87-artist panel | Done 2026-12-03 | 100% coverage of the owner's artists; 90% of pairs connected; won the blind test |
+| 2. Blind test ✓ | Three unlabelled lists (WXYC, ListenBrainz-only, combined) for 15 artists the owner knows | Done 2026-12-03 | Combined was the strong favourite |
 | 3. Production data | Migration (§7), jobs (§8), backfill | ~1 day | Tables filled; spot checks pass |
 | 4. Site switch | §9, behind the existing checkbox | ~half a day | Graph and closest taste look right on real data |
 | 5. Clean up | Drop `artist_wxyc`, the WXYC function code and the credits | ~1 hour | — |
