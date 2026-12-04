@@ -52,7 +52,7 @@ export class GraphView {
   useTaste = true;
   /** Nodes drawn with an outline: on /me, the people you're connected to. */
   marked = new Set<string>();
-  /** Style matches (the closest 10% of member pairs), by pair key a|b with a < b: drawn as dotted lines. */
+  /** Style matches (the closest 10% of member pairs), by pair key a|b with a < b: drawn as thin solid lines. */
   styleMatches = new Set<string>();
   /** The selected member's nearest members, closest first: drawn bold, fading with rank. */
   focus: string[] = [];

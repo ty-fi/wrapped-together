@@ -209,12 +209,17 @@ closeness(U, V) = 0.5 · shared picks  +  0.5 · related artists      (each 0..1
 distance(U, V)  = 1 − closeness
 ```
 
-- **Related artists turned off** (the graph's checkbox, `related=off`) or no artist map: closeness is shared picks alone.
-- **The graph's layout** divides every closeness by the group's highest, so its strongest spring is always 1. Closeness itself is absolute, so it isn't affected.
+- **Related artists turned off** (the graph's "Count related artists" checkbox, `related=off`, shown only when "Pull by taste too" is on) or no artist map: closeness is shared picks alone.
+- **The graph's taste springs** divide every closeness by the group's highest, so the strongest taste spring is always 1. Closeness itself is absolute, so it isn't affected.
 - **Same measure everywhere:** person pages, the graph, Shared Taste, Tastemakers and Closest pairs all use this `tastePairs()`, so "closest" means the same thing on every page.
 - **Pairs with no overlap at all** are absent, and count as distance 1.
 
 ### 5.4 What's built on it
+
+- **Graph layout** (`relayout()` in `lib/graph.ts`): people who know each other always pull; taste is an optional extra.
+  - Invites pull hardest: strength 0.5 × `SOCIAL_WEIGHT` (`lib/social.ts`: invite 1, connection 0.6), rest length 0.14 × the canvas span for invites and 0.2 × for connections.
+  - Taste springs (strength 0.02 + 0.6 × scaled closeness, rest length 0.1–0.55 × span) are added only when "Pull by taste too" is on (the default; `taste=off` turns it off).
+  - The "within n steps" scope counts invites and connections; its "those and shared taste" option also counts pairs with 2 or more shared picks as a step.
 
 - **Style matches:**
   - the closest **10% of all possible member pairs**, counting only pairs with any overlap (`styleMatches()`);
@@ -266,7 +271,7 @@ Example: "MUNA and Phoebe Bridgers (both with Ethan Gruska, co-producer); both i
   - the home page's Styles tab, everyone;
   - the graph's Shared Media "Top styles within n of @x", the people in that circle, with +/− against everyone;
   - "Your top styles" on person pages;
-  - the optional "Top styles" tags on the poster.
+  - the poster's "Top styles" (yours) and "Friends' top styles" (your community, ranked as above) columns.
 
 ## 7. Running it
 

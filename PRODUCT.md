@@ -5,7 +5,7 @@
 An invite-only, year-end list swap for a group of friends and friends of friends. Each person names their top 5 artists, songs or albums of the year (up to 10 of each; one list is enough). The site:
 
 - wraps every list into one shared chart, "Our 2026, wrapped"
-- gives each person a page, a poster sized for Instagram (feed and story) with a QR code for their invite link, and link previews that show their poster
+- gives each person a page, a poster sized for Instagram (feed and story) with a QR code for their invite link (three columns of their own or their friends' picks, under their #1 or a picture of their people), and link previews that show their poster
 - maps the group: who invited whom, who knows whom (connections anyone can add from the People tab), and who sits close in taste, including through related artists from the artist map
 - re-runs the chart for any corner of the group ("top artists within 2 steps of @sam")
 
@@ -26,21 +26,21 @@ A friend group and their friends: dozens to a few hundred people. Music people w
 ## Constraints
 
 - **Invite-only.** A profile can only be created from an existing member's invite link. The owner (@tyfi) is the root of the tree.
-- **Albums have one identity.** Every pick is an Apple Music album, a MusicBrainz release group, or a hand-added album deduplicated by artist and title, so the same record counts once in the chart.
+- **Every pick has one identity.** Each artist, song or album is an Apple Music entry, a MusicBrainz entry, or a hand-added one deduplicated by its name (and artist), so the same thing counts once in the chart.
 - **Public to read.** Handles, lists, links, the chart and the graph can be seen by anyone with the URL. Emails are never shown.
 - **Phone-first.** Most visits come from a link tapped in a group chat or story.
-- **Free tiers.** Supabase, Resend, Cloudflare Pages. WXYC data is used under its noncommercial license; this is a personal project.
+- **Free tiers.** Supabase, Resend, Cloudflare Pages. The artist map uses ListenBrainz and the Discogs data dumps (CC0), credited in the footer and on the How it works page; this is a personal project.
 
 ## Surfaces and their modes (impeccable vocabulary)
 
 | Surface | Mode | Why |
 |---|---|---|
-| Home (`/`) | Persuade | First impression: "Wrapped, Together", everyone's #1, then the chart so far (Artists / Songs / Albums tabs, order only). |
+| Home (`/`) | Persuade | First impression: "Wrapped, Together", everyone's #1, then the charts (Artists / Songs / Albums / Styles / Tastemakers / Closest pairs), which signed-in members can narrow to people within n steps. Old `/chart` links land here. |
 | Invite landing (`/i/:code`) | Persuade | The visitor decides whether to join. |
-| List editor (`/me`) | Operate | Search, pick, rank, publish, links; the People tab for connections. Precision over expression. |
-| Person page (`/u/:handle`) | Experience | The list itself is the show. |
+| List editor (`/me`) | Operate | Search, pick, rank, publish, links; Invite friends (link, email, poster builder); the People tab for connections. Precision over expression. |
+| Person page (`/u/:handle`) | Experience | The list itself is the show. Your own page also has the poster builder. |
+| Invite sheet (masthead Invite button) | Operate | Invite link, email invites and the poster builder in one place. |
 | Poster | Experience | An image object that has to hold up on its own. |
-| Chart (`/chart`) | Read | People look things up and compare. |
 | Graph (`/graph`) | Experience | Exploration; the visualization leads, on a light surface for clarity. |
 | How it works (`/about`), What to try (`/beta`) | Read | Explanations and the beta checklist. |
 

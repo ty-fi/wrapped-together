@@ -40,21 +40,27 @@ As built (December 2026). Operating notes and gotchas live in [AGENTS.md](../AGE
 ## 2. Frontend (`web/`)
 
 - **Routing:** a small history-API router (`lib/router.svelte.ts`). Cloudflare serves `index.html` for unknown paths, so deep links work.
-- **Config:** the Supabase URL and publishable key are public by design and committed in `web/.env.production` (build) and `web/wrangler.toml` (Pages Functions). Local dev uses `web/.env.local` (gitignored) pointed at the local stack.
+- **Config:** the Supabase URL and publishable key are public by design and committed in `web/.env.production` (build) and `web/wrangler.toml` (Pages Functions). The variables are `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (`lib/supabase.ts`); Pages Functions read `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from `wrangler.toml`. Local dev uses `web/.env.local` (gitignored) pointed at the local stack; see [LOCAL_DEV.md](LOCAL_DEV.md).
 - **Data loading:**
-  - `lib/world.ts` loads everything public for the year in paged requests (1000 rows per page): profiles with links, list items with their entries embedded, related-artist pairs (`artist_similarity`), and each listed artist's Discogs styles (`artist_signals.styles`, the only readable columns). It's cached for the session and refreshed after saves.
-  - The chart, person pages, graph and circle charts are all computed client-side from that load (`lib/ranking.ts`).
+  - `lib/world.ts` loads everything public for the year in paged requests (1000 rows per page): profiles with links, list items with their entries embedded, related-artist pairs (`artist_similarity`), connections (`a`, `b`), and each listed artist's Discogs styles (`artist_signals.styles`, the only readable columns). It's cached for the session and refreshed after saves.
+  - The home charts, person pages, the graph, circle charts and posters are all computed client-side from that load (`lib/ranking.ts`, `taste.ts`, `styles.ts`, `social.ts`, `posterColumns.ts`).
 - **State modules:**
   - `session.svelte.ts`: auth, profile, invite code, link errors, token-hash verification.
   - `draft.svelte.ts`: the editor's ten slots, local draft persistence, publish.
   - `theme.svelte.ts`: palette and ground, CSS variables.
   - `backdrop.svelte.ts`: each page's background picture.
+  - `connections.svelte.ts`: the People tab's connections and its queue of `set_connection` calls (§8a).
+  - `invite.svelte.ts`: whether the invite sheet is open, and why (§8b).
+  - `feedback.svelte.ts`: the Feedback panel's state.
 - **Rendering:**
   - `dither.ts` and `customCover.ts`: dither core and covers.
   - `mosaic.ts`: image loading and the pixel refine-in.
   - `poster.ts`: canvas posters.
   - `avatar.ts`, `Avatar.svelte`: 6×6 block avatars seeded by handle, in muted palette colours.
-  - `graph.ts`: d3-force on canvas.
+  - `graph.ts`: d3-force on canvas (`GraphView`, also used by the People tab and the poster's "Your people" header).
+  - `social.ts`: invite and connection edges, steps, `community()`, `egoLayout()`.
+  - `posterColumns.ts`, `CropPicker.svelte`: the poster builder's columns and header crop. `DitherField.svelte`: a static dithered picture (invite sheet).
+  - `palette.ts`: the four palettes and their per-page roles.
   - `colors.ts`: OKLab maths, `mute()` (softened colours for the background, avatars) and the dye gradient (no longer shown).
 - **Libraries:** `@supabase/supabase-js`, `d3-force`, `d3-zoom`, `d3-selection`, `qrcode`, and `@fontsource` packages for Redaction and Schibsted Grotesk. No UI kit.
 
@@ -62,11 +68,11 @@ As built (December 2026). Operating notes and gotchas live in [AGENTS.md](../AGE
 
 | Route | Who | What |
 |---|---|---|
-| `/` | public | "Wrapped, Together" hero over the background field, everyone's #1 (artists first), and "Our 2026, wrapped, so far": the charts (`#charts`; the masthead's Charts link and old `/chart` links land here; `?kind=` picks the tab). Signed in, a sentence filters every tab to "people within 1–3 steps of you, counting invites (or invites and shared taste)", remembered per browser. Tabs Artists / Songs / Albums (top 10 with "Show all", a bar per row scaled to #1, no points, and who picked each at what rank), Styles (everyone's Discogs styles, each person counting equally, with who has each in their top three), Tastemakers ("Members with taste most [similar to / unique from] everyone else's": ranked by average taste distance) and Closest pairs (the ten most similar pairs, each with its why line). Member similarity comes from `lib/taste.ts`, shared with the graph |
+| `/` | public | "Wrapped, Together" hero over the background field, everyone's #1 (artists first), and "Our 2026, wrapped, so far": the charts (`#charts`; the masthead's Charts link and old `/chart` links land here; `?kind=` picks the tab). Signed in, a sentence filters every tab to "people within 1–3 steps of you, counting invites and connections (or those and shared taste)", remembered per browser (`wt-chart-scope` in localStorage; its stored value `invites` means invites and connections). Tabs Artists / Songs / Albums (top 10 with "Show all", a bar per row scaled to #1, no points, and who picked each at what rank), Styles (everyone's Discogs styles, each person counting equally, with who has each in their top three), Tastemakers ("Members with taste most [similar to / unique from] everyone else's": ranked by average taste distance) and Closest pairs (the ten most similar pairs, each with its why line). Member similarity comes from `lib/taste.ts`, shared with the graph |
 | `/i/:code` | public | Invite landing: who invited you and their #1; email sign-in |
 | `/auth/callback` | — | Verifies the email link, then picking a handle (claim) or on to `/me` |
-| `/me` | member | Editor with Albums, Songs and Artists tabs, publish; "Invite friends" section (invite link with Copy, Share and Email an invite, and the poster builder); invite link, social links, poster link |
-| `/u/:handle` | public | Person page: each posted list, links, inviter, closest taste, poster builder (own page) |
+| `/me` | member | Editor with Artists, Songs, Albums and People tabs (`?tab=people`, §8a), publish; social links; "Invite friends" (invite link with Copy, Share and Email an invite, and the poster builder); Sign out |
+| `/u/:handle` | public | Person page: each posted list, links, inviter, "Brought in" (who they invited), top styles, closest taste, poster builder (own page) |
 | `/chart` | — | Retired: redirects to `/#charts` (keeping `?kind=`). The charts live on the home page |
 | `/graph` | public | Taste/steps graph, circle charts |
 | `/about`, `/beta` | public | How it works; the beta-tester checklist |
@@ -86,7 +92,7 @@ Migrations in `supabase/migrations/`, in order:
 9. `invite_emails`, `invites_service_read`: invite emails and their limits.
 10. `artist_map`: the artist map's tables (§7.2).
 11. `styles_invite_artists_drop_wxyc`: artist styles readable, `invite_preview` leads with the first posted list (artists, songs, albums) and says its `kind`, `artist_wxyc` dropped.
-12. `connections`: who knows whom (§8b), and `set_connection`.
+12. `connections`: who knows whom (§8a), and `set_connection`.
 
 | Table | Purpose |
 |---|---|
@@ -98,7 +104,7 @@ Migrations in `supabase/migrations/`, in order:
 | `artist_ids`, `artist_signals`, `artist_similarity`, `artist_map_runs` | The artist map (§7.2): which artist each listed name is, its signals (only `artist_key` and `styles` are public), pair scores (public read), and a run log (public read). Written only by the pipeline (service role) |
 | `client_errors`, `feedback` | Beta tools; no read access except SQL by the owner |
 | `app_settings` | Private settings (`root_email`) |
-| `list_save_log` | Rate limit: 30 saves per member per hour |
+| `list_save_log` | Rate limit: 60 saves per member per hour |
 | `invite_emails` | One row per invite email sent: sender, HMAC of the recipient's address (never the address), time. Service role only |
 
 **Album sources** (`albums.source`, enforced by a check constraint):
@@ -124,7 +130,7 @@ The client mirrors these in `lib/ranking.ts`, and tests use the same fixtures as
 |---|---|---|
 | `claim_root(handle)` | signed in | Creates the root profile; only for `app_settings.root_email`, only once |
 | `claim_profile(handle, code)` | signed in | Joins under the code's owner; issues the new member's own code |
-| `invite_preview(code, year)` | anyone | Inviter's handle and #1 album (albums list only, unlike the rest of the site, which is artists first); the only public view of a code |
+| `invite_preview(code, year)` | anyone | Inviter's handle and their #1 from their first posted list (artists, songs, albums), with its `kind`; the only public view of a code |
 | `set_profile_links(links)` | signed in | Validates each handle (or https website) and stores them |
 | `set_connection(other, on)` | signed in | Sets (never toggles) the link between you and `other`, so repeats are harmless and the last call wins. Refuses yourself and invite pairs |
 | `update_album_colors(id, colors)` | signed in | Fills `albums.colors` once, shape-checked |
@@ -133,7 +139,7 @@ The client mirrors these in `lib/ranking.ts`, and tests use the same fixtures as
 | `claim_invite_sends(sender, hashes)` | service role only | Used by `send-invite`: enforces 10 invite emails a day per member, 60 a day site-wide, and once a week per member per address; records and returns the sends allowed |
 | `replace_list_kind(user, year, kind, ids)` (`replace_list` = albums), `upsert_custom_album`, `upsert_external_album`, `upsert_custom_track`, `upsert_mb_track`, `upsert_custom_artist`, `upsert_mb_artist` | service role only | Used by `save-list` |
 
-**Access:** RLS gives public read on profiles, albums, lists, list items, connections, artist similarity and artist styles; owner-only read on invites; and no direct writes for `anon` or `authenticated`. Grants are explicit in migrations, because hosted Supabase doesn't add them by default.
+**Access:** RLS gives public read on profiles, albums, tracks, artists, lists, list items, connections, artist similarity, artist map runs and artist styles (column grants: `connections` a, b, created_at; `artist_signals` artist_key, styles); owner-only read on invites; and no direct writes for `anon` or `authenticated`. Grants are explicit in migrations, because hosted Supabase doesn't add them by default.
 
 **Storage:** the `posters` bucket is public. Members write only under their own `<user_id>/` folder (`2026-portrait.png`, `2026-story.png`, `2026-card.png`).
 
@@ -149,7 +155,7 @@ Songs use iTunes track ids and MusicBrainz recordings (art from the recording's 
 
 1. Validates the payload (`_shared/itunes.ts#validateItems`): 5–10 items, no duplicates, sane ids and lengths.
 2. **Apple:** one batched `itunes.apple.com/lookup`; Apple's data is stored, never the client's.
-3. **Already-saved negative ids** must exist in `albums`.
+3. **Already-saved negative ids** must exist in the kind's table (`albums`, `tracks` or `artists`).
 4. **MusicBrainz:** looks up each release group with an identifying User-Agent, spaced about 1.1s apart, retrying 503s at 1.2s and then 2.5s. It checks the Cover Art Archive for a front cover, then calls `upsert_external_album`.
 5. **Custom:** `upsert_custom_album` (find or create by match key).
 6. Calls `replace_list_kind` (one transaction, rate-limited), then returns `{ kind, entries }` (plus `albums` for album lists).
@@ -157,7 +163,7 @@ New artists reach the artist map on its next daily run (§7.2).
 
 ### `send-invite`
 
-`POST { emails: string[1..5], note?: string (≤ 280), replyToMe?: boolean }` with the member's access token. From "Email an invite" under the invite link on `/me`.
+`POST { emails: string[1..5], note?: string (≤ 280), replyToMe?: boolean }` with the member's access token. From "Email an invite" under the invite link, on `/me` or in the invite sheet. `SITE_URL` (default the production site) sets the link in the email; `RESEND_API_URL` and `INVITE_FROM` override Resend's endpoint and the sender.
 
 1. Validates the request (`_shared/invite-email.ts#validateInvite`): real-looking addresses, de-duplicated, your own address skipped.
 2. Fingerprints each address with HMAC-SHA256 (key: `INVITE_HASH_KEY`, else the service-role key) and calls `claim_invite_sends`, which applies the limits and records the sends before anything goes out.
@@ -231,7 +237,7 @@ How it works, end to end: [RELATEDNESS.md](RELATEDNESS.md). Design, measurements
 - **Score** per pair of listed artists: `min(1, 0.3·listening + 0.7·style + 0.2·labels + 0.2·credits)`. Kept when ≥ 0.1, top 50 per artist, with step count (`hops`) and a one-line explanation (`why`: a shared label, person, styles, or listeners) in `artist_similarity`.
 - **Schedule:** daily in GitHub Actions (new artists, ListenBrainz refresh after 30 days, rescore); monthly by hand from the owner's Mac (`scripts/artist-map/monthly-from-mac.py`: Discogs dumps, streamed, ~5 minutes of processing for 19.7M releases), because data.discogs.com blocks GitHub's runners. Each run is logged in `artist_map_runs`.
 - **People:** `artistAffinities` in `lib/ranking.ts` compares two people's artists through these scores (rank-weighted kernel cosine, normalised by each list's similarity to itself, so 0..1).
-- **Graph:** springs are 50% shared picks and 50% related artists, scaled so the closest pair is 1. The checkbox (`related=off`; old `wxyc=off` links still work) turns related artists off.
+- **Graph:** springs are 50% shared picks and 50% related artists, scaled so the closest pair is 1. The related-artists checkbox (`related=off`; old `wxyc=off` links still work), shown only when "Pull by taste too" is on, turns related artists off.
 - **Why two people are close** (`pairWhy`/`whyLine` in `lib/taste.ts`): the strongest related pair of *different* artists between them (rank-weighted map score) with its `why` ("MUNA and Remember Sports (both on Saddle Creek)"), and the styles in both their top threes. Shown under each person in Shared Taste (top 10) and Closest taste on person pages.
 
 ### 7.3 Styles (`lib/styles.ts`)
@@ -249,28 +255,29 @@ How it works, end to end: [RELATEDNESS.md](RELATEDNESS.md). Design, measurements
   - **Invites and connections:** solid lines in the palette's invite colour, invites heavier (2.5px against 1.25px).
   - **Style matches:** thin solid lines in the taste colour. These are the closest 10% of all member pairs by taste distance (1 − the similarity the taste layout pulls with: shared picks plus related artists), among pairs with any overlap.
   - **The centre person's nearest three:** bold dotted taste-colour lines, fading from the closest to the third.
-  - A key under the canvas explains all three. Other taste links pull in the layout but aren't drawn.
+  - A key under the canvas explains all four (Invited, Connected, Style match, Nearest 3). Other taste links pull in the layout but aren't drawn.
 - **Sidebar:** two tabs. *Shared Media*: the circle chart, whose sentence holds three dropdowns (what to rank, whose circle, what counts as a step) and a step stepper. *Shared Taste*: "Closest to @x", everyone with any overlap ranked by closeness (avatar, shared picks, a bar, a "Style match" tag for the closest 10% of pairs, and a why line for the top 10); the top three carry the same fading accent as their graph lines; tapping a person re-centres.
-- **Circle charts:** "Top artists (or songs, albums, styles) within n of @x, counting invites (or invites and shared taste)", with the kind chosen by the sentence's first dropdown. Breadth-first search over invites and connections (or those plus pairs with ≥ 2 shared entries); a Borda ranking over just those people; +/− against the overall chart. URL state: `center`, `n`, `via` (`people` or `taste`; the old `invites` reads as `people`), `taste`, `related`. The home page's chart scope counts steps the same way.
+- **Circle charts:** "Top artists (or songs, albums, styles) within n of @x, counting invites and connections (or those and shared taste)", with the kind chosen by the sentence's first dropdown. Breadth-first search over invites and connections (or those plus pairs with ≥ 2 shared entries); a Borda ranking over just those people; +/− against the overall chart. URL state: `center`, `n`, `via` (`people` or `taste`; the old `invites` reads as `people`), `taste`, `related`. The home page's chart scope counts steps the same way.
 - **Accessibility:** a text list of the people in the circle, grouped by step. The canvas is `aria-hidden`.
 
-## 8b. Connections (`social.ts`, `connections.svelte.ts`, `PeoplePanel.svelte`)
+## 8a. Connections (`social.ts`, `connections.svelte.ts`, `PeoplePanel.svelte`)
 
 - **Model:** two kinds of tie. Invites (`profiles.referred_by`) are permanent and pull hardest. Connections (`connections`) are mutual: one link per pair that either person can add or remove; the last call wins.
 - **Writes:** each tap updates the screen at once and queues one `set_connection(other, on)` call. Calls go out one at a time in tap order, and each states the end state rather than toggling, so the database lands where the last tap left it (`applyOps` in `social.ts` is the same rule, tested). If a call fails, the list reloads from the database once the queue is empty. The world cache is dropped when the queue empties.
 - **People tab** (`/me?tab=people`, the fourth tab after the lists): a map on paper, centred on you, using `GraphView` without taste. People within two steps (your invites, connections and theirs) are drawn in full; everyone else is faded but still tappable. Your invites and connections get an outline. Taps redraw lines without re-running the layout, so nobody moves under your finger; "Tidy up" re-runs it. Beside it: your invites (locked), your connections (Remove), and "Find someone" (a handle filter, nearest first, Connect). The list does everything the map does, for keyboards and screen readers.
 - **Community:** `community(world, uid, steps)` is everyone within `steps` invites or connections, not counting the person; the poster uses it.
 
-## 8a. Inviting (`InviteSheet.svelte`, `invite.svelte.ts`)
+## 8b. Inviting (`InviteSheet.svelte`, `invite.svelte.ts`)
 
-- **Where:** an Invite button in the masthead for signed-in members, and automatically after a member's first publish of any list (`publish()` in `Me.svelte`); later publishes offer an "Invite friends" link instead. `/me` keeps its own Invite friends section.
-- **What:** a native `<dialog>` with `InviteLink` (copy, share, `InviteEmail`) and `PosterBuilder`, fed from a fresh `loadWorld()` (the member's posted lists, artists first, and their top styles).
+- **Where:** an Invite button in the masthead for signed-in members, and automatically after the first publish of each list kind (`publish()` in `Me.svelte`); later publishes offer an "Invite friends" link instead. `/me` keeps its own Invite friends section.
+- **What:** a native `<dialog>` with `InviteLink` (copy, share, `InviteEmail`) and `PosterBuilder`, fed from a fresh `loadWorld()` (the member's posted lists, artists first, and their top styles). Behind it, the member's #1 as a static dithered field in their ink (`DitherField.svelte`).
 
 ## 9. Poster (`lib/poster.ts`, `PosterBuilder.svelte`)
 
 - **Process:** canvas 2D, using the current ground, palette ink and fonts (waits for `document.fonts`). Covers come from mzstatic or the Cover Art Archive with CORS, so the canvas stays exportable.
 - **What's on it:** up to three columns, each "My" or "Friends'" albums, songs, artists or styles (`lib/posterColumns.ts`). Friends are `community(world, me, steps)` from `lib/social.ts`, not counting the member; a stepper sets the steps (default 1). Friends' columns are ranked with `rankAlbums` (or `rankStyles` for styles) over just those people. A column needs at least 5 entries; the builder says why one is left off. One column draws the single-list layout, two or three draw `renderCombined`. The card always uses the first list.
-- **Header:** "#1 picture" (the first column's #1, with a crop the member can drag and zoom in `CropPicker.svelte`, passed as `fit`) or "Your people" (`posterPeople` → `egoLayout(world, me, 2)`, run to rest up front so it's deterministic).
+- **Columns:** titled "Top X" or "Friends' top X"; by default the member's own lists, artists, songs, albums. The steps stepper goes up to "all".
+- **Header:** "#1 picture" (the first drawn column's #1 as a dithered field; the crop resets when that #1 changes; with a crop the member can drag and zoom in `CropPicker.svelte`, passed as `fit`) or "Your people" (`posterPeople` → `egoLayout(world, me, 2)`, run to rest up front so it's deterministic).
 - **Data:** the builder loads the world itself (props `member`, `lists`, `styles` unchanged). Once the People tab has loaded, its live connections replace the cached ones, so taps on `/me` reach the poster at once.
 - **Formats:** feed 1080×1350, story 1080×1920, plus a 1200×630 card for link previews (DESIGN.md §7).
 - **Share:** `navigator.share({ files })` where supported, otherwise Download.
@@ -304,7 +311,7 @@ On any failure they return the plain page. Every other route uses the static `og
 ```
 /
 ├─ README.md, PRODUCT.md, DESIGN.md, AGENTS.md (CLAUDE.md → AGENTS.md)
-├─ docs/ARCHITECTURE.md (this file), docs/PLAN.md
+├─ docs/                  ARCHITECTURE.md (this file), PLAN.md, LOCAL_DEV.md, RELATEDNESS.md, ARTIST_MAP.md
 ├─ web/                    the app (Vite, Svelte 5, TypeScript)
 │  ├─ src/routes/          one component per page
 │  ├─ src/lib/             state, rendering, search, ranking, tests (*.test.ts)
@@ -319,11 +326,12 @@ On any failure they return the plain page. Every other route uses the static `og
 │  ├─ functions/           save-list, send-invite, _shared (itunes, musicbrainz, names, invite-email)
 │  ├─ templates/sign-in.html
 │  ├─ tests/core.test.sql  pgTAP
-│  ├─ seed.sql             local dev seed: 8 members with real albums
+│  ├─ seed.sql             local dev seed: 8 members, lists of every kind, artist map, connections (docs/LOCAL_DEV.md)
 │  └─ config.toml          LOCAL settings (never push it whole; see AGENTS.md)
 ├─ scripts/demo/           add or remove demo members (production design review)
 ├─ scripts/artist-map/     the artist map pipeline (daily in Actions; monthly-from-mac.py)
 ├─ scripts/schema/         refresh.sh: regenerate supabase/schema.sql from production
 ├─ .claude/                impeccable skill and agents for Claude Code
+├─ .github/workflows/     artist-map.yml (daily artist map)
 └─ .github/ISSUE_TEMPLATE/ feedback form
 ```

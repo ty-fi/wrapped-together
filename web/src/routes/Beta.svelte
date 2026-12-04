@@ -15,19 +15,23 @@
     </li>
     <li>
       <h2>Make your list</h2>
-      <p>Name your top 5 albums, songs or artists of the year (up to 10 each; one list is enough). Use the tabs to switch. If something isn't there, use "Can't find it? Add it yourself." Reorder by dragging, then publish.</p>
+      <p>Name your top 5 artists, songs or albums of the year (up to 10 each; one list is enough). Use the tabs to switch. If something isn't there, use "Can't find it? Add it yourself." Reorder by dragging, then publish.</p>
     </li>
     <li>
       <h2>Share the poster</h2>
-      <p>On your page, share the poster to an Instagram story or save it. Does it look right once it's posted?</p>
+      <p>Tap Invite at the top of any page, build your poster (pick its columns and header), then share it to an Instagram story or save it. Does it look right once it's posted?</p>
     </li>
     <li>
       <h2>Send your invite link</h2>
       <p>Paste your invite link into a group chat. Does the preview show your name and poster?</p>
     </li>
     <li>
+      <h2>Add people you know</h2>
+      <p>On your page, open the People tab and tap the people you know. Does the map light up the right friends of friends?</p>
+    </li>
+    <li>
       <h2>Poke at the graph</h2>
-      <p>Open "Graph". People with similar taste should drift together. Does that match what you know about your friends?</p>
+      <p>Open "Graph". People who invited or know each other sit together, and with "Pull by taste too" on, similar taste pulls them closer. Does that match what you know about your friends?</p>
     </li>
   </ol>
 

@@ -38,7 +38,7 @@ Fixed regardless of ground: `--saddle oklch(0.70 0.11 62)` (primary action, focu
 
 Accents come from [NatParksPalettes](https://github.com/kevinsblake/NatParksPalettes): **Olympic** (default), **Chamonix**, **Acadia**, **Arches**, in `web/src/lib/palette.ts`. Footer swatches switch them; `?palette=` in a URL overrides.
 
-- **Roles** are hand-picked per palette: each page's background ink (home, chart, invite, me, graph, about, beta, callback, not-found) and the graph's invite-link color.
+- **Roles** are hand-picked per palette: each page's background ink (home, chart, invite, me, graph, about, beta, callback, not-found; `chart` is unused since the charts moved to home) and the graph's invite-link and taste-line (`edgeTaste`) colors.
 - **Inks** for dither pins are chosen automatically: the palette's colors with OKLab lightness ≥ 0.58, so nothing too dark to read on the ground. Chamonix teal, Acadia navy, Olympic forest and Arches deep blue are left out. A unit test keeps this true.
 - Each album and each person gets a stable ink from its seed (artist and title, or handle).
 
@@ -54,7 +54,7 @@ Body text ≥ 4.5:1, large text ≥ 3:1. Selection is saddle at 35%, the caret i
 
 ### 3.1 Dither
 
-Shared core in `web/src/lib/dither.ts`, used by covers, the background, graph nodes and posters:
+Shared core in `web/src/lib/dither.ts`, used by covers, the background, the invite sheet and posters:
 
 1. Luminance of the picture, cover-fit to the cell grid.
 2. **Auto-levels:** the 2nd–98th percentile is stretched to 0–1, so each image uses its full range.
@@ -108,15 +108,15 @@ One element per screen may bleed off the edge: the #1 cover on a person page (ro
 |---|---|
 | **Album search** | ARIA combobox over Apple Music and MusicBrainz. Apple results first; MusicBrainz albums and EPs Apple lacks follow, tagged "· MusicBrainz". Editions grouped behind "other editions". "Can't find it? Add it yourself" opens an artist and album form. Albums from the list year sort first. |
 | **Rank list** | Ten slots, publishable from five. Large Redaction numerals, #1 in saddle. Reorder by dragging the grip, Alt+↑/↓, or move buttons (shown on hover or focus with a fine pointer). Empty slots read "Pick #7" and target the search box. |
-| **Publish button** | "4 of 5 needed" → "Publish 5 albums" → "Published"; "Update list" after changes. |
+| **Publish button** | "4 of 5 needed" → "Publish 5 albums" → "Published"; "Update albums" (or songs, artists) after changes. |
 | **Sticky side column** | On desktop, search, publish, invite link, links and sign-out stay in view together. On phones they sit above and below the list. |
 | **Invite link** | Copyable link with a copied state. |
 | **Links form** | Optional Instagram, Bluesky, Last.fm, Rate Your Music, Bandcamp, website. Accepts handles, @handles or pasted URLs, and shows inline validation. |
 | **Home hero** | Transparent over the background field (the chart's #1, dithered): the big title, a lede, and "Everyone's #1", a single row of 56px photo covers, each linking to that person. |
 | **Person header** | The rotated #1 cover (from their first list: artists, then songs, then albums) on the page's background, then the avatar and handle, "Invited by…", links and an edit link. No gradient and no band behind the text. |
-| **Closest taste** | Up to three people with shared albums as dithered tiles, labelled with both ranks. |
+| **Closest taste** | Up to three closest people by blended closeness. Shared picks (any kind) show as dithered tiles labelled with both ranks, with a why line; someone with nothing shared reads "related artists" and has no tiles. |
 | **Chart scope** | Signed in: a `step-20` display-face sentence above the chart tabs, "Charts for [everyone ▾], counting [invites and connections ▾]", saddle dropdowns as in Tastemakers, with a quiet count and a graph link underneath. Lists show the top 10, then a quiet "Show all N" / "Show top 10" button. (The separate chart page is gone.) |
-| **Graph** | Canvas. Nodes are members' block avatars, drawn exactly as on profiles (muted palette, corners rounded by 1/8; the centre and hovered person get a thin `paper-ink` outline); a "Re-center" button (top right) fits everyone back into view; solid invite lines (2.5px) and thinner connection lines (1.25px) in the invite colour; thin solid **style-match** lines (closest 10% of member pairs) in the taste colour; the centre person's **nearest three** as bold round-dotted taste-colour lines at 90/60/35% opacity; a key below the canvas. One layout (no tabs); "Pull by taste too" and a related-artists checkbox in the footer strip, drag, tap to recenter, a circle control in a side sheet, and a text list of people by step. |
+| **Graph** | Canvas. Nodes are members' block avatars, drawn exactly as on profiles (muted palette, corners rounded by 1/8; the centre and hovered person get a thin `paper-ink` outline); a "Re-center" button (top right) fits everyone back into view; solid invite lines (2.5px) and thinner connection lines (1.25px) in the invite colour; thin solid **style-match** lines (closest 10% of member pairs) in the taste colour; the centre person's **nearest three** as bold round-dotted taste-colour lines at 90/60/35% opacity; a key below the canvas. One layout (no tabs); "Pull by taste too" and, when it's on, a related-artists checkbox in the footer strip, drag, tap to recenter, a circle control in a side sheet, and a text list of people by step. |
 | **People tab** | The fourth `/me` tab, after Artists, Songs and Albums (they scroll sideways on narrow phones). Left: the graph stage, centred on you; people more than two steps away at 25% opacity; your ties outlined in `paper-ink`; "Tidy up" and "Re-center" buttons top right; a key ("Invited", "Connected", "Your people", "Faded: more than two steps away"). Right: "Who you know" (`step-28`), a help line, then Invites (32px avatar, @handle, "invited you" / "you invited", no button), Connected (a quiet Remove), and Find someone (input, then rows with a saddle-outlined Connect that fills on hover; people more than two steps away in `sage-400`; first 8, then "Show all N"). |
 | **Beta chip** | `.beta-pill` (base.css): a small uppercase "BETA" pill in saddle outline, after the wordmark (links to /beta) and inside the Feedback button. Remove at launch. |
 | **Invite friends** | Full-width section at the end of `/me`, under a rule: the invite link (Copy, and Share where the device has a share sheet), "Email an invite" (a sheet with addresses, an optional note and a reply-to checkbox), then the poster builder for published lists. |
@@ -160,7 +160,7 @@ Feed (1080×1350):
 
 The top of the poster is either the first column's #1 as a dithered field (the member can drag and zoom its crop; the default is the cover's most saturated quarter at zoom 1.15), or "Your people": the member's ties within two steps on the raised ground. Their own avatar tile is framed in saddle, invite lines are thick sage-200, connection lines thin sage-400, and only the member and their direct ties are labelled. Tiles shrink when people sit close. Columns are headed "Top albums" (the member's) or "Friends' top albums" (their community's); styles draw as seeded dither tiles. With one column, its title sits as a saddle tag at the top left of the header. The old "Top styles" tag strip is gone; styles are a column now.
 
-No gradient on the poster. Sections run artists, songs, albums. Story (1080×1920) uses the same stack, with the footer ending above the bottom 250px the story UI covers. A 1200×630 card (the #1 field plus handle and ranks 1–4) is rendered and uploaded for link previews. Lists of 5–9 albums lay out the same, with shorter lists. With songs or artists ticked too, the list panel becomes one column per list, each headed "Top albums", "Top songs" or "Top artists" in the display face; artists have no second line.
+No gradient on the poster. The diagram above is the one-column poster. Story (1080×1920) uses the same stack, with the footer ending above the bottom 250px the story UI covers. A 1200×630 card (the #1 field plus handle and ranks 1–4) is rendered and uploaded for link previews. Lists of 5–9 albums lay out the same, with shorter lists. With two or three columns chosen in the poster builder, the list panel becomes one column per choice, in the order picked (default: your artists, songs, albums), each headed "Top albums", "Friends' top styles" and so on in the display face; artists and styles have no second line.
 
 ## 8. Voice
 

@@ -1,10 +1,10 @@
 # Design: an artist map from ListenBrainz and Discogs
 
-Status: built and live (2026-12-04); this is the original proposal and its measurements. For how the running system works, see [RELATEDNESS.md](RELATEDNESS.md).
+Status: built and live (2026-12-04). Sections 1–6 are the original proposal and its measurements; where the build differs, §6 says so in **As built** notes. Sections 7 and 8 describe what runs now. For how the site uses the scores, see [RELATEDNESS.md](RELATEDNESS.md).
 
 ## 1. Summary
 
-Wrapped Together links people by taste: shared entries, plus artists that are related even when nobody listed the same one. Today "related" comes from the WXYC semantic index. We measured it and it doesn't hold up: it knows about half of the artists our members list, rarely links any two of them, and its neighbour lists include station catalogue entries rather than artists.
+Wrapped Together links people by taste: shared entries, plus artists that are related even when nobody listed the same one. Before this, "related" came from the WXYC semantic index (retired 2026-12-04). We measured it and it didn't hold up: it knows about half of the artists our members list, rarely links any two of them, and its neighbour lists include station catalogue entries rather than artists.
 
 This proposes an artist map built from two openly licensed sources:
 
@@ -159,25 +159,26 @@ Each signal yields a score in 0..1 for a pair of artists (a, b).
 1. **Listening (ListenBrainz).**
    - Normalise each neighbour list's raw scores to 0..1 by rank.
    - **Reciprocity:** a link counts fully when it runs both ways (a lists b and b lists a), and half when one-way. This curbs drift toward big names.
-   - **Popularity damping:** divide by a factor that grows with how many listed artists name b as a neighbour, so a few universal artists don't connect everyone.
+   - **Popularity damping:** divide by a factor that grows with how many listed artists name b as a neighbour, so a few universal artists don't connect everyone. **As built:** not implemented; reciprocity is the only damping (see RELATEDNESS.md).
 2. **Style fingerprint (Discogs).**
    - Per artist: counts of styles and genres across their releases (masters deduplicated, so 12 pressings of one album count once).
    - Weight rare styles up (TF-IDF over all Discogs artists).
    - Score: cosine similarity of the two fingerprints.
 3. **Shared labels (Discogs).**
-   - Score: overlap of label sets, each label weighted by rarity, so a small label counts for much more than a major. Imprints and distributors are filtered out where Discogs marks them.
+   - Score: overlap of label sets, each label weighted by rarity, so a small label counts for much more than a major. Imprints and distributors are filtered out where Discogs marks them. **As built:** only "Not On Label", "No Label", "none" and "unknown" are dropped; the score is the cosine of rarity-weighted label vectors.
 4. **Credits graph (Discogs).**
    - Nodes are artists and people. Edges connect people to the artists they're credited on: members, producers, engineers, featured artists.
    - **Busy-person damping:** a producer credited on 500 artists contributes little to any one link.
-   - Score: based on the shortest damped path between a and b (§6.3).
+   - Score: based on the shortest damped path between a and b (§6.3). **As built:** the cosine of the two artists' person vectors, each person weighted by `share / ln(2 + their credits anywhere)`; credits only feed `hops` (below), not a path score.
 
 ### 6.3 Combining, and distance
 
-- **Similarity:** `s(a,b) = min(1, 0.3·listening + 0.7·style + 0.2·labels + 0.2·credits)`, from Phase 1 (§3). Labels and credits are a bonus, not averaged in, which kept strong links from being diluted. When a source knows neither artist, its weight is spread over the others, so missing data isn't counted as "unrelated".
+- **Similarity:** `s(a,b) = min(1, 0.3·listening + 0.7·style + 0.2·labels + 0.2·credits)`, from Phase 1 (§3). Labels and credits are a bonus, not averaged in, which kept strong links from being diluted. When a source knows neither artist, its weight is spread over the others, so missing data isn't counted as "unrelated". **As built:** only listening and style stand in for each other (either one alone carries the base); missing labels or credits count as 0.
 - **Distance ("how many steps apart"):** build one weighted graph with an edge wherever any signal is strong (ListenBrainz neighbour, a shared person, a shared rare label). Edge cost is `−log(strength)`.
   - **Weighted distance:** the cheapest path.
   - **Hop count:** shown alongside, because people understand "3 steps".
   - **Paths are kept,** so explanations can show the chain (Big Thief → Adrianne Lenker → producer → …).
+- **As built:** only the hop count exists. One step is a pair scoring ≥ 0.3, a shared label or a shared person; a breadth-first search goes up to 4 steps. No weighted distance or paths are stored.
 - **Why not hop count alone:** in music graphs nearly everything is 2–4 hops apart, and hubs shorten everything. Weighting and damping keep distance meaningful.
 - **Considered alternative:** personalised PageRank (random-walk closeness). It's more robust than shortest paths but harder to explain. Revisit if distances look flat.
 
@@ -185,36 +186,36 @@ Each signal yields a score in 0..1 for a pair of artists (a, b).
 
 We only need pairs of *listed* artists. With N listed artists that's N(N−1)/2 pairs: 3,000 artists gives about 4.5 million candidate pairs.
 
-- **Store only pairs above a threshold:** the top 50 per artist plus anything above a minimum score. That's at most around 150,000 rows, fine for Postgres.
+- **Store only pairs above a threshold:** the top 50 per artist plus anything above a minimum score. **As built:** a pair is kept if it scores ≥ 0.1 *and* is in either artist's top 50. That's at most around 150,000 rows, fine for Postgres.
 - **The Discogs credits graph is built for the neighbourhood of listed artists only,** not all of Discogs.
 
-## 7. Data model
+## 7. Data model (as built)
 
-New tables. Each migration includes explicit grants, per AGENTS.md: the public reads, and only the service role writes.
+Migration `20261206000000_artist_map.sql`, with styles made public in `20261207000000_styles_invite_artists_drop_wxyc.sql`. Only the service role writes. `artist_key` is the listed name, trimmed and lower-cased (`web/src/lib/world.ts#artistKeyOf`).
 
-| Table | Columns | Notes |
+| Table | Columns | Who reads it |
 |---|---|---|
-| `artist_ids` | `artist_key` (our normalised name), `apple_id`, `mbid`, `discogs_id`, `match_method` (`picked`, `id-link`, `catalogue`, `heuristic`, `manual`), `match_confidence`, `checked_at` | One row per listed artist. Re-picks set `match_method = 'manual'`. |
-| `artist_signals` | `artist_key`, `lb_neighbours` jsonb, `styles` jsonb, `labels` jsonb, `fetched_at` | Raw per-artist inputs, for debugging and recompute. Not read by the site. |
-| `artist_similarity` | `a`, `b` (artist keys, a < b), `score`, `distance`, `hops`, `parts` jsonb (per-signal scores), `why` jsonb (top shared label/person, path) | What the site reads. |
+| `artist_ids` | `artist_key`, `name`, `apple_id`, `mbid`, `discogs_ids integer[]`, `match_method` (`picked`, `id-link`, `catalogue`, `heuristic`, `manual`, `none`), `match_confidence`, `checked_at` | Pipeline only |
+| `artist_signals` | `artist_key`, `lb_neighbours` jsonb, `lb_fetched_at`, `styles` jsonb (`s:`/`g:` tag → weight), `labels` jsonb, `people` jsonb, `names` jsonb (display names for `why`), `discogs_fetched_at` | The site reads `artist_key` and `styles` only (column grants) |
+| `artist_similarity` | `a`, `b` (a < b), `score`, `listening`, `style`, `labels`, `credits`, `hops`, `why` jsonb (`label`, `person {name, role}`, `styles`, `listeners`), `run_id` | Public |
+| `artist_map_runs` | `id`, `kind` (`daily`/`monthly`), `at`, `artists`, `pairs`, `ok`, `note` | Public; a failed run has `ok = false` and the error in `note` |
 
-`artist_wxyc` stays until the switch is verified, then is dropped in a later migration.
+`artist_wxyc` was dropped in `20261207000000`.
 
-## 8. Pipelines
+## 8. Pipelines (as built)
 
-1. **Monthly Discogs job** (GitHub Action; the repo is public, so minutes are free):
-   - download the new dump and stream-parse it once;
-   - extract fingerprints, labels and the credits neighbourhood for listed artists;
-   - write the per-artist signals.
+All in `scripts/artist-map/` (`run.ts daily|monthly`).
 
-   Runs off Supabase because the processing is heavy and the files are large.
-2. **ListenBrainz fetch:**
-   - a daily job picks up new artists (no `save-list` change, so no function deploy) and refreshes anything older than 30 days;
-   - fetches are spaced politely (1 per second).
-3. **Recompute:** after either job, recompute `artist_similarity` for affected pairs and upload with the service-role key, stored as a GitHub Actions secret.
-4. **New artists between Discogs runs:**
-   - they get ListenBrainz immediately and Discogs at the next monthly run;
-   - optionally, use the Discogs API with a personal token to fill them in sooner. Open question §12.
+1. **Daily** (GitHub Actions, `.github/workflows/artist-map.yml`, 06:17 UTC; start by hand with `gh workflow run artist-map.yml -f mode=daily`):
+   - resolve new listed artists to Apple, MusicBrainz and Discogs ids (`resolve.ts`);
+   - fetch ListenBrainz neighbours for artists never fetched or older than 30 days, 0.4 s apart (`listenbrainz.ts`);
+   - rescore **every** pair (`score.ts`), upsert, then delete rows from older runs;
+   - write an `artist_map_runs` row.
+
+   Choosing `monthly` in the workflow's manual dispatch only logs "discogs skipped": GitHub's runners can't reach data.discogs.com.
+2. **Monthly Discogs** (by hand, from the owner's Mac, after the 1st): `python3 scripts/artist-map/monthly-from-mac.py`. It reads the service key from the Supabase CLI login without printing it, streams the masters and releases dumps (~20 minutes), writes styles, labels and people to `artist_signals`, and rescores.
+3. **Environment:** `SUPABASE_SERVICE_ROLE_KEY` is required. `SUPABASE_URL` is optional and **falls back to production** (`VITE_SUPABASE_URL` in `web/.env.production`); set it to `http://127.0.0.1:54321` to run against the local stack (`docs/LOCAL_DEV.md`). `DISCOGS_DIR` points at already-downloaded dumps (`masters.xml.gz`, `releases.xml.gz`).
+4. **New artists between Discogs runs** get ListenBrainz the next day and Discogs at the next monthly run.
 
 ## 9. Site changes
 
@@ -245,12 +246,12 @@ Production steps follow AGENTS.md: migrations first, then functions (owner appro
 | Discogs styles are crowd-entered and uneven | Fingerprints average across all of an artist's releases; TF-IDF mutes common tags. |
 | Hubs (busy producers, universal artists) flatten distances | Damping in §6.2; check the distance distribution in Phase 1. |
 | Digital-only newcomers missing from both | Accept "no data" honestly; shared entries still work; revisit hand-added links if it bites. |
-| The job silently stops | The job writes a `last_run` row; the beta page or a check flags data older than 45 days. |
+| The job silently stops | Every run writes an `artist_map_runs` row (`ok`, `note`). Nothing on the site flags stale data yet; check the table (AGENTS.md). |
 
 ## 12. Open questions
 
 1. **Discogs personal token:** worth creating for faster matching and between-dump top-ups? It's free; the API terms need a read first.
 2. **ListenBrainz licence** for the similar-artists data: CC0, or non-commercial like some other listening-derived datasets? Check listenbrainz.org's data and terms pages in a browser, or ask on the MetaBrainz forum. Non-commercial is acceptable for now.
-3. **Where the monthly job runs:** GitHub Actions (default) or the owner's Mac.
+3. ~~**Where the monthly job runs**~~: the owner's Mac, because data.discogs.com blocks GitHub's runners.
 4. **How explanations read:** which "why" lines feel right on a person page.
 5. **Weights:** fit from data in Phase 1, or set by taste after the blind test.
