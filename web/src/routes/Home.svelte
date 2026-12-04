@@ -319,7 +319,7 @@
       {:else}
         <p class="lede quiet">{circle ? `No ${NOUN[kind]} lists near you yet.` : `No ${NOUN[kind]} lists yet.`} {#if session.profile}<a href="/me">Post yours</a>.{/if}</p>
       {/if}
-      <p class="links"><a href="/graph">See everyone on the graph</a> {#if session.profile}<a href="/me">Your lists</a>{/if}</p>
+      <p class="links"><a href="/graph">See everyone on the graph</a> {#if session.profile}<a href={`/u/${session.profile.handle}`}>Your profile</a>{/if}</p>
     </section>
   {:else if world}
     <section class="top">

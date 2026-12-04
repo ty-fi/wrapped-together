@@ -4,6 +4,8 @@
   import { openInvite } from './invite.svelte';
 
   const current = $derived(router.route.name);
+  /** On your own profile page (the masthead's "Your profile" link). */
+  const onMine = $derived(router.route.name === 'person' && router.route.handle === session.profile?.handle.toLowerCase());
 </script>
 
 <header class="mast">
@@ -16,7 +18,7 @@
     <a href="/graph" aria-current={current === 'graph' ? 'page' : undefined}>Graph</a>
     <a href="/about" aria-current={current === 'about' ? 'page' : undefined}>How it works</a>
     {#if session.profile}
-      <a href="/me" aria-current={current === 'me' ? 'page' : undefined}>Your list</a>
+      <a href={`/u/${session.profile.handle}`} aria-current={onMine ? 'page' : undefined}>Your profile</a>
       <button class="invite-btn" type="button" onclick={() => openInvite()}>Invite</button>
     {:else if session.ready}
       <a href="/me" aria-current={current === 'me' ? 'page' : undefined}>Sign in</a>
