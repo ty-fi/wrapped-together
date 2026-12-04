@@ -230,7 +230,7 @@ New tables. Each migration includes explicit grants, per AGENTS.md: the public r
 | 0. Discogs coverage ✓ | Match the 59 owner artists (plus the panel) to Discogs, confirmed by album titles | Done 2026-12-03 | Passed: 92% together (§3) |
 | 1. Offline prototype ✓ | ListenBrainz + Discogs style fingerprints for the 87-artist panel | Done 2026-12-03 | 100% coverage of the owner's artists; 90% of pairs connected; won the blind test |
 | 2. Blind test ✓ | Three unlabelled lists (WXYC, ListenBrainz-only, combined) for 15 artists the owner knows | Done 2026-12-03 | Combined was the strong favourite |
-| 3. Production data (built) | Migration `20261206000000_artist_map`, pipeline `scripts/artist-map/`, workflow `.github/workflows/artist-map.yml`. Verified end to end on the local stack | Built 2026-12-03; production rollout pending | Tables filled; spot checks pass |
+| 3. Production data (live) | Migration `20261206000000_artist_map`, pipeline `scripts/artist-map/`, workflow `.github/workflows/artist-map.yml`. Verified end to end on the local stack | Live 2026-12-04: daily in GitHub Actions; the monthly Discogs step runs from the owner's Mac because data.discogs.com blocks GitHub's runners | Tables filled; spot checks pass |
 | 4. Site switch (built) | The graph reads `artist_similarity`; checkbox, footer and How it works credit ListenBrainz and Discogs. "Why" lines on person pages still to do | Built with Phase 3 | Graph looks right on real data |
 | 5. Clean up | Drop `artist_wxyc`, the WXYC function code and the credits | ~1 hour | — |
 
