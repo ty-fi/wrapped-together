@@ -20,7 +20,7 @@ They fail in different places, so together they should cover far more artists th
 1. **Coverage:** at least 90% of artists on members' lists have usable similarity data (today WXYC: 56%).
 2. **Signal, not noise:** links must beat chance on an independent check, and win a blind taste test against WXYC.
 3. **Density:** enough links among *listed* artists to move the graph. Today WXYC gives 0.3 links per artist among the owner's artists.
-4. **Clean licensing:** data we may store and build on; no noncommercial or no-database clauses.
+4. **Clean licensing:** data we may store and build on; no no-database clauses. Discogs is CC0; ListenBrainz may be non-commercial (§4.1), which this personal project can accept.
 5. **Explainable:** "you're close because both of you list artists on Dead Oceans", not just a number.
 6. **Cheap to run:** free tiers only; heavy work offline, the site reads small precomputed tables.
 
@@ -54,13 +54,13 @@ Discogs has not been measured yet; that's Phase 0 (§10).
 
 - **What:** for an artist (by MusicBrainz ID), up to 100 artists ranked by how often listeners play them in the same listening session, with a raw score.
 - **Access:** `labs.api.listenbrainz.org/similar-artists/json?artist_mbids=…&algorithm=session_based_days_7500_session_300_contribution_5_threshold_10_limit_100_filter_True_skip_30`. No key.
-- **Licence:** MetaBrainz publishes ListenBrainz data openly (CC0). *To confirm* for this specific endpoint before production.
+- **Licence: not yet confirmed.** The endpoint carries no licence text, and ListenBrainz's terms pages render only in a browser. MetaBrainz's datasets don't share one licence: canonical MusicBrainz data is CC0, but at least one listening-based dataset is "non-commercial use only" (metabrainz.org/datasets/derived-dumps, read 2026-12-03). Similar-artists is derived from listening, so assume non-commercial until confirmed. That's fine for this personal, non-commercial project (WXYC is on the same footing); confirm before any commercial use.
 - **Caveats:** it's a "labs" API. It may change without notice and has no published rate limit, so we cache aggressively and fetch slowly. It is keyed by MusicBrainz ID, so artists must be matched to MusicBrainz first (§6.1).
 
 ### 4.2 Discogs data dumps
 
 - **What:** monthly XML dumps of artists, labels, masters and releases (the December 2026 set is published). Each release carries its genres, fine-grained styles (about 600), labels, year, country, and artist and extra-artist credits (members, producers, engineers, featured artists).
-- **Access:** download from `data.discogs.com`. The releases file is the large one (on the order of 10 GB compressed; *to confirm*).
+- **Access:** download from `data.discogs.com`. December 2026 sizes (compressed): artists 480 MB, labels 88 MB, masters 609 MB, releases 10.6 GB (confirmed 2026-12-03). Only releases needs a streaming parse.
 - **Licence:** CC0 "No Rights Reserved" (stated on data.discogs.com, checked 2026-12-03).
 - **Optional API:** a free personal token (60 requests/minute) helps incremental matching between monthly dumps. *Terms to confirm* before relying on it in production. The dumps alone are enough.
 
@@ -199,7 +199,7 @@ Production steps follow AGENTS.md: migrations first, then functions (owner appro
 ## 12. Open questions
 
 1. **Discogs personal token:** worth creating for faster matching and between-dump top-ups? It's free; the API terms need a read first.
-2. **ListenBrainz licence wording** for the labs similar-artists endpoint specifically: confirm it's covered by MetaBrainz's open data terms.
+2. **ListenBrainz licence** for the similar-artists data: CC0, or non-commercial like some other listening-derived datasets? Check listenbrainz.org's data and terms pages in a browser, or ask on the MetaBrainz forum. Non-commercial is acceptable for now.
 3. **Where the monthly job runs:** GitHub Actions (default) or the owner's Mac.
 4. **How explanations read:** which "why" lines feel right on a person page.
 5. **Weights:** fit from data in Phase 1, or set by taste after the blind test.
