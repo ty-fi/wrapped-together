@@ -405,8 +405,8 @@
   .key span { display: inline-flex; align-items: center; gap: var(--s-2); }
   .swatch { display: inline-block; width: 22px; height: 0; border-top: 2px solid var(--edge-invite); }
   .swatch.invite { filter: brightness(0.75); }
-  .swatch.style { border-top: 2px dotted var(--edge-taste); filter: brightness(0.75); }
-  .swatch.near { border-top-width: 3px; border-top-color: var(--edge-taste); filter: brightness(0.75); }
+  .swatch.style { border-top: 2px solid var(--edge-taste); filter: brightness(0.75); }
+  .swatch.near { border-top: 4px dotted var(--edge-taste); filter: brightness(0.75); }
   canvas { display: block; touch-action: none; cursor: grab; }
   .related { display: flex; gap: var(--s-2); align-items: center; min-height: 36px; font-size: var(--step-14); color: var(--paper-500); cursor: pointer; }
   .related input { accent-color: var(--saddle); width: 18px; height: 18px; margin: 0; flex: none; }

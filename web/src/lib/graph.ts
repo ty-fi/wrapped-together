@@ -268,9 +268,8 @@ export class GraphView {
       }
     }
 
-    // Style matches: thin dotted lines under everything else.
+    // Style matches: thin solid lines in the taste colour, under everything else.
     const pair = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
-    ctx.setLineDash([2 / k, 4 / k]);
     ctx.lineCap = 'round';
     for (const l of this.links) {
       if (l.kind !== 'taste') continue;
@@ -284,7 +283,6 @@ export class GraphView {
       ctx.lineTo(t.x, t.y!);
       ctx.stroke();
     }
-    ctx.setLineDash([]);
     ctx.globalAlpha = 1;
 
     // Invites: solid lines.
@@ -303,20 +301,23 @@ export class GraphView {
     }
     ctx.globalAlpha = 1;
 
-    // The selected member's nearest members: bold, fading from the closest to the third.
+    // The selected member's nearest members: bold round dots, fading from the closest to the third.
     const centre = this.nodes.find((n) => n.id === this.center);
     if (centre?.x != null) {
+      ctx.setLineDash([0.01, 8 / k]);
+      ctx.lineCap = 'round';
       this.focus.slice(0, 3).forEach((id, i) => {
         const n = this.nodes.find((m) => m.id === id);
         if (n?.x == null) return;
         ctx.globalAlpha = [0.9, 0.6, 0.35][i]!;
         ctx.strokeStyle = COL.mark;
-        ctx.lineWidth = 3 / k;
+        ctx.lineWidth = 4 / k;
         ctx.beginPath();
         ctx.moveTo(centre.x!, centre.y!);
         ctx.lineTo(n.x!, n.y!);
         ctx.stroke();
       });
+      ctx.setLineDash([]);
       ctx.globalAlpha = 1;
     }
 

@@ -215,8 +215,8 @@ distance(U, V)  = 1 − closeness
 - **Style matches:**
   - the closest **10% of all possible member pairs**, counting only pairs with any overlap (`styleMatches()`);
   - with 20 members that's 19 pairs;
-  - drawn as dotted lines on the graph, and tagged "Style match" in Shared Taste.
-- **Nearest three:** the centre person's three closest, drawn as bold lines fading from the first to the third.
+  - drawn as thin solid lines on the graph, and tagged "Style match" in Shared Taste.
+- **Nearest three:** the centre person's three closest, drawn as bold dotted lines fading from the first to the third.
 - **Tastemakers:**
   - each member's average distance to everyone else, a missing pair counting as 1 (`averageDistances()`);
   - "similar to everyone" sorts ascending, "unique from everyone" descending;
