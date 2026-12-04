@@ -46,6 +46,18 @@ They fail in different places, so together they should cover far more artists th
 - **Deezer is reference only.** Its terms (§III.4, last updated 27 Oct 2026) forbid extracting content into a separate database or keeping local copies, which a stored map would do.
 - **Last.fm** needs a paid licence for this use. **Spotify** closed related-artists to new apps.
 
+**Phase 1, step 1 (2026-12-03): ListenBrainz + Discogs style fingerprints** (30% listening, 70% style; the masters file only):
+
+| | WXYC | ListenBrainz | Discogs style | Combined |
+|---|---|---|---|---|
+| Owner's artists covered | 33/59 | 45/59 | 54/59 | 55/59 (93%) |
+| Genre accuracy, top 132 links (chance 31%) | 17 links only | 48% | 67% | 67% |
+| Strong links per artist (owner's) | 0.3 | 2.5 | 7.3 | 5.5 |
+
+- **Discogs IDs:** 61 of 87 came from MusicBrainz's direct link, 9 from an album title and 10 from the common-sense checks; 7 had none. The demo "Wednesday" resolved to the right band.
+- **The genre check flatters Discogs styles,** whose tags partly define the genre groups.
+- **The blind test is the referee:** in a three-way test (WXYC, ListenBrainz alone, combined) on 15 of the owner's artists, the combined map was the strong favourite.
+
 **Phase 0, Discogs coverage (2026-12-03), from the December 2026 artists and masters dumps** (the releases file not yet used):
 
 | The owner's 59 artists | Result |
@@ -200,7 +212,7 @@ New tables. Each migration includes explicit grants, per AGENTS.md: the public r
 | Phase | What | Effort | Decision gate |
 |---|---|---|---|
 | 0. Discogs coverage ✓ | Match the 59 owner artists (plus the panel) to Discogs, confirmed by album titles | Done 2026-12-03 | Passed: 92% together (§3) |
-| 1. Offline prototype | Build all four signals for the 87-artist panel, combine, compute distances | ~1 day | Beats WXYC on density and the genre check; weights fitted |
+| 1. Offline prototype (step 1 ✓) | ListenBrainz + Discogs style fingerprints for the 87-artist panel | Step 1 done 2026-12-03; step 2 (labels, credits from the releases file) in progress | Step 1: 93% coverage of the owner's artists, 5.5 strong links per artist (WXYC 0.3); won the blind test |
 | 2. Blind test | Three unlabelled lists (WXYC, ListenBrainz-only, combined) for 15 artists the owner knows | ~1 hour of the owner's time | Combined wins most picks |
 | 3. Production data | Migration (§7), jobs (§8), backfill | ~1 day | Tables filled; spot checks pass |
 | 4. Site switch | §9, behind the existing checkbox | ~half a day | Graph and closest taste look right on real data |
