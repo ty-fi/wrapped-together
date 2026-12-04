@@ -9,7 +9,7 @@ describe('parse', () => {
     expect(r('/i/K7Q2MX9A')).toEqual({ name: 'invite', code: 'K7Q2MX9A' });
     expect(r('/u/Sam')).toEqual({ name: 'person', handle: 'sam' });
     expect(r('/me/')).toEqual({ name: 'me' });
-    expect(r('/chart')).toEqual({ name: 'chart' });
+    expect(r('/chart')).toEqual({ name: 'home' }); // the chart moved to the home page
     expect(r('/about')).toEqual({ name: 'about' });
     expect(r('/beta')).toEqual({ name: 'beta' });
     expect(r('/graph?center=sam&n=2').name).toBe('graph');

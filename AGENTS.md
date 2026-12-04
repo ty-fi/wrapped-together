@@ -69,7 +69,7 @@ There's no single copy file; text sits next to the thing it labels.
 
 | Text | File |
 |---|---|
-| Page copy (home, invite, sign-in, list editor, person page, chart, graph) | `web/src/routes/<Page>.svelte` |
+| Page copy (home and its charts, invite, sign-in, list editor, person page, graph) | `web/src/routes/<Page>.svelte` |
 | How it works page | `web/src/routes/About.svelte` |
 | Beta checklist | `web/src/routes/Beta.svelte` |
 | Masthead, footer and credits, forms, search, publish button | `web/src/lib/*.svelte` (`Masthead`, `Footer`, `FeedbackButton`, `EmailForm`, `ClaimHandle`, `AlbumSearch`, `LinksForm`, `PosterBuilder`) |

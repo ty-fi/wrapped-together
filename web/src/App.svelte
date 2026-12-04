@@ -9,7 +9,6 @@
   import Callback from './routes/Callback.svelte';
   import Me from './routes/Me.svelte';
   import Person from './routes/Person.svelte';
-  import Chart from './routes/Chart.svelte';
   import Graph from './routes/Graph.svelte';
   import Beta from './routes/Beta.svelte';
   import About from './routes/About.svelte';
@@ -37,8 +36,6 @@
     <Me />
   {:else if router.route.name === 'person'}
     {#key router.route.handle}<Person handle={router.route.handle} />{/key}
-  {:else if router.route.name === 'chart'}
-    <Chart />
   {:else if router.route.name === 'graph'}
     <Graph params={router.route.params} />
   {:else if router.route.name === 'beta'}

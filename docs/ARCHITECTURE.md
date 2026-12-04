@@ -7,7 +7,7 @@ As built (December 2026). Operating notes and gotchas live in [AGENTS.md](../AGE
 ```
  ┌──────────── Cloudflare Pages: wrapped-together.pages.dev ─────────────┐
  │ Vite + Svelte 5 + TypeScript SPA (web/)                               │
- │ /  /i/:code  /auth/callback  /me  /u/:handle  /chart  /graph          │
+ │ /  /i/:code  /auth/callback  /me  /u/:handle  /graph                 │
  │ /about  /beta                                                         │
  │ Pages Functions: /i/:code, /u/:handle → per-person link previews;     │
  │   /api/musicbrainz → MusicBrainz search (edge-cached)                 │
@@ -62,12 +62,12 @@ As built (December 2026). Operating notes and gotchas live in [AGENTS.md](../AGE
 
 | Route | Who | What |
 |---|---|---|
-| `/` | public | "Wrapped, Together" hero over the background field, everyone's #1 (artists first), and "Our 2026, wrapped, so far": tabs Artists / Songs / Albums (top 10, a bar per row scaled to #1, no points, and who picked each at what rank), Styles (everyone's Discogs styles, each person counting equally, with who has each in their top three), Tastemakers ("Members with taste most [similar to / unique from] everyone else's": ranked by average taste distance) and Closest pairs (the ten most similar pairs, each with its why line). Member similarity comes from `lib/taste.ts`, shared with the graph |
+| `/` | public | "Wrapped, Together" hero over the background field, everyone's #1 (artists first), and "Our 2026, wrapped, so far": the charts (`#charts`; the masthead's Charts link and old `/chart` links land here; `?kind=` picks the tab). Signed in, a sentence filters every tab to "people within 1–3 steps of you, counting invites (or invites and shared taste)", remembered per browser. Tabs Artists / Songs / Albums (top 10 with "Show all", a bar per row scaled to #1, no points, and who picked each at what rank), Styles (everyone's Discogs styles, each person counting equally, with who has each in their top three), Tastemakers ("Members with taste most [similar to / unique from] everyone else's": ranked by average taste distance) and Closest pairs (the ten most similar pairs, each with its why line). Member similarity comes from `lib/taste.ts`, shared with the graph |
 | `/i/:code` | public | Invite landing: who invited you and their #1; email sign-in |
 | `/auth/callback` | — | Verifies the email link, then picking a handle (claim) or on to `/me` |
 | `/me` | member | Editor with Albums, Songs and Artists tabs, publish; "Invite friends" section (invite link with Copy, Share and Email an invite, and the poster builder); invite link, social links, poster link |
 | `/u/:handle` | public | Person page: each posted list, links, inviter, closest taste, poster builder (own page) |
-| `/chart` | public | "Our 2026, wrapped": a ranking per kind, tabs Artists, Songs, Albums (`/chart` is artists; `?kind=songs`, `?kind=albums`), expandable "who listed it" |
+| `/chart` | — | Retired: redirects to `/#charts` (keeping `?kind=`). The charts live on the home page |
 | `/graph` | public | Taste/steps graph, circle charts |
 | `/about`, `/beta` | public | How it works; the beta-tester checklist |
 

@@ -7,7 +7,7 @@ An invite-only site where friends name their top artists, songs and albums of th
 ## What's there
 
 - **Lists:** artists, songs and albums (in that order everywhere), 5–10 each; search Apple Music, MusicBrainz and entries other members added, or add your own.
-- **Charts:** one per kind ("Our 2026, wrapped"); the home page previews the top 10 of each.
+- **Charts:** on the home page, one per kind plus styles and two charts about people; signed-in members can narrow them to people within a few steps.
 - **People:** a public page per member with their lists, block avatar, social links and closest taste.
 - **Sharing:** invite links (copy, share, or email from the site) and posters with a QR code for your invite.
 - **Graph:** who brought in whom and whose taste runs close, on a light canvas, with "top within n steps" charts.

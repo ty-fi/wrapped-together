@@ -91,7 +91,7 @@ One element per screen may bleed off the edge: the #1 cover on a person page (ro
 - **Display: Redaction** (OFL; from @fontsource) for the wordmark, headings, handles, hero titles and rank numerals. Only the regular cut is loaded; the pixelated cuts were dropped along with the title animation.
 - **Text and UI: Schibsted Grotesk** (OFL; from @fontsource) at 400, 500 and 700.
 - Scale: 14 / 16 / 20 / 28 / 44 / 72px, plus a 120px rank numeral used as a bleed object. Display tracking −0.02em. Body measure ≤ 68ch. `text-wrap: balance` on headings.
-- Tabular figures for ranks, points and counts (points appear on the chart page only; the home preview shows order alone). Proportional figures in the invite link, where tabular ones made codes like `G1S1A1VG` look spaced out.
+- Tabular figures for ranks, points and counts (points are never shown; the home charts show order and bars). Proportional figures in the invite link, where tabular ones made codes like `G1S1A1VG` look spaced out.
 - The footer credit line is small, italic and centered, after triangle-shows.net.
 
 ## 5. Layout and shape
@@ -115,7 +115,7 @@ One element per screen may bleed off the edge: the #1 cover on a person page (ro
 | **Home hero** | Transparent over the background field (the chart's #1, dithered): the big title, a lede, and "Everyone's #1", a single row of 56px photo covers, each linking to that person. |
 | **Person header** | The rotated #1 cover (from their first list: artists, then songs, then albums) on the page's background, then the avatar and handle, "Invited by…", links and an edit link. No gradient and no band behind the text. |
 | **Closest taste** | Up to three people with shared albums as dithered tiles, labelled with both ranks. |
-| **Chart table** | Rank, dithered cover (photo on hover), title and artist, points, lists. Rows expand to show who listed it. |
+| **Chart scope** | Signed in: a `step-20` display-face sentence above the chart tabs, "Charts for [everyone ▾], counting [invites ▾]", saddle dropdowns as in Tastemakers, with a quiet count and a graph link underneath. Lists show the top 10, then a quiet "Show all N" / "Show top 10" button. (The separate chart page is gone.) |
 | **Graph** | Canvas. Nodes are members' block avatars, drawn exactly as on profiles (muted palette, corners rounded by 1/8; the centre and hovered person get a thin `paper-ink` outline); a "Re-center" button (top right) fits everyone back into view; solid invite lines; thin solid **style-match** lines (closest 10% of member pairs) in the taste colour; the centre person's **nearest three** as bold round-dotted taste-colour lines at 90/60/35% opacity; a key below the canvas. "By taste" and "By invite" tabs, a related-artists checkbox, drag, tap to recenter, a circle control in a side sheet, and a text list of people by step. |
 | **Beta chip** | `.beta-pill` (base.css): a small uppercase "BETA" pill in saddle outline, after the wordmark (links to /beta) and inside the Feedback button. Remove at launch. |
 | **Invite friends** | Full-width section at the end of `/me`, under a rule: the invite link (Copy, and Share where the device has a share sheet), "Email an invite" (a sheet with addresses, an optional note and a reply-to checkbox), then the poster builder for published lists. |

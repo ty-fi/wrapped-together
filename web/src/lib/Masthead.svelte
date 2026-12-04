@@ -11,7 +11,7 @@
     <a class="beta beta-pill" href="/beta" aria-label="Beta: what to try">beta</a>
   </div>
   <nav aria-label="Main">
-    <a href="/chart" aria-current={current === 'chart' ? 'page' : undefined}>Chart</a>
+    <a href="/#charts">Charts</a>
     <a href="/graph" aria-current={current === 'graph' ? 'page' : undefined}>Graph</a>
     <a href="/about" aria-current={current === 'about' ? 'page' : undefined}>How it works</a>
     {#if session.profile}

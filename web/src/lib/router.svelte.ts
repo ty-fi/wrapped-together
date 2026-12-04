@@ -7,7 +7,6 @@ export type Route =
   | { name: 'callback' }
   | { name: 'me' }
   | { name: 'person'; handle: string }
-  | { name: 'chart' }
   | { name: 'graph'; params: URLSearchParams }
   | { name: 'beta' }
   | { name: 'about' }
@@ -23,7 +22,7 @@ export function parse(url: URL): Route {
   if (head === 'u' && arg) return { name: 'person', handle: arg.toLowerCase() };
   if (arg) return { name: 'not-found' };
   if (head === 'me') return { name: 'me' };
-  if (head === 'chart') return { name: 'chart' };
+  if (head === 'chart') return { name: 'home' }; // the chart lives on the home page now (#charts)
   if (head === 'beta') return { name: 'beta' };
   if (head === 'about') return { name: 'about' };
   if (head === 'graph') return { name: 'graph', params: url.searchParams };
@@ -32,7 +31,18 @@ export function parse(url: URL): Route {
 
 function parseLocation(): Route {
   if (typeof window === 'undefined') return { name: 'home' };
+  // Old /chart links: rewrite to the home page's charts, keeping ?kind=.
+  if (/^\/chart\/?$/.test(location.pathname)) history.replaceState(null, '', `/${location.search}#charts`);
   return parse(new URL(window.location.href));
+}
+
+/** Scroll to the element named by the URL's #hash, waiting up to ~3s for it to render. */
+export function scrollToHash(tries = 30) {
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (!id) return;
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ block: 'start' });
+  else if (tries > 0) setTimeout(() => scrollToHash(tries - 1), 100);
 }
 
 export const router = $state({ route: parseLocation() });
@@ -41,7 +51,8 @@ export function navigate(to: string, opts: { replace?: boolean } = {}) {
   if (opts.replace) history.replaceState(null, '', to);
   else history.pushState(null, '', to);
   router.route = parseLocation();
-  if (!opts.replace) window.scrollTo(0, 0);
+  if (location.hash) scrollToHash();
+  else if (!opts.replace) window.scrollTo(0, 0);
 }
 
 /** Intercept same-origin <a> clicks so links don't reload the page. */

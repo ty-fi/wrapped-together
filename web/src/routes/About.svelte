@@ -24,6 +24,7 @@
   <section>
     <h2>The chart</h2>
     <p>There's a chart for each kind of list. Each list hands out points: your #1 gets 10, your #2 gets 9, down to 1 point for a #10. Points add up across everyone. Ties go to whatever is on more lists, then to the one with more #1s. A list of five counts just as much per entry as a list of ten; it simply covers fewer.</p>
+    <p>Signed in, you can narrow the charts on the home page to the people within a few steps of you: by invite links, or by invites plus shared taste.</p>
   </section>
 
   <section>

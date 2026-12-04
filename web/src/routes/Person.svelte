@@ -105,7 +105,7 @@
 {:else if !member}
   <main class="pad">
     <h1>No one goes by @{handle}.</h1>
-    <p class="sub">Check the spelling, or <a href="/chart">browse the chart</a>.</p>
+    <p class="sub">Check the spelling, or <a href="/#charts">browse the charts</a>.</p>
   </main>
 {:else}
   <main>
