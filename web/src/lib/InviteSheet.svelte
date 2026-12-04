@@ -100,7 +100,7 @@
 <style>
   .sheet {
     width: min(100vw - 2 * var(--gutter), 1040px);
-    max-height: min(92vh, 1100px);
+    max-width: none; max-height: min(92dvh, 1100px);
     padding: 0; border: 0; border-radius: var(--radius-sheet); overflow: hidden;
     background: var(--loden-900); color: var(--sage-200);
     box-shadow: 0 24px 60px -20px oklch(0.12 0.02 118 / 0.9);
@@ -110,11 +110,24 @@
   /* The dither stays put while the content scrolls over it. */
   .field { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .body {
-    position: relative; overflow-y: auto; max-height: min(92vh, 1100px);
-    display: grid; gap: var(--s-6); padding: var(--s-6) var(--gutter) var(--s-8);
+    --pad-x: var(--gutter); --pad-top: var(--s-6);
+    position: relative; overflow-y: auto; overscroll-behavior: contain; max-height: min(92dvh, 1100px);
+    display: grid; gap: var(--s-6); padding: var(--pad-top) var(--pad-x) calc(var(--s-8) + env(safe-area-inset-bottom));
   }
-  @media (min-width: 700px) { .body { padding: var(--s-8) var(--s-12) var(--s-12); } }
+  @media (min-width: 700px) { .body { --pad-x: var(--s-12); --pad-top: var(--s-8); padding-bottom: var(--s-12); } }
   header { display: flex; align-items: start; justify-content: space-between; gap: var(--s-4); }
+  /* Phones: the sheet takes the whole screen, and the title and close button stay in reach while you scroll. */
+  @media (max-width: 699px) {
+    .sheet { width: 100%; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; }
+    .body { max-height: 100dvh; padding-top: 0; }
+    header {
+      position: sticky; top: 0; z-index: 1;
+      margin: 0 calc(-1 * var(--pad-x));
+      padding: calc(var(--s-4) + env(safe-area-inset-top)) var(--pad-x) var(--s-4);
+      background: var(--loden-900);
+      align-items: center;
+    }
+  }
   h2 { font-size: clamp(var(--step-28), 5vw, var(--step-44)); text-wrap: balance; }
   .sub { color: var(--sage-400); max-width: 52ch; }
   .body > :global(.invite) { max-width: 40rem; }

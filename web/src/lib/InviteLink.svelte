@@ -54,4 +54,9 @@
     font-variant-numeric: proportional-nums; letter-spacing: 0; user-select: all;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
+  /* Phones: the link gets its own line, Copy and Share split the one below. */
+  @media (max-width: 559px) {
+    .url { flex-basis: 100%; }
+    .row > .btn { flex: 1 1 0; }
+  }
 </style>
