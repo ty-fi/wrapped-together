@@ -206,7 +206,7 @@ Artist results show one album each (title, year and cover, from one batched Appl
 
 ### 7.1 Shared entries
 
-`affinities()` in `lib/ranking.ts`: per pair, `Σ(11 − ra)(11 − rb)/100` over shared entries. Albums, songs and artists are pooled with combined ids (`encodeEntry`: id × 3 + kind) so they never collide. In the graph, steps can count pairs with ≥ 2. "Closest" everywhere (person pages, Shared Taste, Tastemakers, Closest pairs) uses `tastePairs` in `lib/taste.ts`: shared entries (normalised) blended 50/50 with related artists.
+`affinities()` in `lib/ranking.ts`: per pair, `Σ(11 − ra)(11 − rb)/100` over shared entries. Albums, songs and artists are pooled with combined ids (`encodeEntry`: id × 3 + kind) so they never collide. In the graph, steps can count pairs with ≥ 2. "Closest" everywhere (person pages, Shared Taste, Tastemakers, Closest pairs) uses `tastePairs` in `lib/taste.ts`: shared entries (a rank-weighted cosine over each pair's own picks) blended 50/50 with related artists (a kernel cosine through the artist map), each 0..1. See RELATEDNESS.md §5.
 
 ### 7.2 Related artists (the artist map)
 
@@ -227,8 +227,8 @@ How it works, end to end: [RELATEDNESS.md](RELATEDNESS.md). Design, measurements
   - credited people (busy people weigh less; technical and admin roles ignored).
 - **Score** per pair of listed artists: `min(1, 0.3·listening + 0.7·style + 0.2·labels + 0.2·credits)`. Kept when ≥ 0.1, top 50 per artist, with step count (`hops`) and a one-line explanation (`why`: a shared label, person, styles, or listeners) in `artist_similarity`.
 - **Schedule:** daily in GitHub Actions (new artists, ListenBrainz refresh after 30 days, rescore); monthly by hand from the owner's Mac (`scripts/artist-map/monthly-from-mac.py`: Discogs dumps, streamed, ~5 minutes of processing for 19.7M releases), because data.discogs.com blocks GitHub's runners. Each run is logged in `artist_map_runs`.
-- **People:** `artistAffinities` in `lib/ranking.ts` compares two people's artists through these scores (rank-weighted, cosine-normalised).
-- **Graph:** springs are 50% shared picks (normalised) and 50% related artists. The checkbox (`related=off`; old `wxyc=off` links still work) turns related artists off.
+- **People:** `artistAffinities` in `lib/ranking.ts` compares two people's artists through these scores (rank-weighted kernel cosine, normalised by each list's similarity to itself, so 0..1).
+- **Graph:** springs are 50% shared picks and 50% related artists, scaled so the closest pair is 1. The checkbox (`related=off`; old `wxyc=off` links still work) turns related artists off.
 - **Why two people are close** (`pairWhy`/`whyLine` in `lib/taste.ts`): the strongest related pair of *different* artists between them (rank-weighted map score) with its `why` ("MUNA and Remember Sports (both on Saddle Creek)"), and the styles in both their top threes. Shown under each person in Shared Taste (top 10) and Closest taste on person pages.
 
 ### 7.3 Styles (`lib/styles.ts`)

@@ -64,6 +64,21 @@ describe('artist similarity (artist map)', () => {
     expect(score('u', 'v')).toBeCloseTo(0.6, 3);
     expect(score('u', 'w')).toBe(0); // unrelated: dropped below minScore
   });
+  it('stays within 0..1 when a list is full of related artists', () => {
+    const dense: ArtistSimilarity = new Map([
+      [pairKey('a', 'b'), { score: 0.8, why: null, hops: 1 }],
+      [pairKey('a', 'c'), { score: 0.8, why: null, hops: 1 }],
+      [pairKey('b', 'c'), { score: 0.8, why: null, hops: 1 }],
+    ]);
+    const artist = new Map([[1, 'a'], [2, 'b'], [3, 'c']]);
+    const items = [
+      { user_id: 'u', rank: 1, album_id: 1 }, { user_id: 'u', rank: 2, album_id: 2 },
+      { user_id: 'v', rank: 1, album_id: 2 }, { user_id: 'v', rank: 2, album_id: 3 },
+    ];
+    const [p] = artistAffinities(items, (id) => artist.get(id), dense);
+    expect(p!.score).toBeGreaterThan(0.8);
+    expect(p!.score).toBeLessThanOrEqual(1);
+  });
 });
 
 import { decodeEntry, encodeEntry } from './world';

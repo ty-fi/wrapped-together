@@ -182,9 +182,9 @@ The pipeline writes all this to `artist_similarity` (a < b, one row per pair): t
 For each pair of members, every entry they both listed adds `(11 − rank_a)(11 − rank_b)/100`. Both having it at #1 adds 1.0; both at #10 adds 0.01.
 
 - **Kinds are pooled:** artists, songs and albums are compared together, each kind with its own IDs, so they never collide.
-- **Scaling:** scores are divided by the highest pair's score, so the closest pair by shared picks is 1.0.
+- **Scaling (since 2026-12-04):** that sum is divided by the size of the two people's own lists, √(Σ w_U² · Σ w_V²) with w = (11 − rank)/10 over every pick they made. This is a cosine: 1 means identical lists at identical ranks. Each pair is measured against itself, not against the group's closest pair. Before this, scores were divided by the highest pair's, so in a small group a single shared pick could count as 100%.
 
-The function is `affinities()` in `lib/ranking.ts`, the same maths as the `affinity_edges` SQL view.
+The sum is `affinities()` in `lib/ranking.ts`, the same maths as the `affinity_edges` SQL view; the scaling is in `tastePairs()`.
 
 ### 5.2 Related artists
 
@@ -192,21 +192,25 @@ The function is `affinities()` in `lib/ranking.ts`, the same maths as the `affin
 - **Comparing two members:**
 
   ```
-  related(U, V) = Σ_x Σ_y  w_U(x) · w_V(y) · k(x, y)  /  √(Σ w_U² · Σ w_V²)
+  K(U, V)       = Σ_x Σ_y  w_U(x) · w_V(y) · k(x, y)
+  related(U, V) = K(U, V) / √(K(U, U) · K(V, V))          (capped at 1)
   k(x, y) = 1 if x and y are the same artist, else the pair's score from artist_similarity (0 if absent)
   ```
 
-  That's a cosine-style measure. 1 means the same artists at the same ranks; 0 means nothing related. Pairs under 0.05 are dropped.
+  That's a kernel cosine. 1 means the same artists at the same ranks; 0 means nothing related. Pairs under 0.05 are dropped.
+
+  Dividing by each list's similarity to *itself* matters. Until 2026-12-04 it divided by √(Σ w_U² · Σ w_V²) instead, which ignores how related a person's own artists are to each other. Lists full of mutually related artists (a tight indie cluster, say) then scored above 1 with each other and with everyone, because every cross-pair counted again and again.
 - **Code:** `artistAffinities()` in `lib/ranking.ts`.
 
 ### 5.3 The blend
 
 ```
-closeness(U, V) = 0.5 · shared picks (scaled)  +  0.5 · related artists
+closeness(U, V) = 0.5 · shared picks  +  0.5 · related artists      (each 0..1)
 distance(U, V)  = 1 − closeness
 ```
 
 - **Related artists turned off** (the graph's checkbox, `related=off`) or no artist map: closeness is shared picks alone.
+- **The graph's layout** divides every closeness by the group's highest, so its strongest spring is always 1. Closeness itself is absolute, so it isn't affected.
 - **Same measure everywhere:** person pages, the graph, Shared Taste, Tastemakers and Closest pairs all use this `tastePairs()`, so "closest" means the same thing on every page.
 - **Pairs with no overlap at all** are absent, and count as distance 1.
 

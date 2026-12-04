@@ -54,6 +54,7 @@
   // Taste distance = 1 − similarity (the same blend the taste layout pulls with).
   // Style matches: the closest 10% of all member pairs, among pairs with any overlap.
   const STYLE_SHARE = 0.1;
+  const maxPull = $derived(Math.max(0.0001, ...pulls.map((p) => p.weight)));
   const byCloseness = $derived([...pulls].filter((p) => p.weight > 0).sort((x, y) => y.weight - x.weight));
   const styleMatches = $derived(styleMatchSet(pulls, world?.members.length ?? 0, STYLE_SHARE));
   // Sidebar: "Shared Media" (the circle chart) or "Shared Taste" (everyone ranked by closeness to the centre).
@@ -159,7 +160,8 @@
     const nodes: GNode[] = world.members.map((m) => ({ id: m.id, handle: m.handle, tile: tileFor(m.handle), dist: dist.get(m.id) ?? Infinity }));
     const links: GLink[] = [
       ...world.members.filter((m) => m.referred_by).map((m) => ({ source: m.id, target: m.referred_by!, kind: 'invite' as const, weight: 1, shared: 0 })),
-      ...pulls.map((p) => ({ source: p.a, target: p.b, kind: 'taste' as const, weight: p.weight, shared: p.shared })),
+      // The layout wants 1 = the closest pair in the group (closeness itself is absolute, 0..1).
+      ...pulls.map((p) => ({ source: p.a, target: p.b, kind: 'taste' as const, weight: p.weight / maxPull, shared: p.shared })),
     ];
     view.showTaste = via === 'taste';
     view.layout = layout;

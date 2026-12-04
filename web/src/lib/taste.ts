@@ -8,16 +8,22 @@ import { LIST_KINDS } from '../../../supabase/functions/_shared/itunes';
 export type TastePair = { a: string; b: string; weight: number; shared: number };
 
 /**
- * Shared picks (rank-weighted, scaled to the closest pair), blended 50/50 with related
- * artists from the artist map when that's on and has data. Pairs with no overlap are absent.
+ * Shared picks, blended 50/50 with related artists from the artist map when that's on and has
+ * data. Both parts are 0..1 per pair. Pairs with no overlap are absent.
+ *
+ * Shared picks are a cosine over every pick (all kinds), weighted (11 − rank)/10:
+ * Σ wU·wV over shared entries / √(Σ wU² · Σ wV²). Each pair is measured against its own two
+ * lists, not against the group's closest pair, so one shared #1 doesn't make a pair "100%".
  */
 export function tastePairs(w: World, useRelated = true): TastePair[] {
   const everything = allItems(w);
-  const overlap = affinities(everything, 1);
-  const maxScore = Math.max(0.01, ...overlap.map((p) => p.score));
+  const overlap = affinities(everything, 1); // .score = Σ(11 − ra)(11 − rb)/100 = Σ wU·wV
+  const norm = new Map<string, number>();
+  for (const it of everything) norm.set(it.user_id, (norm.get(it.user_id) ?? 0) + ((11 - it.rank) / 10) ** 2);
+  const pickScore = (a: string, b: string, dot: number) => Math.min(1, dot / (Math.sqrt(norm.get(a)! * norm.get(b)!) || 1));
   const related = useRelated ? artistAffinities(everything, (code) => artistKeyOf(w, code), w.similar) : [];
   const m = new Map<string, { a: string; b: string; pick: number; artist: number; shared: number }>();
-  for (const p of overlap) m.set(`${p.a}|${p.b}`, { a: p.a, b: p.b, pick: p.score / maxScore, artist: 0, shared: p.shared });
+  for (const p of overlap) m.set(`${p.a}|${p.b}`, { a: p.a, b: p.b, pick: pickScore(p.a, p.b, p.score), artist: 0, shared: p.shared });
   for (const p of related) {
     const k = `${p.a}|${p.b}`;
     const e = m.get(k) ?? { a: p.a, b: p.b, pick: 0, artist: 0, shared: 0 };

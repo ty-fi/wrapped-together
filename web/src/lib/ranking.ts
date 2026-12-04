@@ -113,8 +113,10 @@ export function artistKernel(a: string, b: string, sim: ArtistSimilarity): numbe
 export type ArtistAffinity = { a: string; b: string; score: number };
 
 /**
- * Rank-weighted similarity between members' artists, normalised like a cosine:
- * score(U,V) = Σ wU(x)·wV(y)·k(x,y) / √(Σ wU² · Σ wV²), where w = (11 − best rank)/10.
+ * Rank-weighted similarity between members' artists, as a kernel cosine:
+ * score(U,V) = K(U,V) / √(K(U,U) · K(V,V)), with K(U,V) = Σ wU(x)·wV(y)·k(x,y) and w = (11 − best rank)/10.
+ * Dividing by each list's similarity to itself keeps it in 0..1 and stops lists of mutually
+ * related artists scoring high with everyone just for being clustered.
  * 1 means identical artists at identical ranks; 0 means nothing related.
  */
 export function artistAffinities(
@@ -132,14 +134,17 @@ export function artistAffinities(
     weights.set(it.user_id, m);
   }
   const users = [...weights.keys()].sort();
-  const norm = new Map(users.map((u) => [u, Math.sqrt([...weights.get(u)!.values()].reduce((s, w) => s + w * w, 0))]));
+  const K = (U: Map<string, number>, V: Map<string, number>) => {
+    let s = 0;
+    for (const [x, wu] of U) for (const [y, wv] of V) s += wu * wv * artistKernel(x, y, sim);
+    return s;
+  };
+  const self = new Map(users.map((u) => [u, Math.sqrt(K(weights.get(u)!, weights.get(u)!))]));
   const out: ArtistAffinity[] = [];
   for (let i = 0; i < users.length; i++) {
     for (let j = i + 1; j < users.length; j++) {
       const U = weights.get(users[i]!)!, V = weights.get(users[j]!)!;
-      let s = 0;
-      for (const [x, wu] of U) for (const [y, wv] of V) s += wu * wv * artistKernel(x, y, sim);
-      const score = s / (norm.get(users[i]!)! * norm.get(users[j]!)! || 1);
+      const score = Math.min(1, K(U, V) / (self.get(users[i]!)! * self.get(users[j]!)! || 1));
       if (score >= minScore) out.push({ a: users[i]!, b: users[j]!, score: Math.round(score * 1000) / 1000 });
     }
   }
