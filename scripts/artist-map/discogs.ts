@@ -28,7 +28,9 @@ async function dumpUrl(kind: 'masters' | 'releases'): Promise<string> {
     const ymd = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}01`;
     const url = `https://data.discogs.com/?download=data%2F${d.getUTCFullYear()}%2Fdiscogs_${ymd}_${kind}.xml.gz`;
     const r = await fetch(url, { headers: { Range: 'bytes=0-1' } });
-    if (r.ok && (await r.arrayBuffer()).byteLength) return url;
+    const body = new Uint8Array(await r.arrayBuffer());
+    if (r.ok && body[0] === 0x1f && body[1] === 0x8b) return url; // gzip magic bytes
+    log(`discogs: ${ymd} ${kind}: HTTP ${r.status} ${r.headers.get('content-type') ?? ''} ${r.headers.get('server') ?? ''} ${r.headers.get('cf-mitigated') ?? ''} "${new TextDecoder().decode(body.slice(0, 120)).replace(/\s+/g, ' ')}"`);
   }
   throw new Error(`no recent Discogs ${kind} dump found`);
 }

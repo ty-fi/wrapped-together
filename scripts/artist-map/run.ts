@@ -17,9 +17,14 @@ try {
   log(`${kind}: ${listed.size} listed artists`);
   await resolve(listed);
   await listenbrainz();
-  if (kind === 'monthly') await discogs();
+  let note: string | null = null;
+  if (kind === 'monthly') {
+    // A Discogs failure (e.g. the dumps site refusing this machine) shouldn't stop the rest:
+    // score with ListenBrainz and whatever Discogs data is already stored, and say so.
+    try { await discogs(); } catch (e) { note = `discogs skipped: ${(e as Error).message}`; log(note); }
+  }
   const pairs = await score(listed, run.id);
-  await update('artist_map_runs', `id=eq.${run.id}`, { ok: true, artists: listed.size, pairs });
+  await update('artist_map_runs', `id=eq.${run.id}`, { ok: true, artists: listed.size, pairs, note });
   log('done');
 } catch (e) {
   await update('artist_map_runs', `id=eq.${run.id}`, { ok: false, note: String((e as Error).stack ?? e).slice(0, 2000) });
