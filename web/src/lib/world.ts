@@ -27,6 +27,8 @@ export type World = {
   similar: ArtistSimilarity;
   /** Each listed artist's Discogs styles and genres ('s:Indie Pop' / 'g:Rock' → weight), by artist key. */
   styles: Map<string, Record<string, number>>;
+  /** Connections (people who know each other), one [a, b] per pair. Invites are in members' referred_by. */
+  connections: [string, string][];
 };
 
 const PAGE = 1000;
@@ -54,7 +56,7 @@ let cached: Promise<World> | null = null;
 
 export function loadWorld(): Promise<World> {
   cached ??= (async () => {
-    const [members, rows, simRows, styleRows] = await Promise.all([
+    const [members, rows, simRows, styleRows, connRows] = await Promise.all([
       paged<Member>((f, t) => supabase.from('profiles').select('id, handle, referred_by, created_at, links').order('created_at').range(f, t)),
       paged<Row>((f, t) =>
         supabase
@@ -76,6 +78,7 @@ export function loadWorld(): Promise<World> {
       paged<{ artist_key: string; styles: Record<string, number> }>((f, t) =>
         supabase.from('artist_signals').select('artist_key, styles').order('artist_key').range(f, t),
       ).catch(() => []), // so are styles
+      paged<{ a: string; b: string }>((f, t) => supabase.from('connections').select('a, b').order('a').order('b').range(f, t)),
     ]);
     const byKind = Object.fromEntries(
       LIST_KINDS.map((k) => [k, { items: [], entries: new Map(), listsByUser: new Map() } as KindData]),
@@ -106,6 +109,7 @@ export function loadWorld(): Promise<World> {
       albums,
       listsByUser,
       similar: new Map(simRows.map((r) => [pairKey(r.a, r.b), { score: r.score, why: r.why, hops: r.hops }])),
+      connections: connRows.map((r) => [r.a, r.b] as [string, string]),
       styles: new Map(styleRows.filter((r) => r.styles && Object.keys(r.styles).length).map((r) => [r.artist_key, r.styles])),
     };
   })();

@@ -14,6 +14,7 @@
   import PosterBuilder from '../lib/PosterBuilder.svelte';
   import type { PosterSection } from '../lib/poster';
   import LinksForm from '../lib/LinksForm.svelte';
+  import PeoplePanel from '../lib/PeoplePanel.svelte';
   import Icon from '../lib/Icon.svelte';
   import { openInvite } from '../lib/invite.svelte';
   import type { SearchAlbum } from '../lib/itunes';
@@ -24,6 +25,8 @@
   let searchInput = $state<HTMLInputElement | null>(null);
   let target = $state(-1);
   let fresh = $state(new Set<number>());
+  // The fourth tab: who you know (connections). /me?tab=people opens it.
+  let people = $state(new URLSearchParams(location.search).get('tab') === 'people');
 
   const uid = $derived(session.profile?.id);
   const list = $derived(cur());
@@ -65,8 +68,14 @@
 
   function selectKind(kind: ListKind) {
     draft.kind = kind;
+    people = false;
     target = -1;
   }
+
+  $effect(() => {
+    const next = people ? '/me?tab=people' : '/me';
+    if (location.pathname + location.search !== next) history.replaceState(null, '', next);
+  });
 
   function onpick(a: SearchAlbum) {
     const pick: Pick = { id: a.id, title: a.title, artist: draft.kind === 'artists' ? '' : a.artist, artwork_base: a.artwork_base, mbid: a.mbid };
@@ -131,15 +140,21 @@
       {#each TAB_ORDER as k (k)}
         {@const n = filled(k)}
         {@const published = draft.lists[k].savedIds.length > 0}
-        <button type="button" role="tab" id={`tab-${k}`} aria-selected={draft.kind === k} aria-controls="editor-panel" onclick={() => selectKind(k)}>
+        <button type="button" role="tab" id={`tab-${k}`} aria-selected={!people && draft.kind === k} aria-controls="editor-panel" onclick={() => selectKind(k)}>
           {LABEL[k]}
           <span class="tab-count tabular">
             {#if published && !isDirty(k)}<Icon name="check" size={16} /><span class="visually-hidden">published</span>{:else if n}{n}/{SLOTS}{/if}
           </span>
         </button>
       {/each}
+      <button type="button" role="tab" id="tab-people" aria-selected={people} aria-controls="people-panel" onclick={() => (people = true)}>People</button>
     </div>
 
+    {#if people}
+    <div id="people-panel" role="tabpanel" aria-labelledby="tab-people">
+      <PeoplePanel me={session.profile.id} />
+    </div>
+    {:else}
     <div class="editor" id="editor-panel" role="tabpanel" aria-labelledby={`tab-${draft.kind}`}>
       <section class="list" aria-labelledby="list-h">
         <h2 id="list-h" class="visually-hidden">Your ranking</h2>
@@ -182,6 +197,7 @@
       </section>
       </div>
     </div>
+    {/if}
 
     <section class="share" aria-labelledby="share-h">
       <h2 id="share-h">Invite friends</h2>
@@ -221,7 +237,10 @@
   .tabs button:hover { color: var(--sage-200); }
   .tabs button[aria-selected='true'] { color: var(--sage-200); border-bottom-color: var(--saddle); }
   .tab-count { font-family: var(--font-text); font-size: var(--step-14); color: var(--sage-400); min-width: 2ch; }
-  @media (max-width: 480px) { .tabs button { font-size: var(--step-20); padding: var(--s-3) var(--s-2); } }
+  @media (max-width: 480px) {
+    .tabs { overflow-x: auto; scrollbar-width: none; }
+    .tabs button { font-size: var(--step-20); padding: var(--s-3) var(--s-1); flex: none; }
+  }
 
   .editor {
     display: grid; gap: var(--s-8);

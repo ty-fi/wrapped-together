@@ -86,11 +86,13 @@ Migrations in `supabase/migrations/`, in order:
 9. `invite_emails`, `invites_service_read`: invite emails and their limits.
 10. `artist_map`: the artist map's tables (§7.2).
 11. `styles_invite_artists_drop_wxyc`: artist styles readable, `invite_preview` leads with the first posted list (artists, songs, albums) and says its `kind`, `artist_wxyc` dropped.
+12. `connections`: who knows whom (§8b), and `set_connection`.
 
 | Table | Purpose |
 |---|---|
 | `profiles` | `id` (= auth user), `handle` (citext, `^[a-z0-9_]{2,20}$`), `referred_by`, `is_admin`, `links` (jsonb handles), `created_at` |
 | `invites` | One 8-character Crockford-base32 code per member; readable only by its owner |
+| `connections` | People who know each other: one row per pair (`a < b`), `added_by`, `created_at`. Public read of `a`, `b`, `created_at` (`added_by` stays private). Invites aren't stored here: `referred_by` is its own, stronger tie |
 | `albums`, `tracks`, `artists` | One row per album, song or artist, whatever the source (below). Tracks and artists use their own negative-id sequences |
 | `lists`, `list_items` | Up to three lists per member per year, keyed by `kind` (`albums`, `songs`, `artists`). Each item fills exactly one of `album_id`, `track_id`, `artist_id`; ranks 1–10, entries distinct, 5–10 items. Any one list makes a member "in" |
 | `artist_ids`, `artist_signals`, `artist_similarity`, `artist_map_runs` | The artist map (§7.2): which artist each listed name is, its signals (only `artist_key` and `styles` are public), pair scores (public read), and a run log (public read). Written only by the pipeline (service role) |
@@ -124,13 +126,14 @@ The client mirrors these in `lib/ranking.ts`, and tests use the same fixtures as
 | `claim_profile(handle, code)` | signed in | Joins under the code's owner; issues the new member's own code |
 | `invite_preview(code, year)` | anyone | Inviter's handle and #1 album (albums list only, unlike the rest of the site, which is artists first); the only public view of a code |
 | `set_profile_links(links)` | signed in | Validates each handle (or https website) and stores them |
+| `set_connection(other, on)` | signed in | Sets (never toggles) the link between you and `other`, so repeats are harmless and the last call wins. Refuses yourself and invite pairs |
 | `update_album_colors(id, colors)` | signed in | Fills `albums.colors` once, shape-checked |
 | `submit_feedback`, `log_client_error` | anyone | Beta tools, length- and rate-limited |
 | `admin_remove_profile(id)` | admins | Removes a member; their invitees move up to the removed member's inviter |
 | `claim_invite_sends(sender, hashes)` | service role only | Used by `send-invite`: enforces 10 invite emails a day per member, 60 a day site-wide, and once a week per member per address; records and returns the sends allowed |
 | `replace_list_kind(user, year, kind, ids)` (`replace_list` = albums), `upsert_custom_album`, `upsert_external_album`, `upsert_custom_track`, `upsert_mb_track`, `upsert_custom_artist`, `upsert_mb_artist` | service role only | Used by `save-list` |
 
-**Access:** RLS gives public read on profiles, albums, lists, list items, artist similarity and artist styles; owner-only read on invites; and no direct writes for `anon` or `authenticated`. Grants are explicit in migrations, because hosted Supabase doesn't add them by default.
+**Access:** RLS gives public read on profiles, albums, lists, list items, connections, artist similarity and artist styles; owner-only read on invites; and no direct writes for `anon` or `authenticated`. Grants are explicit in migrations, because hosted Supabase doesn't add them by default.
 
 **Storage:** the `posters` bucket is public. Members write only under their own `<user_id>/` folder (`2026-portrait.png`, `2026-story.png`, `2026-card.png`).
 
@@ -235,23 +238,28 @@ How it works, end to end: [RELATEDNESS.md](RELATEDNESS.md). Design, measurements
 
 - **Per artist:** Discogs styles from `artist_signals.styles` (`s:` keys; genres, `g:`, only for artists with no styles), as shares summing to 1.
 - **Per member:** rank-weighted mix over their artists with styles ((11 − best rank)/10 across every list). "Top styles" are the top three; under 15% for the top one reads as "All over the map".
-- **Across people** (`rankStyles`): each member's shares sum to 1, so everyone counts equally. Used by the home page's Styles tab, the graph's Shared Media ("Top styles within n of @x"), person pages ("Your top styles") and, optionally, the poster.
+- **Across people** (`rankStyles`): each member's shares sum to 1, so everyone counts equally. Used by the home page's Styles tab, the graph's Shared Media ("Top styles within n of @x"), person pages ("Your top styles") and poster styles columns.
 
 ## 8. Graph and circle charts (`/graph`)
 
-- **Surface and controls:** the graph sits on light paper (`--paper-*`, tinted from the ground) for clarity; palette edge colours are darkened to read on it (`onPaper` in `graph.ts`), and labels get a paper halo. The sidebar sentence's first dropdown picks what the circle chart ranks: artists, songs, albums or styles (the graph itself pools every kind). On the stage, "By taste" / "By invite" tabs pick the layout, and the related-artists checkbox sits in a strip along the bottom (taste layout only). "What counts as a step" is a dropdown inside the sidebar's sentence ("Top artists within 2 of @x, counting invites").
+- **Surface and controls:** the graph sits on light paper (`--paper-*`, tinted from the ground) for clarity; palette edge colours are darkened to read on it (`onPaper` in `graph.ts`), and labels get a paper halo. The sidebar sentence's first dropdown picks what the circle chart ranks: artists, songs, albums or styles (the graph itself pools every kind). A strip along the bottom of the stage holds "Pull by taste too" and, when that's on, the related-artists checkbox. "What counts as a step" is a dropdown inside the sidebar's sentence ("Top artists within 2 of @x, counting invites and connections").
 - **Rendering:** d3-force on a canvas, with d3-zoom (zoom only on the background). Nodes can be dragged; a press without movement is a tap. Nodes are each person's block avatar (`avatarCanvas` in `avatar.ts`). "Re-center" (`GraphView.recenter`) fits every node into view, clearing any zoom or pan.
-- **Layouts** (`layout=` in the URL):
-  - **By taste** (default): springs proportional to taste; charge and collision keep nodes apart.
-  - **By invite:** nodes are held on rings by hop distance from the centre person.
+- **Layout:** one force layout. Invites pull hardest, connections a little less (`SOCIAL_WEIGHT` in `social.ts`: 1 and 0.6). With taste on (the default; `taste=off` in the URL turns it off), every pair with shared picks or related artists also gets a spring proportional to their similarity. Charge and collision keep nodes apart. (The old "By invite" rings layout is gone.)
 - **Lines:**
-  - **Invites:** solid lines in the palette's invite colour.
+  - **Invites and connections:** solid lines in the palette's invite colour, invites heavier (2.5px against 1.25px).
   - **Style matches:** thin solid lines in the taste colour. These are the closest 10% of all member pairs by taste distance (1 − the similarity the taste layout pulls with: shared picks plus related artists), among pairs with any overlap.
   - **The centre person's nearest three:** bold dotted taste-colour lines, fading from the closest to the third.
   - A key under the canvas explains all three. Other taste links pull in the layout but aren't drawn.
 - **Sidebar:** two tabs. *Shared Media*: the circle chart, whose sentence holds three dropdowns (what to rank, whose circle, what counts as a step) and a step stepper. *Shared Taste*: "Closest to @x", everyone with any overlap ranked by closeness (avatar, shared picks, a bar, a "Style match" tag for the closest 10% of pairs, and a why line for the top 10); the top three carry the same fading accent as their graph lines; tapping a person re-centres.
-- **Circle charts:** "Top artists (or songs, albums, styles) within n of @x, counting invites (or invites and shared taste)", with the kind chosen by the sentence's first dropdown. Breadth-first search over invites (or invites plus pairs with ≥ 2 shared entries); a Borda ranking over just those people; +/− against the overall chart. URL state: `center`, `n`, `via`, `layout`, `related`.
+- **Circle charts:** "Top artists (or songs, albums, styles) within n of @x, counting invites (or invites and shared taste)", with the kind chosen by the sentence's first dropdown. Breadth-first search over invites and connections (or those plus pairs with ≥ 2 shared entries); a Borda ranking over just those people; +/− against the overall chart. URL state: `center`, `n`, `via` (`people` or `taste`; the old `invites` reads as `people`), `taste`, `related`. The home page's chart scope counts steps the same way.
 - **Accessibility:** a text list of the people in the circle, grouped by step. The canvas is `aria-hidden`.
+
+## 8b. Connections (`social.ts`, `connections.svelte.ts`, `PeoplePanel.svelte`)
+
+- **Model:** two kinds of tie. Invites (`profiles.referred_by`) are permanent and pull hardest. Connections (`connections`) are mutual: one link per pair that either person can add or remove; the last call wins.
+- **Writes:** each tap updates the screen at once and queues one `set_connection(other, on)` call. Calls go out one at a time in tap order, and each states the end state rather than toggling, so the database lands where the last tap left it (`applyOps` in `social.ts` is the same rule, tested). If a call fails, the list reloads from the database once the queue is empty. The world cache is dropped when the queue empties.
+- **People tab** (`/me?tab=people`, the fourth tab after the lists): a map on paper, centred on you, using `GraphView` without taste. People within two steps (your invites, connections and theirs) are drawn in full; everyone else is faded but still tappable. Your invites and connections get an outline. Taps redraw lines without re-running the layout, so nobody moves under your finger; "Tidy up" re-runs it. Beside it: your invites (locked), your connections (Remove), and "Find someone" (a handle filter, nearest first, Connect). The list does everything the map does, for keyboards and screen readers.
+- **Community:** `community(world, uid, steps)` is everyone within `steps` invites or connections, not counting the person; the poster uses it.
 
 ## 8a. Inviting (`InviteSheet.svelte`, `invite.svelte.ts`)
 
@@ -261,7 +269,9 @@ How it works, end to end: [RELATEDNESS.md](RELATEDNESS.md). Design, measurements
 ## 9. Poster (`lib/poster.ts`, `PosterBuilder.svelte`)
 
 - **Process:** canvas 2D, using the current ground, palette ink and fonts (waits for `document.fonts`). Covers come from mzstatic or the Cover Art Archive with CORS, so the canvas stays exportable.
-- **What's on it:** checkboxes for each posted list, "Top styles" (off by default; tags across the top of the picture), and a Refresh button. One list draws the single-list layout; two or three draw `renderCombined` (one column per list). The card always uses the first list.
+- **What's on it:** up to three columns, each "My" or "Friends'" albums, songs, artists or styles (`lib/posterColumns.ts`). Friends are `community(world, me, steps)` from `lib/social.ts`, not counting the member; a stepper sets the steps (default 1). Friends' columns are ranked with `rankAlbums` (or `rankStyles` for styles) over just those people. A column needs at least 5 entries; the builder says why one is left off. One column draws the single-list layout, two or three draw `renderCombined`. The card always uses the first list.
+- **Header:** "#1 picture" (the first column's #1, with a crop the member can drag and zoom in `CropPicker.svelte`, passed as `fit`) or "Your people" (`posterPeople` → `egoLayout(world, me, 2)`, run to rest up front so it's deterministic).
+- **Data:** the builder loads the world itself (props `member`, `lists`, `styles` unchanged). Once the People tab has loaded, its live connections replace the cached ones, so taps on `/me` reach the poster at once.
 - **Formats:** feed 1080×1350, story 1080×1920, plus a 1200×630 card for link previews (DESIGN.md §7).
 - **Share:** `navigator.share({ files })` where supported, otherwise Download.
 - **Upload:** the chosen format and the card go to Storage at `posters/<user_id>/2026-<format>.png`.

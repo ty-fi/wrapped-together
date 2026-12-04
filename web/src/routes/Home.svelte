@@ -5,6 +5,7 @@
   import Cover from '../lib/Cover.svelte';
   import { coverSeed } from '../lib/customCover';
   import { affinities, distances, rankAlbums } from '../lib/ranking';
+  import { socialEdges } from '../lib/social';
   import { allItems, firstPick, loadWorld, postedMembers, type World } from '../lib/world';
   import { scrollToHash } from '../lib/router.svelte';
   import { session } from '../lib/session.svelte';
@@ -46,7 +47,8 @@
   /** The people in scope, or null for everyone. */
   const circle = $derived.by(() => {
     if (!world || !me || !steps) return null;
-    const edges: [string, string][] = world.members.filter((m) => m.referred_by).map((m) => [m.id, m.referred_by!]);
+    // 'invites' (the stored name) now means invites and connections.
+    const edges: [string, string][] = socialEdges(world).map((e) => [e.a, e.b]);
     if (via === 'taste') for (const p of affinities(allItems(world))) edges.push([p.a, p.b]); // ≥ 2 shared, as on the graph
     return new Set([...distances(me.id, edges)].filter(([, d]) => d <= steps).map(([id]) => id));
   });
@@ -207,12 +209,12 @@
               <label class="pick">
                 <span class="visually-hidden">What counts as a step</span>
                 <select bind:value={via}>
-                  <option value="invites">invites</option>
-                  <option value="taste">invites and shared taste</option>
+                  <option value="invites">invites and connections</option>
+                  <option value="taste">those and shared taste</option>
                 </select>
               </label>{/if}
           </p>
-          {#if circle}<p class="help-text">{circle.size} {circle.size === 1 ? 'person' : 'people'} including you, {scopeLists} with lists. <a href={`/graph?center=${me.handle}&n=${steps}&via=${via}`}>See them on the graph</a>.</p>{/if}
+          {#if circle}<p class="help-text">{circle.size} {circle.size === 1 ? 'person' : 'people'} including you, {scopeLists} with lists. <a href={`/graph?center=${me.handle}&n=${steps}&via=${via === 'taste' ? 'taste' : 'people'}`}>See them on the graph</a>.</p>{/if}
         </div>
       {/if}
       <div class="tabs" role="tablist" aria-label="Chart">

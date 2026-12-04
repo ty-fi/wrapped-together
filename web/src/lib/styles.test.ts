@@ -20,7 +20,7 @@ function world(lists: Record<string, string[]>, styles: Record<string, Record<st
   const empty = (): KindData => ({ items: [], entries: new Map(), listsByUser: new Map() });
   return {
     byKind: { albums: empty(), songs: empty(), artists },
-    members: [], byId: new Map(), byHandle: new Map(), items: [], albums: new Map(), listsByUser: new Map(),
+    members: [], byId: new Map(), byHandle: new Map(), items: [], albums: new Map(), listsByUser: new Map(), connections: [],
     similar: new Map(similar.map(([a, b, score, why]) => [pairKey(a, b), { score, why, hops: 1 }])),
     styles: new Map(Object.entries(styles)),
   } as World;

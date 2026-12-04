@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(75);
+select plan(89);
 
 -- Start from empty tables (the local seed is present); all of this rolls back.
 truncate public.invite_emails, public.list_save_log, public.list_items, public.lists, public.invites, public.albums, public.app_settings, public.profiles cascade;
@@ -189,6 +189,34 @@ select is(
 select throws_ok(
   $$ select public.claim_invite_sends('00000000-0000-0000-0000-000000000002', array[repeat('e', 64)]) $$,
   'P0001', 'invite limit reached', 'no more once the daily limit is used');
+
+-- Connections ---------------------------------------------------------------------
+reset role;
+insert into public.profiles (id, handle, referred_by) values
+  ('00000000-0000-0000-0000-000000000003', 'cee', '00000000-0000-0000-0000-000000000002'),
+  ('00000000-0000-0000-0000-000000000004', 'dee', '00000000-0000-0000-0000-000000000001');
+set local role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-000000000004', 'd@example.com');
+select lives_ok($$ select public.set_connection('00000000-0000-0000-0000-000000000002', true) $$, 'a member connects to someone');
+select is((select a::text || '>' || b::text from public.connections),
+  '00000000-0000-0000-0000-000000000002>00000000-0000-0000-0000-000000000004', 'stored once, smaller id first');
+select pg_temp.login('00000000-0000-0000-0000-000000000002', 'b@example.com');
+select lives_ok($$ select public.set_connection('00000000-0000-0000-0000-000000000004', true) $$, 'the other side can set it too');
+select is((select count(*)::int from public.connections), 1, 'still one link: setting is idempotent');
+select lives_ok($$ select public.set_connection('00000000-0000-0000-0000-000000000004', false) $$, 'either side can remove it');
+select is((select count(*)::int from public.connections), 0, 'removed');
+select lives_ok($$ select public.set_connection('00000000-0000-0000-0000-000000000004', false) $$, 'removing twice is harmless');
+select public.set_connection('00000000-0000-0000-0000-000000000004', true), public.set_connection('00000000-0000-0000-0000-000000000004', false);
+select public.set_connection('00000000-0000-0000-0000-000000000004', true);
+select is((select count(*)::int from public.connections), 1, 'replaying clicks in order lands on the last one');
+select throws_ok($$ select public.set_connection('00000000-0000-0000-0000-000000000001', true) $$, '22023', 'invites are already connected', 'invite pairs are not editable');
+select throws_ok($$ select public.set_connection('00000000-0000-0000-0000-000000000002', true) $$, '22023', null, 'cannot connect to yourself');
+select throws_ok($$ insert into public.connections (a, b) values ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003') $$,
+  '42501', null, 'members cannot write connections directly');
+reset role;
+select ok(not has_function_privilege('anon', 'public.set_connection(uuid, boolean)', 'execute'), 'anon cannot set connections');
+select ok(has_column_privilege('anon', 'public.connections', 'b', 'select'), 'anon can read connections');
+select ok(not has_column_privilege('anon', 'public.connections', 'added_by', 'select'), 'who added a link is private');
 
 -- Explicit privileges (hosted projects don't add these by default) ----------
 reset role;

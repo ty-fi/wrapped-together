@@ -1,25 +1,22 @@
 // Force layout + canvas renderer for the graph page (ARCHITECTURE §9).
 //
-// Two layouts:
-//  - taste (default): every pair of members who share albums is joined by a
-//    spring whose pull is proportional to their overlap, so people with similar
-//    lists drift together. Invite links are drawn but barely pull.
-//  - rings: nodes are pinned to rings by hop distance from the centre person,
-//    so ring k means "k steps away".
-// Nodes can be dragged; the simulation reheats and the springs settle again.
+// People are pulled together by who knows whom: invites pull hardest, connections
+// a little less (SOCIAL_WEIGHT in social.ts). With taste on, every pair who share
+// picks or related artists is also joined by a spring whose pull is proportional
+// to their similarity. Nodes can be dragged; the simulation reheats and settles again.
 import {
-  forceCollide, forceLink, forceManyBody, forceRadial, forceSimulation, forceX, forceY,
+  forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY,
   type Simulation, type SimulationLinkDatum, type SimulationNodeDatum,
 } from 'd3-force';
 import { select } from 'd3-selection';
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
 import { labToLch, oklchToHex, rgbToOklab } from './colors';
 import { groundColor, role } from './theme.svelte';
+import { SOCIAL_WEIGHT } from './social';
 
 export type GNode = SimulationNodeDatum & { id: string; handle: string; tile: HTMLCanvasElement | null; dist: number };
 /** weight: overlap normalised to 0..1 (1 = the most similar pair in the group). */
-export type GLink = SimulationLinkDatum<GNode> & { kind: 'invite' | 'taste'; weight: number; shared: number };
-export type Layout = 'taste' | 'rings';
+export type GLink = SimulationLinkDatum<GNode> & { kind: 'invite' | 'connection' | 'taste'; weight: number; shared: number };
 
 // The graph sits on light paper (clarity first), so palette colours are darkened
 // enough to read on it: some palettes' edge colours are pale, chosen for a dark ground.
@@ -31,8 +28,6 @@ function onPaper(hex: string, maxL = 0.5): string {
 
 const COL = {
   get ground() { return groundColor('paper-50'); },
-  get ring() { return groundColor('paper-100'); },
-  get ringOn() { return groundColor('paper-300'); },
   taste: oklchToHex({ l: 0.7, c: 0.11, h: 62 }),
   get label() { return groundColor('paper-ink'); },
   get halo() { return groundColor('paper-50'); },
@@ -50,12 +45,13 @@ export class GraphView {
   private transform: ZoomTransform = zoomIdentity;
   private w = 0;
   private h = 0;
-  private ringStep = 80;
   private drag: { node: GNode; id: number; x0: number; y0: number; moved: boolean } | null = null;
   nodes: GNode[] = [];
   links: GLink[] = [];
-  layout: Layout = 'taste';
-  showTaste = false; // kept for callers; taste links are never drawn
+  /** Taste springs pull only when this is on (they're never drawn). */
+  useTaste = true;
+  /** Nodes drawn with an outline: on /me, the people you're connected to. */
+  marked = new Set<string>();
   /** Style matches (the closest 10% of member pairs), by pair key a|b with a < b: drawn as dotted lines. */
   styleMatches = new Set<string>();
   /** The selected member's nearest members, closest first: drawn bold, fading with rank. */
@@ -155,13 +151,27 @@ export class GraphView {
     this.relayout();
   }
 
-  /** Replace data. Keeps positions of nodes that already exist. */
-  setData(nodes: GNode[], links: GLink[], center: string) {
+  /**
+   * Replace data. Keeps positions of nodes that already exist. With `settle: false`
+   * nothing moves: new lines are drawn where people already are (the People tab on
+   * /me, so a tap doesn't send everyone sliding).
+   */
+  setData(nodes: GNode[], links: GLink[], center: string, settle = true) {
     const old = new Map(this.nodes.map((n) => [n.id, n]));
     this.nodes = nodes.map((n) => Object.assign(n, { x: old.get(n.id)?.x, y: old.get(n.id)?.y }));
-    this.links = links;
     this.center = center;
-    this.relayout();
+    if (settle || this.nodes.some((n) => n.x == null)) {
+      this.links = links;
+      this.relayout();
+      return;
+    }
+    const byId = new Map(this.nodes.map((n) => [n.id, n]));
+    const end = (e: string | number | GNode) => (typeof e === 'object' ? byId.get(e.id) : byId.get(String(e)));
+    this.links = links.flatMap((l) => {
+      const s = end(l.source), t = end(l.target);
+      return s && t ? [{ ...l, source: s, target: t }] : [];
+    });
+    this.draw();
   }
 
   /** Fit everyone into view: undoes any zoom and pan, centred on the group. */
@@ -176,9 +186,9 @@ export class GraphView {
     select(this.canvas).call(this.zoomer.transform, t);
   }
 
-  setLayout(layout: Layout) {
-    if (layout === this.layout) return;
-    this.layout = layout;
+  setTaste(on: boolean) {
+    if (on === this.useTaste) return;
+    this.useTaste = on;
     this.relayout();
   }
 
@@ -187,48 +197,20 @@ export class GraphView {
     this.draw();
   }
 
-  private maxDist() {
-    return Math.max(1, ...this.nodes.map((n) => (Number.isFinite(n.dist) ? n.dist : 0)));
-  }
-
   private relayout() {
     if (!this.w) return;
     const cx = this.w / 2, cy = this.h / 2;
     const span = Math.min(this.w, this.h);
     this.sim.nodes(this.nodes).force('collide', forceCollide<GNode>(18));
 
-    if (this.layout === 'taste') {
-      // Springs: pull ∝ overlap; the most similar pair sits closest.
-      this.sim
-        .force('radial', null)
-        .force('charge', forceManyBody<GNode>().strength(-260).distanceMax(span))
-        .force('x', forceX<GNode>(cx).strength(0.03))
-        .force('y', forceY<GNode>(cy).strength(0.05))
-        .force(
-          'link',
-          forceLink<GNode, GLink>(this.links)
-            .id((n) => n.id)
-            .strength((l) => (l.kind === 'invite' ? 0.01 : 0.02 + 0.6 * l.weight))
-            .distance((l) => (l.kind === 'invite' ? span * 0.4 : span * (0.1 + 0.45 * (1 - l.weight)))),
-        );
-    } else {
-      const maxD = this.maxDist();
-      this.ringStep = (span / 2 - 28) / (maxD + 1);
-      const ringOf = (n: GNode) => (Number.isFinite(n.dist) ? n.dist : maxD + 1) * this.ringStep;
-      this.sim
-        .force('x', null)
-        .force('y', null)
-        .force('charge', forceManyBody<GNode>().strength(-60))
-        .force('radial', forceRadial<GNode>(ringOf, cx, cy).strength(1))
-        .force(
-          'link',
-          forceLink<GNode, GLink>(this.links)
-            .id((n) => n.id)
-            // Weak links: the radial force must win, or the rings stop meaning anything.
-            .strength((l) => (l.kind === 'invite' ? 0.04 : 0.004 * l.weight))
-            .distance(this.ringStep * 0.9),
-        );
-    }
+    const pull = (l: GLink) => (l.kind === 'taste' ? (this.useTaste ? 0.02 + 0.6 * l.weight : 0) : 0.5 * SOCIAL_WEIGHT[l.kind]);
+    const length = (l: GLink) =>
+      l.kind === 'invite' ? span * 0.14 : l.kind === 'connection' ? span * 0.2 : span * (0.1 + 0.45 * (1 - l.weight));
+    this.sim
+      .force('charge', forceManyBody<GNode>().strength(-260).distanceMax(span))
+      .force('x', forceX<GNode>(cx).strength(0.03))
+      .force('y', forceY<GNode>(cy).strength(0.05))
+      .force('link', forceLink<GNode, GLink>(this.links).id((n) => n.id).strength(pull).distance(length));
     this.sim.alpha(0.9).restart();
   }
 
@@ -257,17 +239,6 @@ export class GraphView {
     ctx.translate(this.transform.x, this.transform.y);
     ctx.scale(k, k);
 
-    if (this.layout === 'rings') {
-      const maxD = this.maxDist();
-      for (let r = 1; r <= maxD; r++) {
-        ctx.beginPath();
-        ctx.arc(w / 2, h / 2, r * this.ringStep, 0, Math.PI * 2);
-        ctx.strokeStyle = r <= this.radius ? COL.ringOn : COL.ring;
-        ctx.lineWidth = (r <= this.radius ? 1.5 : 1) / k;
-        ctx.stroke();
-      }
-    }
-
     // Style matches: thin solid lines in the taste colour, under everything else.
     const pair = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
     ctx.lineCap = 'round';
@@ -285,15 +256,15 @@ export class GraphView {
     }
     ctx.globalAlpha = 1;
 
-    // Invites: solid lines.
+    // Invites and connections: solid lines in the invite colour, invites heavier.
     for (const l of this.links) {
-      if (l.kind !== 'invite') continue;
+      if (l.kind === 'taste') continue;
       const s = l.source as GNode, t = l.target as GNode;
       if (s.x == null || t.x == null) continue;
       const on = this.inCircle(s) && this.inCircle(t);
       ctx.globalAlpha = on ? 0.8 : 0.2;
       ctx.strokeStyle = COL.invite;
-      ctx.lineWidth = 1.5 / k;
+      ctx.lineWidth = (l.kind === 'invite' ? 2.5 : 1.25) / k;
       ctx.beginPath();
       ctx.moveTo(s.x, s.y!);
       ctx.lineTo(t.x, t.y!);
@@ -340,7 +311,7 @@ export class GraphView {
         ctx.fillRect(x, y, size, size);
       }
       ctx.restore();
-      if (isCenter || n === this.hover || n === this.drag?.node) {
+      if (isCenter || this.marked.has(n.id) || n === this.hover || n === this.drag?.node) {
         ctx.strokeStyle = COL.label;
         ctx.lineWidth = 1.5 / k;
         ctx.beginPath();

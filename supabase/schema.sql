@@ -1,6 +1,6 @@
 -- Reference snapshot of production's public schema. READ-ONLY: never apply this file.
 -- Source of truth is supabase/migrations/. Refresh with scripts/schema/refresh.sh
--- after each migration push. Generated 2026-12-04T04:46Z.
+-- after each migration push. Generated 2026-12-04T14:10Z.
 
 
 
@@ -306,6 +306,43 @@ end $$;
 
 
 ALTER FUNCTION "public"."replace_list_kind"("p_user" "uuid", "p_year" smallint, "p_kind" "text", "p_ids" bigint[]) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."set_connection"("p_other" "uuid", "p_on" boolean) RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_uid uuid := auth.uid();
+  v_a uuid;
+  v_b uuid;
+begin
+  if v_uid is null or not exists (select 1 from public.profiles where id = v_uid) then
+    raise exception 'not signed in' using errcode = '28000';
+  end if;
+  if p_other is null or p_other = v_uid then
+    raise exception 'cannot connect to yourself' using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.profiles where id = p_other) then
+    raise exception 'no such member' using errcode = 'P0002';
+  end if;
+  if exists (
+    select 1 from public.profiles
+    where (id = v_uid and referred_by = p_other) or (id = p_other and referred_by = v_uid)
+  ) then
+    raise exception 'invites are already connected' using errcode = '22023';
+  end if;
+  v_a := least(v_uid, p_other);
+  v_b := greatest(v_uid, p_other);
+  if p_on then
+    insert into public.connections (a, b, added_by) values (v_a, v_b, v_uid) on conflict (a, b) do nothing;
+  else
+    delete from public.connections where a = v_a and b = v_b;
+  end if;
+end $$;
+
+
+ALTER FUNCTION "public"."set_connection"("p_other" "uuid", "p_on" boolean) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."set_profile_links"("p_links" "jsonb") RETURNS "public"."profiles"
@@ -738,6 +775,18 @@ ALTER TABLE "public"."client_errors" ALTER COLUMN "id" ADD GENERATED ALWAYS AS I
 
 
 
+CREATE TABLE IF NOT EXISTS "public"."connections" (
+    "a" "uuid" NOT NULL,
+    "b" "uuid" NOT NULL,
+    "added_by" "uuid",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "connections_ordered" CHECK (("a" < "b"))
+);
+
+
+ALTER TABLE "public"."connections" OWNER TO "postgres";
+
+
 CREATE SEQUENCE IF NOT EXISTS "public"."custom_album_id_seq"
     START WITH -1
     INCREMENT BY -1
@@ -925,6 +974,11 @@ ALTER TABLE ONLY "public"."client_errors"
 
 
 
+ALTER TABLE ONLY "public"."connections"
+    ADD CONSTRAINT "connections_pkey" PRIMARY KEY ("a", "b");
+
+
+
 ALTER TABLE ONLY "public"."feedback"
     ADD CONSTRAINT "feedback_pkey" PRIMARY KEY ("id");
 
@@ -990,6 +1044,10 @@ CREATE UNIQUE INDEX "artists_match_key_idx" ON "public"."artists" USING "btree" 
 
 
 
+CREATE INDEX "connections_b_idx" ON "public"."connections" USING "btree" ("b");
+
+
+
 CREATE INDEX "invite_emails_at_idx" ON "public"."invite_emails" USING "btree" ("at" DESC);
 
 
@@ -1042,6 +1100,21 @@ ALTER TABLE ONLY "public"."artist_signals"
 
 ALTER TABLE ONLY "public"."artists"
     ADD CONSTRAINT "artists_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."connections"
+    ADD CONSTRAINT "connections_a_fkey" FOREIGN KEY ("a") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."connections"
+    ADD CONSTRAINT "connections_added_by_fkey" FOREIGN KEY ("added_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."connections"
+    ADD CONSTRAINT "connections_b_fkey" FOREIGN KEY ("b") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
 
 
 
@@ -1134,6 +1207,13 @@ ALTER TABLE "public"."artists" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."client_errors" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."connections" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "connections are public" ON "public"."connections" FOR SELECT TO "authenticated", "anon" USING (true);
+
 
 
 ALTER TABLE "public"."feedback" ENABLE ROW LEVEL SECURITY;
@@ -1250,6 +1330,11 @@ GRANT ALL ON FUNCTION "public"."replace_list_kind"("p_user" "uuid", "p_year" sma
 
 
 
+REVOKE ALL ON FUNCTION "public"."set_connection"("p_other" "uuid", "p_on" boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."set_connection"("p_other" "uuid", "p_on" boolean) TO "authenticated";
+
+
+
 REVOKE ALL ON FUNCTION "public"."set_profile_links"("p_links" "jsonb") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."set_profile_links"("p_links" "jsonb") TO "authenticated";
 
@@ -1360,6 +1445,25 @@ GRANT SELECT ON TABLE "public"."artists" TO "authenticated";
 
 
 GRANT REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."client_errors" TO "service_role";
+
+
+
+GRANT REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."connections" TO "service_role";
+
+
+
+GRANT SELECT("a") ON TABLE "public"."connections" TO "anon";
+GRANT SELECT("a") ON TABLE "public"."connections" TO "authenticated";
+
+
+
+GRANT SELECT("b") ON TABLE "public"."connections" TO "anon";
+GRANT SELECT("b") ON TABLE "public"."connections" TO "authenticated";
+
+
+
+GRANT SELECT("created_at") ON TABLE "public"."connections" TO "anon";
+GRANT SELECT("created_at") ON TABLE "public"."connections" TO "authenticated";
 
 
 

@@ -9,7 +9,8 @@
   import { onMount, untrack } from 'svelte';
   import Cover from '../lib/Cover.svelte';
   import { coverSeed } from '../lib/customCover';
-  import { GraphView, type GLink, type GNode, type Layout } from '../lib/graph';
+  import { GraphView, type GLink, type GNode } from '../lib/graph';
+  import { socialEdges } from '../lib/social';
   import { affinities, distances, rankAlbums } from '../lib/ranking';
   import { navigate } from '../lib/router.svelte';
   import { session } from '../lib/session.svelte';
@@ -26,12 +27,14 @@
   let hovered = $state<string | null>(null);
   let shown = $state(10);
 
-  // URL state: /graph?center=sam&n=2&via=invites (read once; the page owns it after that)
+  // URL state: /graph?center=sam&n=2&via=people&taste=off (read once; the page owns it after that)
   const p0 = untrack(() => params);
   let centerHandle = $state(p0.get('center')?.toLowerCase() ?? '');
   let n = $state(p0.get('n') === 'all' ? Infinity : Math.max(1, Number(p0.get('n')) || 1));
-  let via = $state<'invites' | 'taste'>(p0.get('via') === 'taste' ? 'taste' : 'invites');
-  let layout = $state<Layout>(p0.get('layout') === 'rings' ? 'rings' : 'taste');
+  // A step is an invite or a connection, or (via=taste) also a pair with shared taste.
+  let via = $state<'people' | 'taste'>(p0.get('via') === 'taste' ? 'taste' : 'people');
+  // Taste pulls people together on top of who knows whom; off leaves only the social ties.
+  let useTaste = $state(p0.get('taste') !== 'off');
 
   loadWorld().then((w) => (world = w), () => (failed = true));
 
@@ -74,8 +77,8 @@
 
   const edges = $derived.by(() => {
     if (!world) return [] as [string, string][];
-    const inv = world.members.filter((m) => m.referred_by).map((m) => [m.id, m.referred_by!] as [string, string]);
-    return via === 'taste' ? [...inv, ...taste.map((p) => [p.a, p.b] as [string, string])] : inv;
+    const ties = socialEdges(world).map((e) => [e.a, e.b] as [string, string]);
+    return via === 'taste' ? [...ties, ...taste.map((p) => [p.a, p.b] as [string, string])] : ties;
   });
   const dist = $derived(center ? distances(center.id, edges) : new Map<string, number>());
   const maxHop = $derived(Math.max(1, ...dist.values()));
@@ -117,7 +120,8 @@
   // Keep the URL in sync without adding history entries for every click.
   $effect(() => {
     if (!center) return;
-    const q = new URLSearchParams({ center: center.handle, n: everyone ? 'all' : String(radius), via, layout });
+    const q = new URLSearchParams({ center: center.handle, n: everyone ? 'all' : String(radius), via });
+    if (!useTaste) q.set('taste', 'off');
     if (!useRelated) q.set('related', 'off');
     const next = `/graph?${q}`;
     if (location.pathname + location.search !== next) history.replaceState(null, '', next);
@@ -159,12 +163,11 @@
     void theme.ground;
     const nodes: GNode[] = world.members.map((m) => ({ id: m.id, handle: m.handle, tile: tileFor(m.handle), dist: dist.get(m.id) ?? Infinity }));
     const links: GLink[] = [
-      ...world.members.filter((m) => m.referred_by).map((m) => ({ source: m.id, target: m.referred_by!, kind: 'invite' as const, weight: 1, shared: 0 })),
+      ...socialEdges(world).map((e) => ({ source: e.a, target: e.b, kind: e.kind, weight: 1, shared: 0 })),
       // The layout wants 1 = the closest pair in the group (closeness itself is absolute, 0..1).
       ...pulls.map((p) => ({ source: p.a, target: p.b, kind: 'taste' as const, weight: p.weight / maxPull, shared: p.shared })),
     ];
-    view.showTaste = via === 'taste';
-    view.layout = layout;
+    view.useTaste = useTaste;
     void theme.id; // repaint nodes and links when the palette or ground changes
     void theme.ground;
     view.setData(nodes, links, center.id);
@@ -178,6 +181,10 @@
     view?.setRadius(radius);
   });
 
+  $effect(() => {
+    view?.setTaste(useTaste);
+  });
+
   $effect(() => setBackdrop({ ink: role('graph') }));
 
 </script>
@@ -186,7 +193,7 @@
   <header class="head">
     <h1>Who's connected</h1>
     <p class="sub">
-      {#if layout === 'taste'}{useRelated ? 'People with more in common pull closer together: shared picks, and related artists (listened to together, or sharing styles, labels and collaborators).' : 'People with more picks in common pull closer together.'} Drag anyone to shake things up.{:else}Rings are steps away from the person in the middle.{/if}
+      People who know each other pull together, and invites pull hardest.{#if useTaste}{' '}{useRelated && hasRelated ? 'So does taste: shared picks, and related artists (listened to together, or sharing styles, labels and collaborators).' : 'So do shared picks.'}{/if} Drag anyone to shake things up.
       Tap someone to put them in the middle; tap again to open their list.
     </p>
   </header>
@@ -197,10 +204,6 @@
 
   <div class="layout">
     <div class="stage">
-      <div class="view-tabs" role="tablist" aria-label="Arrange people">
-        <button type="button" role="tab" aria-selected={layout === 'taste'} onclick={() => (layout = 'taste')}>By taste</button>
-        <button type="button" role="tab" aria-selected={layout === 'rings'} onclick={() => (layout = 'rings')}>By invite</button>
-      </div>
       <div class="canvas-wrap" bind:this={stage}>
         <!-- Pointer-only view; the circle control and the list below carry the same information. -->
         <canvas bind:this={canvas} aria-hidden="true"></canvas>
@@ -209,17 +212,22 @@
       </div>
       <div class="key" aria-hidden="true">
         <span><i class="swatch invite"></i>Invited</span>
+        <span><i class="swatch connected"></i>Connected</span>
         <span><i class="swatch style"></i>Style match (closest 10% of pairs)</span>
         <span><i class="swatch near"></i>Nearest 3 to {center ? `@${center.handle}` : 'the centre'}</span>
       </div>
-      {#if layout === 'taste' && hasRelated}
-        <div class="stage-foot">
+      <div class="stage-foot">
+        <label class="related">
+          <input type="checkbox" bind:checked={useTaste} />
+          <span>Pull by taste too</span>
+        </label>
+        {#if useTaste && hasRelated}
           <label class="related">
             <input type="checkbox" bind:checked={useRelated} />
             <span>Count related artists, from <a href="https://listenbrainz.org">ListenBrainz</a> and <a href="https://www.discogs.com">Discogs</a></span>
           </label>
-        </div>
-      {/if}
+        {/if}
+      </div>
     </div>
 
     <aside class="sheet" aria-labelledby="circle-h">
@@ -257,8 +265,8 @@
             <label class="who">
               <span class="visually-hidden">What counts as a step</span>
               <select bind:value={via}>
-                <option value="invites">invites</option>
-                <option value="taste">invites and shared taste</option>
+                <option value="people">invites and connections</option>
+                <option value="taste">those and shared taste</option>
               </select>
             </label>
           </h2>
@@ -393,20 +401,13 @@
     border-radius: var(--radius-sheet); overflow: hidden;
   }
   .canvas-wrap { position: relative; min-height: 0; overflow: hidden; }
-  .view-tabs { display: flex; gap: var(--s-1); padding: 0 var(--s-2); border-bottom: 1px solid var(--paper-100); }
-  .view-tabs button {
-    background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
-    min-height: 44px; padding: 0 var(--s-3); cursor: pointer;
-    font: 500 var(--step-14) var(--font-text); color: var(--paper-500);
-  }
-  .view-tabs button:hover { color: var(--paper-ink); }
-  .view-tabs button[aria-selected='true'] { color: var(--paper-ink); border-bottom-color: var(--saddle); }
-  .stage-foot { padding: var(--s-2) var(--s-4); border-top: 1px solid var(--paper-100); }
-  .stage { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+  .stage-foot { display: flex; flex-wrap: wrap; gap: 0 var(--s-6); padding: var(--s-2) var(--s-4); border-top: 1px solid var(--paper-100); }
+  .stage { grid-template-rows: minmax(0, 1fr) auto auto; }
   .key { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); padding: var(--s-2) var(--s-4); border-top: 1px solid var(--paper-100); font-size: var(--step-14); color: var(--paper-500); }
   .key span { display: inline-flex; align-items: center; gap: var(--s-2); }
   .swatch { display: inline-block; width: 22px; height: 0; border-top: 2px solid var(--edge-invite); }
-  .swatch.invite { filter: brightness(0.75); }
+  .swatch.invite { border-top-width: 3px; filter: brightness(0.75); }
+  .swatch.connected { border-top-width: 1.5px; filter: brightness(0.75); }
   .swatch.style { border-top: 2px solid var(--edge-taste); filter: brightness(0.75); }
   .swatch.near { border-top: 4px dotted var(--edge-taste); filter: brightness(0.75); }
   canvas { display: block; touch-action: none; cursor: grab; }

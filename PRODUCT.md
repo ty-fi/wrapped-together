@@ -6,7 +6,7 @@ An invite-only, year-end list swap for a group of friends and friends of friends
 
 - wraps every list into one shared chart, "Our 2026, wrapped"
 - gives each person a page, a poster sized for Instagram (feed and story) with a QR code for their invite link, and link previews that show their poster
-- maps the group: who invited whom, and who sits close in taste, including through related artists from the WXYC semantic index
+- maps the group: who invited whom, who knows whom (connections anyone can add from the People tab), and who sits close in taste, including through related artists from the artist map
 - re-runs the chart for any corner of the group ("top artists within 2 steps of @sam")
 
 The name nods to the year-end "wrapped" season. The design deliberately borrows none of Spotify's branding.
@@ -37,7 +37,7 @@ A friend group and their friends: dozens to a few hundred people. Music people w
 |---|---|---|
 | Home (`/`) | Persuade | First impression: "Wrapped, Together", everyone's #1, then the chart so far (Artists / Songs / Albums tabs, order only). |
 | Invite landing (`/i/:code`) | Persuade | The visitor decides whether to join. |
-| List editor (`/me`) | Operate | Search, pick, rank, publish, links. Precision over expression. |
+| List editor (`/me`) | Operate | Search, pick, rank, publish, links; the People tab for connections. Precision over expression. |
 | Person page (`/u/:handle`) | Experience | The list itself is the show. |
 | Poster | Experience | An image object that has to hold up on its own. |
 | Chart (`/chart`) | Read | People look things up and compare. |
