@@ -38,7 +38,7 @@ Updated 2026-12-03. The site is live at https://wrapped-together.pages.dev and r
 
 ## Not done yet
 
-- **Artist map:** replace WXYC with ListenBrainz + Discogs; design and phased plan in [ARTIST_MAP.md](ARTIST_MAP.md). Phases 0–2 done (100% coverage, 90% of pairs connected, won the blind test); next: Phase 3, production data.
+- **Artist map:** replace WXYC with ListenBrainz + Discogs; design and phased plan in [ARTIST_MAP.md](ARTIST_MAP.md). Phases 0–2 done (100% coverage, 90% of pairs connected, won the blind test). Phases 3–4 built and tested locally; production rollout pending (migration, the GitHub secret, first runs).
 
 - **Invite page #1:** `invite_preview` still shows the inviter's #1 album; making it artists-first needs a migration.
 

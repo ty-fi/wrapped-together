@@ -40,23 +40,17 @@ describe('distances', () => {
   });
 });
 
-import { artistAffinities, artistKernel, type WxycArtist } from './ranking';
+import { artistAffinities, artistKernel, pairKey, type ArtistSimilarity } from './ranking';
 
-describe('artist similarity (WXYC)', () => {
-  const wx = new Map<string, WxycArtist>([
-    ['big thief', { wxyc_id: 1, community: 2, neighbors: [{ id: 2, w: 0.66 }] }],
-    ['soccer mommy', { wxyc_id: 2, community: 2, neighbors: [] }],
-    ['waxahatchee', { wxyc_id: 3, community: 2, neighbors: [] }],
-    ['autechre', { wxyc_id: 4, community: 9, neighbors: [] }],
-  ]);
-  it('scores the same artist 1, linked artists by edge weight, same community a little', () => {
-    expect(artistKernel('big thief', 'big thief', wx)).toBe(1);
-    expect(artistKernel('soccer mommy', 'big thief', wx)).toBeCloseTo(0.528, 3); // 0.66 × 0.8, either direction
-    expect(artistKernel('soccer mommy', 'waxahatchee', wx)).toBe(0.1);
-    expect(artistKernel('big thief', 'autechre', wx)).toBe(0);
-    expect(artistKernel('big thief', 'unknown band', wx)).toBe(0);
+describe('artist similarity (artist map)', () => {
+  const sim: ArtistSimilarity = new Map([[pairKey('big thief', 'soccer mommy'), { score: 0.6, why: { label: 'Saddle Creek' }, hops: 1 }]]);
+  it('scores the same artist 1, related artists by their map score in either order, others 0', () => {
+    expect(artistKernel('big thief', 'big thief', sim)).toBe(1);
+    expect(artistKernel('soccer mommy', 'big thief', sim)).toBe(0.6);
+    expect(artistKernel('big thief', 'soccer mommy', sim)).toBe(0.6);
+    expect(artistKernel('big thief', 'autechre', sim)).toBe(0);
   });
-  it('finds people close without a shared album, and is 1 for identical lists', () => {
+  it('finds people close without a shared pick, and is 1 for identical lists', () => {
     const artist = new Map([[1, 'big thief'], [2, 'soccer mommy'], [3, 'autechre']]);
     const items = [
       { user_id: 'u', rank: 1, album_id: 1 },
@@ -64,10 +58,10 @@ describe('artist similarity (WXYC)', () => {
       { user_id: 'w', rank: 1, album_id: 3 },
       { user_id: 'x', rank: 1, album_id: 1 },
     ];
-    const pairs = artistAffinities(items, (id) => artist.get(id), wx);
+    const pairs = artistAffinities(items, (id) => artist.get(id), sim);
     const score = (a: string, b: string) => pairs.find((p) => p.a === a && p.b === b)?.score ?? 0;
     expect(score('u', 'x')).toBe(1);
-    expect(score('u', 'v')).toBeCloseTo(0.528, 3);
+    expect(score('u', 'v')).toBeCloseTo(0.6, 3);
     expect(score('u', 'w')).toBe(0); // unrelated: dropped below minScore
   });
 });

@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(62);
+select plan(70);
 
 -- Start from empty tables (the local seed is present); all of this rolls back.
 truncate public.invite_emails, public.list_save_log, public.list_items, public.lists, public.invites, public.albums, public.app_settings, public.profiles cascade;
@@ -196,6 +196,15 @@ select ok(has_table_privilege('authenticated', 'public.invites', 'select'), 'mem
 select ok(not has_table_privilege('anon', 'public.invites', 'select'), 'anon cannot select invites');
 select ok(has_table_privilege('service_role', 'public.invites', 'select'), 'service role can read invites (send-invite)');
 select ok(has_table_privilege('service_role', 'public.profiles', 'select'), 'service role can read profiles (send-invite)');
+-- Artist map: the site reads pair scores and the run log; only the pipeline (service role) writes.
+select ok(has_table_privilege('anon', 'public.artist_similarity', 'select'), 'anon can read artist similarity');
+select ok(has_table_privilege('anon', 'public.artist_map_runs', 'select'), 'anon can read artist map runs');
+select ok(not has_table_privilege('anon', 'public.artist_signals', 'select'), 'anon cannot read artist signals');
+select ok(not has_table_privilege('authenticated', 'public.artist_ids', 'select'), 'members cannot read artist ids');
+select ok(not has_table_privilege('authenticated', 'public.artist_similarity', 'insert'), 'members cannot write artist similarity');
+select ok(has_table_privilege('service_role', 'public.artist_similarity', 'insert'), 'pipeline can write artist similarity');
+select ok(has_table_privilege('service_role', 'public.artist_signals', 'update'), 'pipeline can update artist signals');
+select ok(has_table_privilege('service_role', 'public.artist_ids', 'delete'), 'pipeline can prune artist ids');
 
 select * from finish();
 rollback;

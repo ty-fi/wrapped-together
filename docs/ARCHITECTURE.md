@@ -90,7 +90,8 @@ Migrations in `supabase/migrations/`, in order:
 | `invites` | One 8-character Crockford-base32 code per member; readable only by its owner |
 | `albums`, `tracks`, `artists` | One row per album, song or artist, whatever the source (below). Tracks and artists use their own negative-id sequences |
 | `lists`, `list_items` | Up to three lists per member per year, keyed by `kind` (`albums`, `songs`, `artists`). Each item fills exactly one of `album_id`, `track_id`, `artist_id`; ranks 1–10, entries distinct, 5–10 items. Any one list makes a member "in" |
-| `artist_wxyc` | Per artist name: WXYC id, name, community, top-50 neighbours, `match_score` |
+| `artist_wxyc` | Retiring: WXYC matches, still written by `save-list`, no longer read |
+| `artist_ids`, `artist_signals`, `artist_similarity`, `artist_map_runs` | The artist map (§7.2): which artist each listed name is, its signals, pair scores (public read), and a run log (public read). Written only by the pipeline (service role) |
 | `client_errors`, `feedback` | Beta tools; no read access except SQL by the owner |
 | `app_settings` | Private settings (`root_email`) |
 | `list_save_log` | Rate limit: 30 saves per member per hour |
@@ -205,15 +206,27 @@ Artist results show one album each (title, year and cover, from one batched Appl
 
 `affinities()` in `lib/ranking.ts`: per pair, `Σ(11 − ra)(11 − rb)/100` over shared entries. Albums, songs and artists are pooled with combined ids (`encodeEntry`: id × 3 + kind) so they never collide. The person page's "Closest taste" uses pairs with ≥ 1 shared album. In the graph, steps can count pairs with ≥ 2.
 
-### 7.2 Related artists (WXYC semantic index)
+### 7.2 Related artists (the artist map)
 
-[WXYC/semantic-index](https://github.com/WXYC/semantic-index) mines 22 years of WXYC 89.3 FM DJ transitions into an artist graph (explore.wxyc.org; PolyForm Noncommercial, which covers this personal project).
+Design, measurements and decisions: [ARTIST_MAP.md](ARTIST_MAP.md). Pipeline: `scripts/artist-map/`, run by `.github/workflows/artist-map.yml`.
 
-- **Matching** (`_shared/wxyc.ts`) is fuzzy but conservative. It tries the name as typed, without accents, without "feat.", with abbreviations (Mount → Mt., which is how WXYC files Mt. Eerie), and a collaboration's first-billed artist. Candidates are scored by normalised edit distance, including an order-insensitive comparison, and accepted at ≥ 0.88. Ties go to the more-played artist. `match_score` records 1 for exact and less for fuzzy.
-- **Cache:** matched artists refresh after 30 days, unmatched ones after 1 day. `scripts/wxyc/backfill.ts` re-matches every listed artist.
-- **Kernel:** 1 for the same artist; 0.8 × edge weight if linked; 0.1 if in the same WXYC community; otherwise 0.
-- **People:** a rank-weighted, cosine-normalised sum over their artists (`artistAffinities`).
-- **Graph:** springs are 50% shared entries (all kinds, normalised) and 50% related artists. The WXYC checkbox (`wxyc=off`) uses shared entries only.
+- **Which artist:**
+  - a member's MusicBrainz pick (`picked`);
+  - their Apple artist pick, linked to MusicBrainz (`id-link`);
+  - an album or song from our lists that MusicBrainz attributes to them (`catalogue`);
+  - a clear name match, or 10× the ListenBrainz listeners of the next candidate (`heuristic`);
+  - otherwise nothing.
+
+  Discogs IDs come from MusicBrainz's links, or by album title in the Discogs dumps. Stored in `artist_ids`.
+- **Signals** (`artist_signals`):
+  - ListenBrainz similar artists;
+  - Discogs style fingerprints (rare styles weigh more);
+  - labels (small labels weigh more; "Not On Label" ignored);
+  - credited people (busy people weigh less; technical and admin roles ignored).
+- **Score** per pair of listed artists: `min(1, 0.3·listening + 0.7·style + 0.2·labels + 0.2·credits)`. Kept when ≥ 0.1, top 50 per artist, with step count (`hops`) and a one-line explanation (`why`: a shared label, person, styles, or listeners) in `artist_similarity`.
+- **Schedule:** daily (new artists, ListenBrainz refresh after 30 days, rescore) and monthly (Discogs dumps, streamed, ~5 minutes for 19.7M releases). Each run is logged in `artist_map_runs`.
+- **People:** `artistAffinities` in `lib/ranking.ts` compares two people's artists through these scores (rank-weighted, cosine-normalised).
+- **Graph:** springs are 50% shared picks (normalised) and 50% related artists. The checkbox (`related=off`; old `wxyc=off` links still work) turns related artists off.
 
 ## 8. Graph and circle charts (`/graph`)
 

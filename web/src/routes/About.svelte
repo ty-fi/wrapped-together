@@ -29,7 +29,7 @@
   <section>
     <h2>Taste and the graph</h2>
     <p>Two people are close when their lists overlap (albums, songs or artists), and closer still when they ranked what they share high. On top of that, the graph can count <em>related</em> artists, so two lists can be close without sharing a single album.</p>
-    <p>Related artists come from the <a href="https://github.com/WXYC/semantic-index">WXYC semantic index</a>: 22 years of DJ sets on WXYC 89.3 FM, Chapel Hill's student-run freeform station, mined for which artists DJs keep playing back to back. When you save a list, your artists are looked up there. You can switch this off on the graph.</p>
+    <p>Related artists come from two open sources: <a href="https://listenbrainz.org">ListenBrainz</a>, which knows which artists people listen to in the same sessions, and <a href="https://www.discogs.com">Discogs</a>, whose catalogue records each release's styles, label and collaborators. Two artists count as related when listeners pair them, their styles match, or they share a label or a producer. It's refreshed daily, and you can switch it off on the graph.</p>
     <p>"Top albums within n steps" re-runs the chart for just the people near someone: by invite links, or by invites plus shared taste.</p>
   </section>
 

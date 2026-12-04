@@ -29,7 +29,7 @@ An invite-only site where friends name their top artists, songs and albums of th
 - **Backend:** Supabase: Postgres with row-level security, email magic-link auth sent through Resend, two Edge Functions (`save-list`, `send-invite`), and Storage for posters.
 - **Email:** Resend, from `noreply@wrapped.tyfi.computer` (sign-in through Supabase's SMTP; invites through Resend's API).
 - **Music data:** Apple Music (iTunes Search and Lookup), MusicBrainz with the Cover Art Archive, hand-added entries, and entries other members already added.
-- **Taste data:** shared entries, plus related artists from the [WXYC semantic index](https://github.com/WXYC/semantic-index).
+- **Taste data:** shared entries, plus related artists from an artist map built from [ListenBrainz](https://listenbrainz.org) and the [Discogs data dumps](https://data.discogs.com) (`scripts/artist-map/`, daily and monthly in GitHub Actions).
 - **Colors:** [NatParksPalettes](https://github.com/kevinsblake/NatParksPalettes).
 
 ## Develop

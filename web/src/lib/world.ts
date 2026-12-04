@@ -2,7 +2,7 @@
 // and the albums they reference. Cached for the session; call refreshWorld() after saves.
 import { supabase, LIST_YEAR } from './supabase';
 import type { Lch } from './colors';
-import type { Item, WxycArtist } from './ranking';
+import { pairKey, type ArtistSimilarity, type Item, type Why } from './ranking';
 import { LIST_KINDS, TAB_ORDER, type ListKind } from '../../../supabase/functions/_shared/itunes';
 
 export type Member = { id: string; handle: string; referred_by: string | null; created_at: string; links: Record<string, string> };
@@ -23,8 +23,8 @@ export type World = {
   items: Item[];
   albums: Map<number, Album>;
   listsByUser: Map<string, number[]>; // album ids in rank order
-  /** WXYC semantic-index data by artist key (lower-cased artist name). */
-  wxyc: Map<string, WxycArtist>;
+  /** Related-artist scores from the artist map (empty if it hasn't run yet). */
+  similar: ArtistSimilarity;
 };
 
 const PAGE = 1000;
@@ -52,7 +52,7 @@ let cached: Promise<World> | null = null;
 
 export function loadWorld(): Promise<World> {
   cached ??= (async () => {
-    const [members, rows, wxycRows] = await Promise.all([
+    const [members, rows, simRows] = await Promise.all([
       paged<Member>((f, t) => supabase.from('profiles').select('id, handle, referred_by, created_at, links').order('created_at').range(f, t)),
       paged<Row>((f, t) =>
         supabase
@@ -68,9 +68,9 @@ export function loadWorld(): Promise<World> {
           .order('rank')
           .range(f, t),
       ),
-      paged<WxycArtist & { artist_key: string }>((f, t) =>
-        supabase.from('artist_wxyc').select('artist_key, wxyc_id, community, neighbors').range(f, t),
-      ).catch(() => []), // similarity is a bonus; the page works without it
+      paged<{ a: string; b: string; score: number; why: Why | null; hops: number | null }>((f, t) =>
+        supabase.from('artist_similarity').select('a, b, score, why, hops').range(f, t),
+      ).catch(() => []), // related artists are a bonus; the page works without them
     ]);
     const byKind = Object.fromEntries(
       LIST_KINDS.map((k) => [k, { items: [], entries: new Map(), listsByUser: new Map() } as KindData]),
@@ -100,7 +100,7 @@ export function loadWorld(): Promise<World> {
       items,
       albums,
       listsByUser,
-      wxyc: new Map(wxycRows.map((r) => [r.artist_key, r])),
+      similar: new Map(simRows.map((r) => [pairKey(r.a, r.b), { score: r.score, why: r.why, hops: r.hops }])),
     };
   })();
   cached.catch(() => (cached = null));
@@ -136,7 +136,7 @@ export function entryOf(w: World, code: number): (Entry & { kind: ListKind }) | 
   return e ? { ...e, kind } : undefined;
 }
 
-/** The artist behind a combined id (an artist's own name for artist entries), as a WXYC artist key. */
+/** The artist behind a combined id (an artist's own name for artist entries), as an artist-map key. */
 export function artistKeyOf(w: World, code: number): string | undefined {
   const e = entryOf(w, code);
   if (!e) return undefined;

@@ -45,12 +45,12 @@
   const taste = $derived(world ? affinities(everything) : []); // ≥ 2 shared: counts as a step
   const overlap = $derived(world ? affinities(everything, 1) : []); // any overlap: pulls in the taste layout
   const maxScore = $derived(Math.max(0.01, ...overlap.map((p) => p.score)));
-  // WXYC: related artists count too (https://github.com/WXYC/semantic-index).
-  let useWxyc = $state(p0.get('wxyc') !== 'off');
+  // Related artists count too (the artist map: ListenBrainz + Discogs). `wxyc=off` still works in old links.
+  let useRelated = $state(p0.get('related') !== 'off' && p0.get('wxyc') !== 'off');
   const related = $derived(
-    world && useWxyc ? artistAffinities(everything, (code) => artistKeyOf(world!, code), world.wxyc) : [],
+    world && useRelated ? artistAffinities(everything, (code) => artistKeyOf(world!, code), world.similar) : [],
   );
-  const hasWxyc = $derived((world?.wxyc.size ?? 0) > 0);
+  const hasRelated = $derived((world?.similar.size ?? 0) > 0);
   /** One weight per pair in 0..1: shared albums, blended with related artists when that's on. */
   const pulls = $derived.by(() => {
     const m = new Map<string, { a: string; b: string; album: number; artist: number; shared: number }>();
@@ -61,7 +61,7 @@
       e.artist = p.score;
       m.set(k, e);
     }
-    const blend = useWxyc && related.length ? 0.5 : 0;
+    const blend = useRelated && related.length ? 0.5 : 0;
     return [...m.values()].map((e) => ({ ...e, weight: (1 - blend) * e.album + blend * e.artist }));
   });
   const edges = $derived.by(() => {
@@ -100,7 +100,7 @@
   $effect(() => {
     if (!center) return;
     const q = new URLSearchParams({ center: center.handle, n: everyone ? 'all' : String(radius), via, layout });
-    if (!useWxyc) q.set('wxyc', 'off');
+    if (!useRelated) q.set('related', 'off');
     const next = `/graph?${q}`;
     if (location.pathname + location.search !== next) history.replaceState(null, '', next);
   });
@@ -164,7 +164,7 @@
   <header class="head">
     <h1>Who's connected</h1>
     <p class="sub">
-      {#if layout === 'taste'}{useWxyc ? 'People with more in common pull closer together: shared albums, and artists that WXYC DJs play back to back.' : 'People with more albums in common pull closer together.'} Drag anyone to shake things up.{:else}Rings are steps away from the person in the middle.{/if}
+      {#if layout === 'taste'}{useRelated ? 'People with more in common pull closer together: shared picks, and related artists (listened to together, or sharing styles, labels and collaborators).' : 'People with more picks in common pull closer together.'} Drag anyone to shake things up.{:else}Rings are steps away from the person in the middle.{/if}
       Tap someone to put them in the middle; tap again to open their list.
     </p>
   </header>
@@ -185,11 +185,11 @@
         <button class="recenter" type="button" onclick={() => view?.recenter()}>Re-center</button>
         {#if hovered}<p class="hover" aria-hidden="true">@{hovered}</p>{/if}
       </div>
-      {#if layout === 'taste' && hasWxyc}
+      {#if layout === 'taste' && hasRelated}
         <div class="stage-foot">
-          <label class="wxyc">
-            <input type="checkbox" bind:checked={useWxyc} />
-            <span>Count related artists, from the <a href="https://github.com/WXYC/semantic-index">WXYC semantic index</a></span>
+          <label class="related">
+            <input type="checkbox" bind:checked={useRelated} />
+            <span>Count related artists, from <a href="https://listenbrainz.org">ListenBrainz</a> and <a href="https://www.discogs.com">Discogs</a></span>
           </label>
         </div>
       {/if}
@@ -309,9 +309,9 @@
   .view-tabs button[aria-selected='true'] { color: var(--paper-ink); border-bottom-color: var(--saddle); }
   .stage-foot { padding: var(--s-2) var(--s-4); border-top: 1px solid var(--paper-100); }
   canvas { display: block; touch-action: none; cursor: grab; }
-  .wxyc { display: flex; gap: var(--s-2); align-items: center; min-height: 36px; font-size: var(--step-14); color: var(--paper-500); cursor: pointer; }
-  .wxyc input { accent-color: var(--saddle); width: 18px; height: 18px; margin: 0; flex: none; }
-  .wxyc a { color: var(--paper-ink); }
+  .related { display: flex; gap: var(--s-2); align-items: center; min-height: 36px; font-size: var(--step-14); color: var(--paper-500); cursor: pointer; }
+  .related input { accent-color: var(--saddle); width: 18px; height: 18px; margin: 0; flex: none; }
+  .related a { color: var(--paper-ink); }
   .recenter {
     position: absolute; top: var(--s-3); right: var(--s-3); z-index: 1;
     min-height: 36px; padding: 0 var(--s-3); border-radius: 8px;

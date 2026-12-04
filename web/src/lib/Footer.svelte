@@ -27,7 +27,7 @@
     {/each}
   </div>
   <p>
-    related artists from the <a href="https://github.com/WXYC/semantic-index" target="_blank" rel="noopener">wxyc semantic index</a>.
+    related artists from <a href="https://listenbrainz.org" target="_blank" rel="noopener">listenbrainz</a> and <a href="https://www.discogs.com" target="_blank" rel="noopener">discogs</a> data.
   </p>
 
 </footer>
