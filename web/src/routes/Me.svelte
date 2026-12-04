@@ -15,6 +15,7 @@
   import type { PosterSection } from '../lib/poster';
   import LinksForm from '../lib/LinksForm.svelte';
   import Icon from '../lib/Icon.svelte';
+  import { openInvite } from '../lib/invite.svelte';
   import type { SearchAlbum } from '../lib/itunes';
 
   const LABEL: Record<ListKind, string> = { albums: 'Albums', songs: 'Songs', artists: 'Artists' };
@@ -53,6 +54,14 @@
       if (isDirty(kind)) persist(uid, kind);
     }
   });
+
+  /** Publish; the first time a list goes up, open the invite sheet (that's when people most want to share). */
+  async function publish() {
+    if (!uid) return;
+    const first = !list.savedIds.length;
+    await save(uid);
+    if (first && list.savedAt && !list.error) openInvite('published');
+  }
 
   function selectKind(kind: ListKind) {
     draft.kind = kind;
@@ -154,13 +163,13 @@
         {/if}
 
         <div class="savebar" aria-live="polite">
-          <button class="btn btn-primary" type="button" disabled={count < MIN_ALBUMS || !dirty || list.saving} onclick={() => uid && save(uid)}>
+          <button class="btn btn-primary" type="button" disabled={count < MIN_ALBUMS || !dirty || list.saving} onclick={publish}>
             {list.saving ? 'Publishing…' : count < MIN_ALBUMS ? `${count} of ${MIN_ALBUMS} needed` : dirty ? (list.savedIds.length ? `Update ${NOUN[draft.kind]}` : `Publish ${count} ${NOUN[draft.kind]}`) : 'Published'}
           </button>
           {#if list.error}
             <p class="error-text" role="alert">{list.error}</p>
           {:else if list.savedAt && !dirty}
-            <p class="help-text">Published. It's in the chart now.</p>
+            <p class="help-text">Published. It's in the chart now. <button class="linkish" type="button" onclick={() => openInvite('published')}>Invite friends</button></p>
           {:else if dirty && list.savedIds.length}
             <p class="help-text">Unsaved changes.</p>
           {/if}
@@ -247,4 +256,10 @@
     color: var(--sage-400); font-size: var(--step-14); text-decoration: underline; text-decoration-color: var(--loden-400); text-underline-offset: 0.2em;
   }
   .signout:hover { color: var(--sage-200); }
+  .linkish {
+    background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: var(--saddle);
+    text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 0.2em;
+    transition: text-decoration-color 150ms var(--ease-out);
+  }
+  .linkish:hover, .linkish:focus-visible { text-decoration-color: currentColor; }
 </style>

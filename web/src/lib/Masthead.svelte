@@ -1,6 +1,7 @@
 <script lang="ts">
   import { session } from './session.svelte';
   import { router } from './router.svelte';
+  import { openInvite } from './invite.svelte';
 
   const current = $derived(router.route.name);
 </script>
@@ -16,6 +17,7 @@
     <a href="/about" aria-current={current === 'about' ? 'page' : undefined}>How it works</a>
     {#if session.profile}
       <a href="/me" aria-current={current === 'me' ? 'page' : undefined}>Your list</a>
+      <button class="invite-btn" type="button" onclick={() => openInvite()}>Invite</button>
     {:else if session.ready}
       <a href="/me" aria-current={current === 'me' ? 'page' : undefined}>Sign in</a>
     {/if}
@@ -41,5 +43,13 @@
   nav { display: flex; flex-wrap: wrap; gap: 0 var(--s-4); font-size: var(--step-14); font-weight: 500; }
   nav a { text-decoration: none; color: var(--sage-400); padding: var(--s-2) 0; white-space: nowrap; }
   nav a:hover { color: var(--sage-200); }
+  nav { align-items: center; }
+  /* The one action in the masthead: a small saddle pill, so inviting is always a tap away. */
+  .invite-btn {
+    min-height: 32px; padding: 0 var(--s-3); border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--saddle); background: transparent; color: var(--saddle);
+    font: inherit; font-weight: 500;
+  }
+  .invite-btn:hover, .invite-btn:focus-visible { background: var(--saddle); color: var(--saddle-ink); }
   nav a[aria-current='page'] { color: var(--sage-200); text-decoration: underline; text-decoration-color: var(--saddle); text-underline-offset: 0.35em; }
 </style>

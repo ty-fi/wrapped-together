@@ -253,6 +253,11 @@ How it works, end to end: [RELATEDNESS.md](RELATEDNESS.md). Design, measurements
 - **Circle charts:** "Top artists (or songs, albums, styles) within n of @x, counting invites (or invites and shared taste)", with the kind chosen by the sentence's first dropdown. Breadth-first search over invites (or invites plus pairs with ≥ 2 shared entries); a Borda ranking over just those people; +/− against the overall chart. URL state: `center`, `n`, `via`, `layout`, `related`.
 - **Accessibility:** a text list of the people in the circle, grouped by step. The canvas is `aria-hidden`.
 
+## 8a. Inviting (`InviteSheet.svelte`, `invite.svelte.ts`)
+
+- **Where:** an Invite button in the masthead for signed-in members, and automatically after a member's first publish of any list (`publish()` in `Me.svelte`); later publishes offer an "Invite friends" link instead. `/me` keeps its own Invite friends section.
+- **What:** a native `<dialog>` with `InviteLink` (copy, share, `InviteEmail`) and `PosterBuilder`, fed from a fresh `loadWorld()` (the member's posted lists, artists first, and their top styles).
+
 ## 9. Poster (`lib/poster.ts`, `PosterBuilder.svelte`)
 
 - **Process:** canvas 2D, using the current ground, palette ink and fonts (waits for `document.fonts`). Covers come from mzstatic or the Cover Art Archive with CORS, so the canvas stays exportable.
