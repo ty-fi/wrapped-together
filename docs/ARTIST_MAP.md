@@ -46,7 +46,19 @@ They fail in different places, so together they should cover far more artists th
 - **Deezer is reference only.** Its terms (§III.4, last updated 27 Oct 2026) forbid extracting content into a separate database or keeping local copies, which a stored map would do.
 - **Last.fm** needs a paid licence for this use. **Spotify** closed related-artists to new apps.
 
-Discogs has not been measured yet; that's Phase 0 (§10).
+**Phase 0, Discogs coverage (2026-12-03), from the December 2026 artists and masters dumps** (the releases file not yet used):
+
+| The owner's 59 artists | Result |
+|---|---|
+| Discogs match confirmed by an album title on our lists | 33 (56%) |
+| Name-only match (mostly artist-only entries, no title to check) | 20 (34%) |
+| On Discogs but no masters (releases only) | 6 (10%) |
+| Missing from Discogs | 0 |
+| **Discogs with style data** | **52 (88%)**, vs ListenBrainz 45 (76%) |
+| **Either source usable** | **54 (92%)**, gate of 90% met |
+| Present in at least one source | 59 (100%) |
+
+Name-only matches can be wrong: the demo artist "Wednesday", with no album to check, matched a 1970s band of the same name. §6.1's safeguards (MusicBrainz→Discogs links, cross-checking against ListenBrainz neighbours, down-weighting unconfirmed matches) are required, not optional. The six "releases only" artists need the releases file for style data.
 
 ## 4. Sources
 
@@ -176,7 +188,7 @@ New tables. Each migration includes explicit grants, per AGENTS.md: the public r
 
 | Phase | What | Effort | Decision gate |
 |---|---|---|---|
-| 0. Discogs coverage | Match the 59 owner artists (plus the panel) to Discogs, confirmed by album titles | ~1 hour (faster with a personal token) | Discogs + ListenBrainz together cover ≥ 90% |
+| 0. Discogs coverage ✓ | Match the 59 owner artists (plus the panel) to Discogs, confirmed by album titles | Done 2026-12-03 | Passed: 92% together (§3) |
 | 1. Offline prototype | Build all four signals for the 87-artist panel, combine, compute distances | ~1 day | Beats WXYC on density and the genre check; weights fitted |
 | 2. Blind test | Three unlabelled lists (WXYC, ListenBrainz-only, combined) for 15 artists the owner knows | ~1 hour of the owner's time | Combined wins most picks |
 | 3. Production data | Migration (§7), jobs (§8), backfill | ~1 day | Tables filled; spot checks pass |
