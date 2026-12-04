@@ -19,6 +19,7 @@ An invite-only site where friends name their top artists, songs and albums of th
 | [DESIGN.md](DESIGN.md) | Visual system: ground and palettes, dither and pixel motifs, type, components |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Stack, data model, functions, every flow |
 | [docs/PLAN.md](docs/PLAN.md) | What's done, what's left, ideas |
+| [docs/ARTIST_MAP.md](docs/ARTIST_MAP.md) | Proposal: replace WXYC with an artist map from ListenBrainz and Discogs |
 | [AGENTS.md](AGENTS.md) | Operating notes and gotchas: deploy order, production config, testing |
 | [supabase/schema.sql](supabase/schema.sql) | Read-only snapshot of production's schema (tables, functions, policies, grants); refresh with `scripts/schema/refresh.sh` |
 

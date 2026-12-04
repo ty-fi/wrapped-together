@@ -1,0 +1,205 @@
+# Design: an artist map from ListenBrainz and Discogs
+
+Status: proposal, 2026-12-03. Replaces the WXYC semantic index as the source of "related artists".
+
+## 1. Summary
+
+Wrapped Together links people by taste: shared entries, plus artists that are related even when nobody listed the same one. Today "related" comes from the WXYC semantic index. We measured it and it doesn't hold up: it knows about half of the artists our members list, rarely links any two of them, and its neighbour lists include station catalogue entries rather than artists.
+
+This proposes an artist map built from two openly licensed sources:
+
+- **ListenBrainz** (MetaBrainz): which artists real listeners play in the same sessions. Dense, measures *listening*.
+- **Discogs** (monthly data dumps): styles, labels and credits for nearly every release. Broad coverage of small and physical releases, and it measures *scene and sound*.
+
+They fail in different places, so together they should cover far more artists than either alone. The output is one similarity score per pair of listed artists, plus a link distance ("how many steps apart") from a graph of real connections such as shared members, producers and labels.
+
+## 2. Goals and non-goals
+
+**Goals**
+
+1. **Coverage:** at least 90% of artists on members' lists have usable similarity data (today WXYC: 56%).
+2. **Signal, not noise:** links must beat chance on an independent check, and win a blind taste test against WXYC.
+3. **Density:** enough links among *listed* artists to move the graph. Today WXYC gives 0.3 links per artist among the owner's artists.
+4. **Clean licensing:** data we may store and build on; no noncommercial or no-database clauses.
+5. **Explainable:** "you're close because both of you list artists on Dead Oceans", not just a number.
+6. **Cheap to run:** free tiers only; heavy work offline, the site reads small precomputed tables.
+
+**Non-goals**
+
+- A general-purpose music recommender. We only need relationships among artists people actually list.
+- Real-time freshness. Monthly is fine for Discogs; weekly for ListenBrainz.
+- Song-level or album-level similarity. Artists only; songs and albums map to their artists.
+
+## 3. What we measured (2026-12-03)
+
+87 artists: 59 from the owner's lists, the local test data, and 30 demo artists in three genre groups (indie, pop, rap). Ranges are 95% bootstrap intervals over artists. Scripts and raw responses were kept outside the repo (session scratch); the method is reproducible from this description.
+
+| Measure | WXYC | ListenBrainz | Deezer (reference only) |
+|---|---|---|---|
+| Knows the owner's artists | 56% (44–68) | 76% (64–88) | 92% |
+| Has 10+ neighbours | 38% (29–49) | 79% (71–89) | 93% (capped at 20) |
+| Links among the owner's artists, per artist | 0.3 (0.1–0.5) | 3.7 (2.5–5.0) | 0.8 |
+| Same-genre-group share of links (chance 31%) | 65% of 17 links (33–100) | 48% of 132 links (38–61) | 67% of 21 links |
+
+- **ListenBrainz and Deezer agree with each other** (1.8 of top-10 neighbours shared) four times as often as either agrees with WXYC (0.4). Independent sources agreeing points to WXYC as the noisy one.
+- **ListenBrainz drifts toward popular artists** (Kendrick Lamar → Rihanna, Drake, U2). §6.2 handles this.
+- **Deezer is reference only.** Its terms (§III.4, last updated 27 Oct 2026) forbid extracting content into a separate database or keeping local copies, which a stored map would do.
+- **Last.fm** needs a paid licence for this use. **Spotify** closed related-artists to new apps.
+
+Discogs has not been measured yet; that's Phase 0 (§10).
+
+## 4. Sources
+
+### 4.1 ListenBrainz similar artists
+
+- **What:** for an artist (by MusicBrainz ID), up to 100 artists ranked by how often listeners play them in the same listening session, with a raw score.
+- **Access:** `labs.api.listenbrainz.org/similar-artists/json?artist_mbids=…&algorithm=session_based_days_7500_session_300_contribution_5_threshold_10_limit_100_filter_True_skip_30`. No key.
+- **Licence:** MetaBrainz publishes ListenBrainz data openly (CC0). *To confirm* for this specific endpoint before production.
+- **Caveats:** it's a "labs" API. It may change without notice and has no published rate limit, so we cache aggressively and fetch slowly. It is keyed by MusicBrainz ID, so artists must be matched to MusicBrainz first (§6.1).
+
+### 4.2 Discogs data dumps
+
+- **What:** monthly XML dumps of artists, labels, masters and releases (the December 2026 set is published). Each release carries its genres, fine-grained styles (about 600), labels, year, country, and artist and extra-artist credits (members, producers, engineers, featured artists).
+- **Access:** download from `data.discogs.com`. The releases file is the large one (on the order of 10 GB compressed; *to confirm*).
+- **Licence:** CC0 "No Rights Reserved" (stated on data.discogs.com, checked 2026-12-03).
+- **Optional API:** a free personal token (60 requests/minute) helps incremental matching between monthly dumps. *Terms to confirm* before relying on it in production. The dumps alone are enough.
+
+### 4.3 MusicBrainz (identity only)
+
+Used to turn our artists into MusicBrainz IDs for ListenBrainz. The search already runs through our proxy; core MusicBrainz data is CC0.
+
+## 5. Approach in one picture
+
+```
+ members' lists ──► listed artists (a few hundred to a few thousand)
+                         │
+            ┌────────────┴─────────────┐
+            ▼                          ▼
+   match to MusicBrainz ID     match to Discogs artist ID
+   (name + album titles)       (name + album titles)
+            │                          │
+            ▼                          ▼
+   ListenBrainz neighbours     style fingerprint · labels · credits graph
+   (listening)                 (scene and sound)
+            └────────────┬─────────────┘
+                         ▼
+        pairwise similarity among listed artists  +  link distance
+                         │
+                         ▼
+     artist_similarity table ──► graph pull, closest taste, explanations
+```
+
+## 6. Design
+
+### 6.1 Matching our artists (entity resolution)
+
+Names alone are ambiguous: "Wednesday", "Geese" and "MIKE" each match several artists. We know more than the name, though: the albums and songs people picked.
+
+- **Candidates:** search by normalised name, reusing the current `norm()` (accents, "the", abbreviations, first-billed collaborator).
+- **Confirm by works:** prefer the candidate whose releases include a title from our lists (album title, or a song's album). For artists listed only as artists, fall back to name similarity ≥ 0.88 plus popularity tie-breaks, and mark the match as unconfirmed.
+- **Store the match** with its method and confidence, so a wrong one can be corrected by hand.
+- **MusicBrainz → Discogs bridge:** many MusicBrainz artists already carry a Discogs URL relationship. Use it when present; it's the most reliable match.
+
+### 6.2 Signals
+
+Each signal yields a score in 0..1 for a pair of artists (a, b).
+
+1. **Listening (ListenBrainz).**
+   - Normalise each neighbour list's raw scores to 0..1 by rank.
+   - **Reciprocity:** a link counts fully when it runs both ways (a lists b and b lists a), and half when one-way. This curbs drift toward big names.
+   - **Popularity damping:** divide by a factor that grows with how many listed artists name b as a neighbour, so a few universal artists don't connect everyone.
+2. **Style fingerprint (Discogs).**
+   - Per artist: counts of styles and genres across their releases (masters deduplicated, so 12 pressings of one album count once).
+   - Weight rare styles up (TF-IDF over all Discogs artists).
+   - Score: cosine similarity of the two fingerprints.
+3. **Shared labels (Discogs).**
+   - Score: overlap of label sets, each label weighted by rarity, so a small label counts for much more than a major. Imprints and distributors are filtered out where Discogs marks them.
+4. **Credits graph (Discogs).**
+   - Nodes are artists and people. Edges connect people to the artists they're credited on: members, producers, engineers, featured artists.
+   - **Busy-person damping:** a producer credited on 500 artists contributes little to any one link.
+   - Score: based on the shortest damped path between a and b (§6.3).
+
+### 6.3 Combining, and distance
+
+- **Similarity:** `s(a,b) = w1·listening + w2·style + w3·labels + w4·credits`. Starting weights 0.4 / 0.25 / 0.2 / 0.15 are a guess; the real ones are fitted in Phase 1 (§10) against the genre check and the blind test. When a source knows neither artist, its weight is spread over the others, so missing data isn't counted as "unrelated".
+- **Distance ("how many steps apart"):** build one weighted graph with an edge wherever any signal is strong (ListenBrainz neighbour, a shared person, a shared rare label). Edge cost is `−log(strength)`.
+  - **Weighted distance:** the cheapest path.
+  - **Hop count:** shown alongside, because people understand "3 steps".
+  - **Paths are kept,** so explanations can show the chain (Big Thief → Adrianne Lenker → producer → …).
+- **Why not hop count alone:** in music graphs nearly everything is 2–4 hops apart, and hubs shorten everything. Weighting and damping keep distance meaningful.
+- **Considered alternative:** personalised PageRank (random-walk closeness). It's more robust than shortest paths but harder to explain. Revisit if distances look flat.
+
+### 6.4 Scope and scale
+
+We only need pairs of *listed* artists. With N listed artists that's N(N−1)/2 pairs: 3,000 artists gives about 4.5 million candidate pairs.
+
+- **Store only pairs above a threshold:** the top 50 per artist plus anything above a minimum score. That's at most around 150,000 rows, fine for Postgres.
+- **The Discogs credits graph is built for the neighbourhood of listed artists only,** not all of Discogs.
+
+## 7. Data model
+
+New tables. Each migration includes explicit grants, per AGENTS.md: the public reads, and only the service role writes.
+
+| Table | Columns | Notes |
+|---|---|---|
+| `artist_ids` | `artist_key` (our normalised name), `mbid`, `discogs_id`, `match_method`, `match_confidence`, `checked_at` | One row per listed artist. Manual overrides set `match_method = 'manual'`. |
+| `artist_signals` | `artist_key`, `lb_neighbours` jsonb, `styles` jsonb, `labels` jsonb, `fetched_at` | Raw per-artist inputs, for debugging and recompute. Not read by the site. |
+| `artist_similarity` | `a`, `b` (artist keys, a < b), `score`, `distance`, `hops`, `parts` jsonb (per-signal scores), `why` jsonb (top shared label/person, path) | What the site reads. |
+
+`artist_wxyc` stays until the switch is verified, then is dropped in a later migration.
+
+## 8. Pipelines
+
+1. **Monthly Discogs job** (GitHub Action; the repo is public, so minutes are free):
+   - download the new dump and stream-parse it once;
+   - extract fingerprints, labels and the credits neighbourhood for listed artists;
+   - write the per-artist signals.
+
+   Runs off Supabase because the processing is heavy and the files are large.
+2. **ListenBrainz fetch:**
+   - on save, `save-list` queues new artists, the same pattern as today's WXYC lookup;
+   - a weekly job refreshes anything older than 30 days;
+   - fetches are spaced politely (1 per second).
+3. **Recompute:** after either job, recompute `artist_similarity` for affected pairs and upload with the service-role key, stored as a GitHub Actions secret.
+4. **New artists between Discogs runs:**
+   - they get ListenBrainz immediately and Discogs at the next monthly run;
+   - optionally, use the Discogs API with a personal token to fill them in sooner. Open question §12.
+
+## 9. Site changes
+
+- **`world.ts`:** load `artist_similarity` for listed artists instead of `artist_wxyc`.
+- **Graph:** the taste pull blends shared entries with the new score. The checkbox becomes "Count related artists, from ListenBrainz and Discogs".
+- **Closest taste:** add one line of explanation from `why`, for example "you both list artists on Dead Oceans" or "linked through producer X".
+- **Credits:** replace the WXYC credits (footer, How it works, graph) with ListenBrainz and Discogs credits; CC0 doesn't require them, but it's good practice.
+
+## 10. Plan
+
+| Phase | What | Effort | Decision gate |
+|---|---|---|---|
+| 0. Discogs coverage | Match the 59 owner artists (plus the panel) to Discogs, confirmed by album titles | ~1 hour (faster with a personal token) | Discogs + ListenBrainz together cover ≥ 90% |
+| 1. Offline prototype | Build all four signals for the 87-artist panel, combine, compute distances | ~1 day | Beats WXYC on density and the genre check; weights fitted |
+| 2. Blind test | Three unlabelled lists (WXYC, ListenBrainz-only, combined) for 15 artists the owner knows | ~1 hour of the owner's time | Combined wins most picks |
+| 3. Production data | Migration (§7), jobs (§8), backfill | ~1 day | Tables filled; spot checks pass |
+| 4. Site switch | §9, behind the existing checkbox | ~half a day | Graph and closest taste look right on real data |
+| 5. Clean up | Drop `artist_wxyc`, the WXYC function code and the credits | ~1 hour | — |
+
+Production steps follow AGENTS.md: migrations first, then functions (owner approval), then the push.
+
+## 11. Risks
+
+| Risk | Mitigation |
+|---|---|
+| ListenBrainz labs endpoint changes or disappears | Cache everything; Discogs still stands alone; MetaBrainz also publishes data dumps we could compute from. |
+| Wrong artist matches invent links | Confirm by album titles; store confidence; manual overrides; unconfirmed matches weighted down. |
+| Discogs styles are crowd-entered and uneven | Fingerprints average across all of an artist's releases; TF-IDF mutes common tags. |
+| Hubs (busy producers, universal artists) flatten distances | Damping in §6.2; check the distance distribution in Phase 1. |
+| Digital-only newcomers missing from both | Accept "no data" honestly; shared entries still work; revisit hand-added links if it bites. |
+| The job silently stops | The job writes a `last_run` row; the beta page or a check flags data older than 45 days. |
+
+## 12. Open questions
+
+1. **Discogs personal token:** worth creating for faster matching and between-dump top-ups? It's free; the API terms need a read first.
+2. **ListenBrainz licence wording** for the labs similar-artists endpoint specifically: confirm it's covered by MetaBrainz's open data terms.
+3. **Where the monthly job runs:** GitHub Actions (default) or the owner's Mac.
+4. **How explanations read:** which "why" lines feel right on a person page.
+5. **Weights:** fit from data in Phase 1, or set by taste after the blind test.
