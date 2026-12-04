@@ -1,6 +1,6 @@
 -- Reference snapshot of production's public schema. READ-ONLY: never apply this file.
 -- Source of truth is supabase/migrations/. Refresh with scripts/schema/refresh.sh
--- after each migration push. Generated 2026-12-03T16:31Z.
+-- after each migration push. Generated 2026-12-04T03:17Z.
 
 
 
@@ -605,6 +605,83 @@ CREATE TABLE IF NOT EXISTS "public"."app_settings" (
 ALTER TABLE "public"."app_settings" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."artist_ids" (
+    "artist_key" "text" NOT NULL,
+    "name" "text" NOT NULL,
+    "apple_id" bigint,
+    "mbid" "uuid",
+    "discogs_ids" integer[] DEFAULT '{}'::integer[] NOT NULL,
+    "match_method" "text" DEFAULT 'none'::"text" NOT NULL,
+    "match_confidence" real,
+    "checked_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "artist_ids_match_confidence_check" CHECK ((("match_confidence" >= (0)::double precision) AND ("match_confidence" <= (1)::double precision))),
+    CONSTRAINT "artist_ids_match_method_check" CHECK (("match_method" = ANY (ARRAY['picked'::"text", 'id-link'::"text", 'catalogue'::"text", 'heuristic'::"text", 'manual'::"text", 'none'::"text"])))
+);
+
+
+ALTER TABLE "public"."artist_ids" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."artist_map_runs" (
+    "id" bigint NOT NULL,
+    "kind" "text" NOT NULL,
+    "at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "artists" integer,
+    "pairs" integer,
+    "ok" boolean DEFAULT false NOT NULL,
+    "note" "text",
+    CONSTRAINT "artist_map_runs_kind_check" CHECK (("kind" = ANY (ARRAY['daily'::"text", 'monthly'::"text"])))
+);
+
+
+ALTER TABLE "public"."artist_map_runs" OWNER TO "postgres";
+
+
+ALTER TABLE "public"."artist_map_runs" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME "public"."artist_map_runs_id_seq"
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."artist_signals" (
+    "artist_key" "text" NOT NULL,
+    "lb_neighbours" "jsonb" DEFAULT '[]'::"jsonb" NOT NULL,
+    "lb_fetched_at" timestamp with time zone,
+    "styles" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
+    "labels" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
+    "people" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
+    "names" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
+    "discogs_fetched_at" timestamp with time zone
+);
+
+
+ALTER TABLE "public"."artist_signals" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."artist_similarity" (
+    "a" "text" NOT NULL,
+    "b" "text" NOT NULL,
+    "score" real NOT NULL,
+    "listening" real,
+    "style" real,
+    "labels" real,
+    "credits" real,
+    "hops" smallint,
+    "why" "jsonb",
+    "run_id" bigint NOT NULL,
+    CONSTRAINT "artist_similarity_check" CHECK (("a" < "b")),
+    CONSTRAINT "artist_similarity_score_check" CHECK ((("score" >= (0)::double precision) AND ("score" <= (1)::double precision)))
+);
+
+
+ALTER TABLE "public"."artist_similarity" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."artist_wxyc" (
     "artist_key" "text" NOT NULL,
     "wxyc_id" integer,
@@ -821,6 +898,26 @@ ALTER TABLE ONLY "public"."app_settings"
 
 
 
+ALTER TABLE ONLY "public"."artist_ids"
+    ADD CONSTRAINT "artist_ids_pkey" PRIMARY KEY ("artist_key");
+
+
+
+ALTER TABLE ONLY "public"."artist_map_runs"
+    ADD CONSTRAINT "artist_map_runs_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."artist_signals"
+    ADD CONSTRAINT "artist_signals_pkey" PRIMARY KEY ("artist_key");
+
+
+
+ALTER TABLE ONLY "public"."artist_similarity"
+    ADD CONSTRAINT "artist_similarity_pkey" PRIMARY KEY ("a", "b");
+
+
+
 ALTER TABLE ONLY "public"."artist_wxyc"
     ADD CONSTRAINT "artist_wxyc_pkey" PRIMARY KEY ("artist_key");
 
@@ -889,6 +986,10 @@ CREATE UNIQUE INDEX "albums_match_key_idx" ON "public"."albums" USING "btree" ("
 
 
 
+CREATE INDEX "artist_similarity_b_idx" ON "public"."artist_similarity" USING "btree" ("b");
+
+
+
 CREATE UNIQUE INDEX "artists_external_idx" ON "public"."artists" USING "btree" ("source", "external_id") WHERE ("external_id" IS NOT NULL);
 
 
@@ -939,6 +1040,11 @@ CREATE UNIQUE INDEX "tracks_match_key_idx" ON "public"."tracks" USING "btree" ("
 
 ALTER TABLE ONLY "public"."albums"
     ADD CONSTRAINT "albums_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."artist_signals"
+    ADD CONSTRAINT "artist_signals_artist_key_fkey" FOREIGN KEY ("artist_key") REFERENCES "public"."artist_ids"("artist_key") ON DELETE CASCADE;
 
 
 
@@ -1006,6 +1112,26 @@ ALTER TABLE "public"."albums" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."app_settings" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "artist map runs are public" ON "public"."artist_map_runs" FOR SELECT USING (true);
+
+
+
+CREATE POLICY "artist similarity is public" ON "public"."artist_similarity" FOR SELECT USING (true);
+
+
+
+ALTER TABLE "public"."artist_ids" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."artist_map_runs" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."artist_signals" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."artist_similarity" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."artist_wxyc" ENABLE ROW LEVEL SECURITY;
@@ -1205,6 +1331,26 @@ GRANT SELECT,INSERT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN,UPDATE ON TABLE "public
 
 
 GRANT REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."app_settings" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."artist_ids" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."artist_map_runs" TO "service_role";
+GRANT SELECT ON TABLE "public"."artist_map_runs" TO "anon";
+GRANT SELECT ON TABLE "public"."artist_map_runs" TO "authenticated";
+
+
+
+GRANT ALL ON TABLE "public"."artist_signals" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."artist_similarity" TO "service_role";
+GRANT SELECT ON TABLE "public"."artist_similarity" TO "anon";
+GRANT SELECT ON TABLE "public"."artist_similarity" TO "authenticated";
 
 
 
