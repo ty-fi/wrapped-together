@@ -64,6 +64,18 @@
     const blend = useRelated && related.length ? 0.5 : 0;
     return [...m.values()].map((e) => ({ ...e, weight: (1 - blend) * e.album + blend * e.artist }));
   });
+  // Taste distance = 1 − similarity (the same blend the taste layout pulls with).
+  // Style matches: the closest 10% of all member pairs, among pairs with any overlap.
+  const STYLE_SHARE = 0.1;
+  const byCloseness = $derived([...pulls].filter((p) => p.weight > 0).sort((x, y) => y.weight - x.weight));
+  const styleMatches = $derived.by(() => {
+    const n = world?.members.length ?? 0;
+    const count = Math.ceil((STYLE_SHARE * n * (n - 1)) / 2);
+    return new Set(byCloseness.slice(0, count).map((p) => (p.a < p.b ? `${p.a}|${p.b}` : `${p.b}|${p.a}`)));
+  });
+  /** The centre person's nearest members, closest first. */
+  const nearest = $derived(center ? byCloseness.filter((p) => p.a === center.id || p.b === center.id).slice(0, 3).map((p) => (p.a === center!.id ? p.b : p.a)) : []);
+
   const edges = $derived.by(() => {
     if (!world) return [] as [string, string][];
     const inv = world.members.filter((m) => m.referred_by).map((m) => [m.id, m.referred_by!] as [string, string]);
@@ -150,6 +162,9 @@
     void theme.ground;
     view.setData(nodes, links, center.id);
     view.setRadius(radius);
+    view.styleMatches = styleMatches;
+    view.focus = nearest;
+    view.draw();
   });
 
   $effect(() => {
@@ -184,6 +199,11 @@
         <canvas bind:this={canvas} aria-hidden="true"></canvas>
         <button class="recenter" type="button" onclick={() => view?.recenter()}>Re-center</button>
         {#if hovered}<p class="hover" aria-hidden="true">@{hovered}</p>{/if}
+      </div>
+      <div class="key" aria-hidden="true">
+        <span><i class="swatch invite"></i>Invited</span>
+        <span><i class="swatch style"></i>Style match (closest 10% of pairs)</span>
+        <span><i class="swatch near"></i>Nearest 3 to {center ? `@${center.handle}` : 'the centre'}</span>
       </div>
       {#if layout === 'taste' && hasRelated}
         <div class="stage-foot">
@@ -308,6 +328,13 @@
   .view-tabs button:hover { color: var(--paper-ink); }
   .view-tabs button[aria-selected='true'] { color: var(--paper-ink); border-bottom-color: var(--saddle); }
   .stage-foot { padding: var(--s-2) var(--s-4); border-top: 1px solid var(--paper-100); }
+  .stage { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+  .key { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); padding: var(--s-2) var(--s-4); border-top: 1px solid var(--paper-100); font-size: var(--step-14); color: var(--paper-500); }
+  .key span { display: inline-flex; align-items: center; gap: var(--s-2); }
+  .swatch { display: inline-block; width: 22px; height: 0; border-top: 2px solid var(--edge-invite); }
+  .swatch.invite { filter: brightness(0.75); }
+  .swatch.style { border-top: 2px dotted var(--edge-taste); filter: brightness(0.75); }
+  .swatch.near { border-top-width: 3px; border-top-color: var(--edge-taste); filter: brightness(0.75); }
   canvas { display: block; touch-action: none; cursor: grab; }
   .related { display: flex; gap: var(--s-2); align-items: center; min-height: 36px; font-size: var(--step-14); color: var(--paper-500); cursor: pointer; }
   .related input { accent-color: var(--saddle); width: 18px; height: 18px; margin: 0; flex: none; }

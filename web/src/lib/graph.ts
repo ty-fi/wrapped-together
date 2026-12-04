@@ -56,6 +56,10 @@ export class GraphView {
   links: GLink[] = [];
   layout: Layout = 'taste';
   showTaste = false; // kept for callers; taste links are never drawn
+  /** Style matches (the closest 10% of member pairs), by pair key a|b with a < b: drawn as dotted lines. */
+  styleMatches = new Set<string>();
+  /** The selected member's nearest members, closest first: drawn bold, fading with rank. */
+  focus: string[] = [];
   center = '';
   radius = 1; // highlighted hops; Infinity = everyone
   hover: GNode | null = null;
@@ -264,8 +268,26 @@ export class GraphView {
       }
     }
 
-    // Lines are invites only, solid. Taste links still pull similar people together
-    // in the taste layout, but aren't drawn: the clustering shows taste on its own.
+    // Style matches: thin dotted lines under everything else.
+    const pair = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+    ctx.setLineDash([2 / k, 4 / k]);
+    ctx.lineCap = 'round';
+    for (const l of this.links) {
+      if (l.kind !== 'taste') continue;
+      const s = l.source as GNode, t = l.target as GNode;
+      if (s.x == null || t.x == null || !this.styleMatches.has(pair(s.id, t.id))) continue;
+      ctx.globalAlpha = this.inCircle(s) && this.inCircle(t) ? 0.7 : 0.2;
+      ctx.strokeStyle = COL.mark;
+      ctx.lineWidth = 1.5 / k;
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y!);
+      ctx.lineTo(t.x, t.y!);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+
+    // Invites: solid lines.
     for (const l of this.links) {
       if (l.kind !== 'invite') continue;
       const s = l.source as GNode, t = l.target as GNode;
@@ -280,6 +302,23 @@ export class GraphView {
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
+
+    // The selected member's nearest members: bold, fading from the closest to the third.
+    const centre = this.nodes.find((n) => n.id === this.center);
+    if (centre?.x != null) {
+      this.focus.slice(0, 3).forEach((id, i) => {
+        const n = this.nodes.find((m) => m.id === id);
+        if (n?.x == null) return;
+        ctx.globalAlpha = [0.9, 0.6, 0.35][i]!;
+        ctx.strokeStyle = COL.mark;
+        ctx.lineWidth = 3 / k;
+        ctx.beginPath();
+        ctx.moveTo(centre.x!, centre.y!);
+        ctx.lineTo(n.x!, n.y!);
+        ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
+    }
 
     // Nodes: the member's #1 as a 6×6 mosaic square
     ctx.imageSmoothingEnabled = false;
