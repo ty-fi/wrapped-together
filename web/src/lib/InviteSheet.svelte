@@ -6,7 +6,13 @@
   import type { PosterSection } from './poster';
   import { inviteSheet } from './invite.svelte';
   import { session } from './session.svelte';
-  import { loadWorld, type World } from './world';
+  import { firstPick, loadWorld, type World } from './world';
+  import { artworkAt } from '../../../supabase/functions/_shared/itunes';
+  import { coverSeed } from './customCover';
+  import { mute } from './colors';
+  import { inkFor } from './theme.svelte';
+  import { paintField, prepareField } from './dither';
+  import { loadImage, type CoverSource } from './mosaic';
   import { allMemberStyles } from './styles';
   import { TAB_ORDER } from '../../../supabase/functions/_shared/itunes';
 
@@ -36,6 +42,32 @@
   );
   const styles = $derived(world && me ? (allMemberStyles(world).get(me.id)?.styles.slice(0, 3).map((s) => s.style) ?? []) : []);
   const published = $derived(inviteSheet.reason === 'published');
+
+  // Background: your #1, dithered in your own ink, like the page fields (static, no build-up).
+  let field = $state<HTMLCanvasElement | null>(null);
+  let source: CoverSource | null = null;
+  const one = $derived(world && me ? firstPick(world, me.id) : undefined);
+  const paint = () => {
+    if (!field || !me) return;
+    const f = prepareField(field, source, one ? coverSeed(one) : me.handle);
+    if (f) paintField(field, f, mute(inkFor(me.handle)), 1, 0.22);
+  };
+  $effect(() => {
+    if (!field || !inviteSheet.open || !world) return;
+    const base = one?.artwork_base;
+    let live = true;
+    (base ? loadImage(artworkAt(base, 300)).catch(() => null) : Promise.resolve(null)).then((src) => {
+      if (!live) return;
+      source = src;
+      paint();
+    });
+    const ro = new ResizeObserver(() => paint());
+    ro.observe(field);
+    return () => {
+      live = false;
+      ro.disconnect();
+    };
+  });
 </script>
 
 <dialog
@@ -46,6 +78,7 @@
   onclick={(e) => e.target === dialog && (inviteSheet.open = false)}
 >
   {#if inviteSheet.open && me}
+    <canvas class="field" bind:this={field} aria-hidden="true"></canvas>
     <div class="body">
       <header>
         <h2 id="invite-sheet-h">{published ? "You're in the chart. Bring someone in." : 'Invite friends'}</h2>
@@ -68,12 +101,18 @@
   .sheet {
     width: min(100vw - 2 * var(--gutter), 1040px);
     max-height: min(92vh, 1100px);
-    padding: 0; border: 0; border-radius: var(--radius-sheet);
+    padding: 0; border: 0; border-radius: var(--radius-sheet); overflow: hidden;
     background: var(--loden-900); color: var(--sage-200);
     box-shadow: 0 24px 60px -20px oklch(0.12 0.02 118 / 0.9);
   }
   .sheet::backdrop { background: oklch(0.15 0.02 118 / 0.7); }
-  .body { display: grid; gap: var(--s-6); padding: var(--s-6) var(--gutter) var(--s-8); }
+  .sheet[open] { display: grid; }
+  /* The dither stays put while the content scrolls over it. */
+  .field { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .body {
+    position: relative; overflow-y: auto; max-height: min(92vh, 1100px);
+    display: grid; gap: var(--s-6); padding: var(--s-6) var(--gutter) var(--s-8);
+  }
   @media (min-width: 700px) { .body { padding: var(--s-8) var(--s-12) var(--s-12); } }
   header { display: flex; align-items: start; justify-content: space-between; gap: var(--s-4); }
   h2 { font-size: clamp(var(--step-28), 5vw, var(--step-44)); text-wrap: balance; }
