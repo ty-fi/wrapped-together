@@ -72,7 +72,7 @@ There's no single copy file; text sits next to the thing it labels.
 | Page copy (home and its charts, invite, sign-in, list editor, person page, graph) | `web/src/routes/<Page>.svelte` |
 | How it works page | `web/src/routes/About.svelte` |
 | Beta checklist | `web/src/routes/Beta.svelte` |
-| Masthead, footer and credits, forms, search, publish button, invite sheet, People tab, poster builder | `web/src/lib/*.svelte` (`Masthead`, `Footer`, `FeedbackButton`, `InviteSheet`, `InviteLink`, `InviteEmail`, `EmailForm`, `ClaimHandle`, `AlbumSearch`, `LinksForm`, `PeoplePanel`, `PosterBuilder`, `CropPicker`) |
+| Masthead, footer and credits, forms, search, publish button, invite sheet, People tab, poster builder and its example | `web/src/lib/*.svelte` (`Masthead`, `Footer`, `FeedbackButton`, `InviteSheet`, `InviteLink`, `InviteEmail`, `EmailForm`, `ClaimHandle`, `AlbumSearch`, `LinksForm`, `PeoplePanel`, `PosterBuilder`, `PosterExample`, `CropPicker`) |
 | Poster and link-card text | `web/src/lib/poster.ts` |
 | Site title, description, default link preview | `web/index.html` |
 | Per-person link previews (`/i/…`, `/u/…`) | `web/functions/i/[code].ts`, `web/functions/u/[handle].ts` |

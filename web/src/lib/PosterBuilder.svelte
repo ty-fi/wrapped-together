@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import Icon from './Icon.svelte';
   import CropPicker from './CropPicker.svelte';
+  import PosterExample from './PosterExample.svelte';
   import { renderPoster, renderPosterFor, toBlob, type PosterColumn, type PosterFormat, type PosterSection } from './poster';
   import { COLUMN_MIN, columnEntries, columnTitle, defaultColumns, friendsOf, posterPeople, type ColumnChoice, type What } from './posterColumns';
   import { socialDistances } from './social';
@@ -170,7 +171,7 @@
 <section class="poster" aria-labelledby="poster-h">
   <div class="controls">
     <h2 id="poster-h">Your poster</h2>
-    <p class="lede">A picture of your year to post or send around. It has up to three top-10 columns, and a QR code that opens your invite link, so anyone who sees it can join.</p>
+    <PosterExample />
     <fieldset class="which">
       <legend class="field-label">What's on it</legend>
       <p class="help-text">One top 10 per column. "My" columns are the lists you posted; "My styles" sums up the Discogs styles of the artists across your lists. "Friends'" columns chart your friends' picks, ranked like the main chart. Your friends are whoever invited you, anyone you invited, and people you've added on the People tab of your page.</p>
@@ -247,7 +248,6 @@
   @media (min-width: 900px) { .poster { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; } }
   .controls { display: grid; gap: var(--s-4); justify-items: start; }
   h2 { font-size: var(--step-28); }
-  .lede { color: var(--sage-400); max-width: 46ch; }
   .which .help-text { max-width: 46ch; margin-bottom: var(--s-1); }
   .chips, .actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
   .which { border: 0; margin: 0; padding: 0; display: grid; gap: var(--s-2); justify-items: start; }
