@@ -26,12 +26,11 @@
   const encode = (c: ColumnChoice | null) => (c ? `${c.whose}:${c.what}` : '');
   const decode = (v: string): ColumnChoice | null => (v ? { whose: v.split(':')[0] as ColumnChoice['whose'], what: v.split(':')[1] as What } : null);
 
-  // Three columns; starts as the member's own posted lists. Refresh redraws.
+  // Three columns; starts as the member's own posted lists.
   let picks = $state<string[]>(untrack(() => defaultColumns(lists).map(encode)));
   let steps = $state(1); // friends within this many steps (Infinity = everyone tied to you)
   let header = $state<'pick' | 'people'>('pick');
   let fit = $state<Fit | null>(null);
-  let nonce = $state(0);
 
   const myStyles = $derived(world ? (allMemberStyles(world).get(member.id)?.styles.map((s) => s.style) ?? []) : styles);
   const maxHop = $derived(world ? Math.max(1, ...socialDistances(world, member.id).values()) : 1);
@@ -90,7 +89,6 @@
     const f = format;
     const chosen = drawn;
     const opts = { header, fit, people: header === 'people' ? people : null };
-    void nonce;
     if (!chosen.length) {
       status = 'error';
       message = 'Pick at least one column with five or more entries.';
@@ -175,7 +173,7 @@
     <p class="lede">A picture of your year to post or send around. It has up to three top-10 columns, and a QR code that opens your invite link, so anyone who sees it can join.</p>
     <fieldset class="which">
       <legend class="field-label">What's on it</legend>
-      <p class="help-text">One top 10 per column. "My" columns are the lists you posted; "My styles" sums up the Discogs styles of the artists across your lists. "Friends'" columns chart what the people you're tied to picked, ranked like the main chart.</p>
+      <p class="help-text">One top 10 per column. "My" columns are the lists you posted; "My styles" sums up the Discogs styles of the artists across your lists. "Friends'" columns chart your friends' picks, ranked like the main chart. Your friends are whoever invited you, anyone you invited, and people you've added on the People tab of your page.</p>
       {#each picks as _, i (i)}
         <label class="col">
           <span class="col-n tabular">{i + 1}</span>
@@ -205,7 +203,7 @@
           </span>
           <span>{everyone ? '' : steps === 1 ? 'step' : 'steps'}</span>
         </div>
-        <p class="help-text">{everyone ? "Everyone you're tied to, however far." : steps === 1 ? 'One step: your inviter, the people you invited, and your connections.' : `Up to ${steps} steps away through invites and connections.`}</p>
+        <p class="help-text">{everyone ? "Friends of friends, as far as invites and connections go." : steps === 1 ? 'One step: your inviter, the people you invited, and your connections.' : `Up to ${steps} steps away through invites and connections.`}</p>
       {/if}
       {#each problems as p (p)}<p class="help-text">{p}</p>{/each}
     </fieldset>
@@ -220,9 +218,8 @@
     {#if header === 'pick' && lead?.artwork_base}
       {#key leadKey}<CropPicker base={lead.artwork_base} {aspect} bind:fit />{/key}
     {:else if header === 'people'}
-      <p class="help-text">You, the people you're tied to, and theirs. Thick lines are invites.</p>
+      <p class="help-text">You, your friends and their friends. Thick lines are invites.</p>
     {/if}
-    <button class="btn btn-quiet refresh" type="button" onclick={() => nonce++} disabled={status === 'rendering'}>Refresh</button>
     <p class="field-label" id="poster-size">Size</p>
     <div class="chips" role="radiogroup" aria-labelledby="poster-size">
       <button type="button" role="radio" aria-checked={format === 'portrait'} onclick={() => (format = 'portrait')}>Feed · 4:5</button>
@@ -272,7 +269,6 @@
   .stepper button:hover:not(:disabled) { background: var(--loden-600); }
   .stepper button:disabled { color: var(--loden-600); cursor: default; }
   .stepper output { min-width: 2ch; text-align: center; font-family: var(--font-display); font-size: var(--step-20); color: var(--saddle); }
-  .refresh { min-height: 40px; padding: 0 var(--s-4); }
   .chips button {
     min-height: 40px; padding: 0 var(--s-4);
     border-radius: 999px; border: 1px solid var(--loden-600);
