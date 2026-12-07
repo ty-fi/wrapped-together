@@ -4,7 +4,7 @@
 export type Route =
   | { name: 'home' }
   | { name: 'invite'; code: string }
-  | { name: 'callback' }
+  | { name: 'callback'; invite: string | null }
   | { name: 'me' }
   | { name: 'person'; handle: string }
   | { name: 'graph'; params: URLSearchParams }
@@ -16,7 +16,9 @@ export type Route =
 export function parse(url: URL): Route {
   const parts = url.pathname.replace(/\/+$/, '').split('/').filter(Boolean).map(decodeURIComponent);
   const [head, arg, ...rest] = parts;
-  if (head === 'auth' && arg === 'callback' && !rest.length) return { name: 'callback' };
+  // /auth/callback/<invite code>: sign-in links carry the invite code, so joining
+  // works even when the email opens in a different browser from the invite.
+  if (head === 'auth' && arg === 'callback' && rest.length <= 1) return { name: 'callback', invite: rest[0] ?? null };
   if (rest.length) return { name: 'not-found' };
   if (!head) return { name: 'home' };
   if (head === 'i' && arg) return { name: 'invite', code: arg };

@@ -71,7 +71,7 @@ As built (December 2026). Operating notes and gotchas live in [AGENTS.md](../AGE
 |---|---|---|
 | `/` | public | "Wrapped, Together" hero over the background field, everyone's #1 (artists first), and "Our 2026, wrapped, so far": the charts (`#charts`; the masthead's Charts link and old `/chart` links land here; `?kind=` picks the tab). Signed in, a sentence filters every tab to "people within 1–3 steps of you, counting invites and connections (or those and shared taste)", remembered per browser (`wt-chart-scope` in localStorage; its stored value `invites` means invites and connections). Tabs Artists / Songs / Albums (top 10 with "Show all", a bar per row scaled to #1, no points, and who picked each at what rank), Styles (everyone's Discogs styles, each person counting equally, with who has each in their top three), Tastemakers ("Members with taste most [similar to / unique from] everyone else's": ranked by average taste distance) and Closest pairs (the ten most similar pairs, each with its why line). Member similarity comes from `lib/taste.ts`, shared with the graph |
 | `/i/:code` | public | Invite landing: who invited you and their #1; email sign-in |
-| `/auth/callback` | — | Verifies the email link, then picking a handle (claim) or on to `/me` |
+| `/auth/callback`, `/auth/callback/:code` | — | Verifies the email link, then picking a handle (claim, with the invite code from the path) or on to `/me` |
 | `/me` | member | Editor with Artists, Songs, Albums and People tabs (`?tab=people`, §8a), publish; social links; "Invite friends" (invite link with Copy, Share and Email an invite, and the poster builder); Sign out |
 | `/u/:handle` | public | Person page: each posted list, links, inviter, "Brought in" (who they invited), top styles, closest taste, poster builder (own page) |
 | `/chart` | — | Retired: redirects to `/#charts` (keeping `?kind=`). The charts live on the home page |
@@ -189,15 +189,16 @@ New artists reach the artist map on its next daily run (§7.2).
 
 ```
 friend opens /i/K7Q2MX9A  → invite_preview: "@sam invited you" + Sam's #1
-  → code saved in localStorage → email → signInWithOtp(emailRedirectTo: <origin>/auth/callback)
+  → code saved in localStorage → email → signInWithOtp(emailRedirectTo: <origin>/auth/callback/K7Q2MX9A)
   → email (Resend, sender "Wrapped Together", template supabase/templates/sign-in.html)
-     link: <origin>/auth/callback?token_hash=…&type=email   (no supabase.co hop)
+     link: <origin>/auth/callback/K7Q2MX9A?token_hash=…&type=email   (no supabase.co hop)
   → app: verifyOtp(token_hash) → works in any browser or device
   → no profile? pick a handle → claim_profile(handle, code)   (the owner: claim_root)
   → /me
 ```
 
-- **Auth settings** (production): Site URL `https://wrapped-together.pages.dev`. Redirect allow-list: `wrapped-together.pages.dev/auth/callback`, `*.wrapped-together.pages.dev/**`, the `our-top-ten.pages.dev` equivalents (old project), and `http://localhost:5173/**`.
+- **The invite code rides in the sign-in link's path** because the email often opens in a different browser from the invite (a mail app's in-app browser, or another device), where localStorage is empty. Only when neither has it (someone signing in from the home page without an invite) does the handle form ask for it; it accepts the code or the whole invite link.
+- **Auth settings** (production): Site URL `https://wrapped-together.pages.dev`. Redirect allow-list: `wrapped-together.pages.dev/auth/callback`, `*.wrapped-together.pages.dev/**`, the `our-top-ten.pages.dev` equivalents (old project), and `http://localhost:5173/**`. Supabase also accepts any redirect on the Site URL's own host, which is what lets `/auth/callback/<code>` through; on the old `our-top-ten.pages.dev` address it isn't allowed, so the link falls back to the Site URL (that still signs in, without the code).
 - **Email:** custom SMTP through Resend is on. Supabase's built-in sender only reaches project members, so beta testers depend on Resend.
 - **Recovering from a join in another tab:** if a claim fails, the app reloads the profile first, and signed-in tabs without a profile re-check when they regain focus.
 - **Failed profile lookups** show the real error; they're never treated as "no profile".

@@ -14,7 +14,9 @@ describe('parse', () => {
     expect(r('/admin')).toEqual({ name: 'admin' });
     expect(r('/beta')).toEqual({ name: 'beta' });
     expect(r('/graph?center=sam&n=2').name).toBe('graph');
-    expect(r('/auth/callback')).toEqual({ name: 'callback' });
+    expect(r('/auth/callback')).toEqual({ name: 'callback', invite: null });
+    expect(r('/auth/callback/AB12CD34')).toEqual({ name: 'callback', invite: 'AB12CD34' });
+    expect(r('/auth/callback/AB12CD34/x')).toEqual({ name: 'not-found' });
   });
   it('rejects unknown and over-long paths', () => {
     expect(r('/nope').name).toBe('not-found');

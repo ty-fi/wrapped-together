@@ -100,8 +100,10 @@ export function startSession(): Promise<void> {
   return started;
 }
 
-export function callbackUrl() {
-  return `${location.origin}/auth/callback`;
+/** Where the sign-in email sends people. Carries the invite code (if this browser
+ *  opened one) because the email often opens in another browser, without localStorage. */
+export function callbackUrl(invite = storedInvite()) {
+  return `${location.origin}/auth/callback${invite ? `/${encodeURIComponent(invite)}` : ''}`;
 }
 
 export async function sendMagicLink(email: string) {

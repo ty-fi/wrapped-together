@@ -33,7 +33,7 @@
   {:else if router.route.name === 'invite'}
     <Invite code={router.route.code} />
   {:else if router.route.name === 'callback'}
-    <Callback />
+    <Callback invite={router.route.invite} />
   {:else if router.route.name === 'me'}
     <Me />
   {:else if router.route.name === 'person'}

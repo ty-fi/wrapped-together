@@ -1,11 +1,18 @@
 <script lang="ts">
   // Pick a handle and join. Uses the stored invite code, or claim_root for the owner.
+  import { untrack } from 'svelte';
   import { supabase } from './supabase';
   import { HANDLE_RE, forgetInvite, loadProfile, session, storedInvite } from './session.svelte';
+  import { inviteCodeFrom } from './inviteCode';
   import { navigate } from './router.svelte';
 
+  let { invite = null }: { invite?: string | null } = $props();
+
+  // From the sign-in link's path, or saved when this browser opened the invite.
+  // Ask for it only when neither has it.
+  const known = $derived(invite ?? storedInvite());
   let handle = $state('');
-  let code = $state(storedInvite() ?? '');
+  let code = $state(untrack(() => known) ?? '');
   let availability = $state<'unknown' | 'checking' | 'free' | 'taken'>('unknown');
   let status = $state<'idle' | 'saving' | 'error'>('idle');
   let message = $state('');
@@ -32,8 +39,9 @@
     e.preventDefault();
     if (!valid || availability === 'taken' || status === 'saving') return;
     status = 'saving';
-    const { error } = code.trim()
-      ? await supabase.rpc('claim_profile', { p_handle: normalized, p_invite_code: code.trim() })
+    const inviteCode = inviteCodeFrom(code);
+    const { error } = inviteCode
+      ? await supabase.rpc('claim_profile', { p_handle: normalized, p_invite_code: inviteCode })
       : await supabase.rpc('claim_root', { p_handle: normalized });
     if (error) {
       // Joined already (often in another tab)? Then this isn't an error: go to the list.
@@ -87,9 +95,10 @@
     {/if}
   </p>
 
-  {#if !storedInvite()}
+  {#if !known}
     <label class="field-label" for="code">Invite code</label>
-    <input id="code" class="input code" autocapitalize="characters" spellcheck="false" maxlength="8" bind:value={code} placeholder="From your invite link" />
+    <input id="code" class="input code" autocapitalize="characters" spellcheck="false" maxlength="200" bind:value={code} placeholder="Paste your invite link" aria-describedby="code-help" />
+    <p id="code-help" class="help-text help">It's the end of your invite link, after /i/. Pasting the whole link works too.</p>
   {/if}
 
   <button class="btn btn-primary join" type="submit" disabled={!valid || availability === 'taken' || status === 'saving'}>

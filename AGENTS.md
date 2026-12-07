@@ -60,7 +60,7 @@ cd web && npm test && npm run check && npm run build   # vitest, types, build
 supabase start && supabase db reset && supabase test db   # pgTAP (repo root)
 ```
 
-- **Coverage:** 70 unit tests and 98 pgTAP tests as of 2026-12-06. The ranking maths is tested against the same fixture as the SQL views; keep them in sync.
+- **Coverage:** 73 unit tests and 98 pgTAP tests as of 2026-12-07. The ranking maths is tested against the same fixture as the SQL views; keep them in sync.
 - **Browser checks:** we've used `playwright-core` with `channel: 'chrome'` from a scratch folder, signing in seeded users by putting a password-grant session in `localStorage` under `sb-127-auth-token`. The local seed's users all use password `localpass123`; [docs/LOCAL_DEV.md](docs/LOCAL_DEV.md) lists them and what else `supabase/seed.sql` contains. When a migration changes a table the seed fills, update the seed in the same commit.
 - **Supabase CLI:** use version 3.5 or later. If `supabase start` fails pulling a PostgREST image, delete `supabase/.temp/rest-version` (it pins the hosted version, which may not exist as an image).
 
