@@ -12,6 +12,7 @@
   import Graph from './routes/Graph.svelte';
   import Beta from './routes/Beta.svelte';
   import About from './routes/About.svelte';
+  import Admin from './routes/Admin.svelte';
   import Footer from './lib/Footer.svelte';
   import FeedbackButton from './lib/FeedbackButton.svelte';
   import InviteSheet from './lib/InviteSheet.svelte';
@@ -43,6 +44,8 @@
     <Beta />
   {:else if router.route.name === 'about'}
     <About />
+  {:else if router.route.name === 'admin'}
+    <Admin />
   {:else}
     <NotFound />
   {/if}

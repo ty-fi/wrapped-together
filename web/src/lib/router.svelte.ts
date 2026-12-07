@@ -10,6 +10,7 @@ export type Route =
   | { name: 'graph'; params: URLSearchParams }
   | { name: 'beta' }
   | { name: 'about' }
+  | { name: 'admin' }
   | { name: 'not-found' };
 
 export function parse(url: URL): Route {
@@ -25,6 +26,7 @@ export function parse(url: URL): Route {
   if (head === 'chart') return { name: 'home' }; // the chart lives on the home page now (#charts)
   if (head === 'beta') return { name: 'beta' };
   if (head === 'about') return { name: 'about' };
+  if (head === 'admin') return { name: 'admin' };
   if (head === 'graph') return { name: 'graph', params: url.searchParams };
   return { name: 'not-found' };
 }

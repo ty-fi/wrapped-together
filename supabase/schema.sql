@@ -1,6 +1,6 @@
 -- Reference snapshot of production's public schema. READ-ONLY: never apply this file.
 -- Source of truth is supabase/migrations/. Refresh with scripts/schema/refresh.sh
--- after each migration push. Generated 2026-12-04T14:10Z.
+-- after each migration push. Generated 2026-12-07T01:46Z.
 
 
 
@@ -27,6 +27,21 @@ COMMENT ON SCHEMA "public" IS 'standard public schema';
 
 
 
+CREATE OR REPLACE FUNCTION "public"."admin_connections"() RETURNS TABLE("a" "uuid", "b" "uuid", "added_by" "uuid", "created_at" timestamp with time zone)
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  if not coalesce((select is_admin from public.profiles where id = auth.uid()), false) then
+    raise exception 'admins only' using errcode = '42501';
+  end if;
+  return query select c.a, c.b, c.added_by, c.created_at from public.connections c order by c.created_at desc;
+end $$;
+
+
+ALTER FUNCTION "public"."admin_connections"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."admin_remove_profile"("p_id" "uuid") RETURNS "void"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -46,6 +61,41 @@ end $$;
 
 
 ALTER FUNCTION "public"."admin_remove_profile"("p_id" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."admin_set_connection"("p_a" "uuid", "p_b" "uuid", "p_on" boolean) RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_uid uuid := auth.uid();
+  v_a uuid := least(p_a, p_b);
+  v_b uuid := greatest(p_a, p_b);
+begin
+  if not coalesce((select is_admin from public.profiles where id = v_uid), false) then
+    raise exception 'admins only' using errcode = '42501';
+  end if;
+  if p_a is null or p_b is null or p_a = p_b then
+    raise exception 'cannot connect someone to themselves' using errcode = '22023';
+  end if;
+  if (select count(*) from public.profiles where id in (p_a, p_b)) <> 2 then
+    raise exception 'no such member' using errcode = 'P0002';
+  end if;
+  if exists (
+    select 1 from public.profiles
+    where (id = p_a and referred_by = p_b) or (id = p_b and referred_by = p_a)
+  ) then
+    raise exception 'invites are already connected' using errcode = '22023';
+  end if;
+  if p_on then
+    insert into public.connections (a, b, added_by) values (v_a, v_b, v_uid) on conflict (a, b) do nothing;
+  else
+    delete from public.connections where a = v_a and b = v_b;
+  end if;
+end $$;
+
+
+ALTER FUNCTION "public"."admin_set_connection"("p_a" "uuid", "p_b" "uuid", "p_on" boolean) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."album_match_key"("p_artist" "text", "p_title" "text") RETURNS "text"
@@ -1275,8 +1325,18 @@ GRANT USAGE ON SCHEMA "public" TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."admin_connections"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_connections"() TO "authenticated";
+
+
+
 REVOKE ALL ON FUNCTION "public"."admin_remove_profile"("p_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."admin_remove_profile"("p_id" "uuid") TO "authenticated";
+
+
+
+REVOKE ALL ON FUNCTION "public"."admin_set_connection"("p_a" "uuid", "p_b" "uuid", "p_on" boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_set_connection"("p_a" "uuid", "p_b" "uuid", "p_on" boolean) TO "authenticated";
 
 
 

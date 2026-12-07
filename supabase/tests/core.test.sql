@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(89);
+select plan(98);
 
 -- Start from empty tables (the local seed is present); all of this rolls back.
 truncate public.invite_emails, public.list_save_log, public.list_items, public.lists, public.invites, public.albums, public.app_settings, public.profiles cascade;
@@ -217,6 +217,25 @@ reset role;
 select ok(not has_function_privilege('anon', 'public.set_connection(uuid, boolean)', 'execute'), 'anon cannot set connections');
 select ok(has_column_privilege('anon', 'public.connections', 'b', 'select'), 'anon can read connections');
 select ok(not has_column_privilege('anon', 'public.connections', 'added_by', 'select'), 'who added a link is private');
+
+-- Admin connections ---------------------------------------------------------------
+set local role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-000000000002', 'b@example.com');
+select throws_ok($$ select public.admin_set_connection('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004', true) $$,
+  '42501', 'admins only', 'members cannot connect other people');
+select throws_ok($$ select * from public.admin_connections() $$, '42501', 'admins only', 'members cannot list who added links');
+select pg_temp.login('00000000-0000-0000-0000-000000000001', 'owner@example.com');
+select lives_ok($$ select public.admin_set_connection('00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000003', true) $$, 'an admin connects two other members');
+select is((select added_by::text from public.admin_connections() where a = '00000000-0000-0000-0000-000000000003' and b = '00000000-0000-0000-0000-000000000004'),
+  '00000000-0000-0000-0000-000000000001', 'stored in order, with the admin as added_by');
+select lives_ok($$ select public.admin_set_connection('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004', true) $$, 'setting again is harmless');
+select lives_ok($$ select public.admin_set_connection('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004', false) $$, 'an admin removes it');
+select is((select count(*)::int from public.admin_connections()), 1, 'only the members'' own link is left');
+select throws_ok($$ select public.admin_set_connection('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000003', true) $$,
+  '22023', 'invites are already connected', 'admins cannot edit invite pairs either');
+select throws_ok($$ select public.admin_set_connection('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000003', true) $$,
+  '22023', null, 'cannot connect someone to themselves');
+reset role;
 
 -- Explicit privileges (hosted projects don't add these by default) ----------
 reset role;

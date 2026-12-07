@@ -18,6 +18,7 @@
     <a href="/graph" aria-current={current === 'graph' ? 'page' : undefined}>Graph</a>
     <a href="/about" aria-current={current === 'about' ? 'page' : undefined}>How it works</a>
     {#if session.profile}
+      {#if session.profile.is_admin}<a href="/admin" aria-current={current === 'admin' ? 'page' : undefined}>Admin</a>{/if}
       <a href={`/u/${session.profile.handle}`} aria-current={onMine ? 'page' : undefined}>Your profile</a>
       <button class="invite-btn" type="button" onclick={() => openInvite()}>Invite</button>
     {:else if session.ready}

@@ -11,6 +11,7 @@ describe('parse', () => {
     expect(r('/me/')).toEqual({ name: 'me' });
     expect(r('/chart')).toEqual({ name: 'home' }); // the chart moved to the home page
     expect(r('/about')).toEqual({ name: 'about' });
+    expect(r('/admin')).toEqual({ name: 'admin' });
     expect(r('/beta')).toEqual({ name: 'beta' });
     expect(r('/graph?center=sam&n=2').name).toBe('graph');
     expect(r('/auth/callback')).toEqual({ name: 'callback' });

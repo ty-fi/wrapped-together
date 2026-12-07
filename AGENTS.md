@@ -46,6 +46,7 @@ This is how the auth URLs and the email template were set.
 
 - **Demo members:** the 14 fake design-review members were removed on 2026-12-03. To add them back for a review: `scripts/demo/make_demo_sql.py`; to remove them: `supabase db query --remote --yes -f scripts/demo/remove_demo.sql`.
 - **Root:** the owner is @tyfi (`claim_root` only works for `app_settings.root_email`).
+- **Admin page:** `/admin` (linked in the masthead for `profiles.is_admin`) connects any two members through `admin_set_connection` and lists every connection with who added it (`admin_connections`). Both functions check `is_admin` themselves.
 - **Feedback and errors:** the floating Feedback button writes to `feedback`. Read it with `supabase db query --remote "select at, handle, contact, url, body from feedback order by at desc limit 20"` (and the same for `client_errors`).
 
 ## Cloudflare
@@ -59,7 +60,7 @@ cd web && npm test && npm run check && npm run build   # vitest, types, build
 supabase start && supabase db reset && supabase test db   # pgTAP (repo root)
 ```
 
-- **Coverage:** 66 unit tests and 89 pgTAP tests as of 2026-12-04. The ranking maths is tested against the same fixture as the SQL views; keep them in sync.
+- **Coverage:** 66 unit tests and 98 pgTAP tests as of 2026-12-06. The ranking maths is tested against the same fixture as the SQL views; keep them in sync.
 - **Browser checks:** we've used `playwright-core` with `channel: 'chrome'` from a scratch folder, signing in seeded users by putting a password-grant session in `localStorage` under `sb-127-auth-token`. The local seed's users all use password `localpass123`; [docs/LOCAL_DEV.md](docs/LOCAL_DEV.md) lists them and what else `supabase/seed.sql` contains. When a migration changes a table the seed fills, update the seed in the same commit.
 - **Supabase CLI:** use version 3.5 or later. If `supabase start` fails pulling a PostgREST image, delete `supabase/.temp/rest-version` (it pins the hosted version, which may not exist as an image).
 
@@ -72,6 +73,7 @@ There's no single copy file; text sits next to the thing it labels.
 | Page copy (home and its charts, invite, sign-in, list editor, person page, graph) | `web/src/routes/<Page>.svelte` |
 | How it works page | `web/src/routes/About.svelte` |
 | Beta checklist | `web/src/routes/Beta.svelte` |
+| Admin page (connect members) | `web/src/routes/Admin.svelte` |
 | Masthead, footer and credits, forms, search, publish button, invite sheet, People tab, poster builder and its example | `web/src/lib/*.svelte` (`Masthead`, `Footer`, `FeedbackButton`, `InviteSheet`, `InviteLink`, `InviteEmail`, `EmailForm`, `ClaimHandle`, `AlbumSearch`, `LinksForm`, `PeoplePanel`, `PosterBuilder`, `PosterExample`, `CropPicker`) |
 | Poster and link-card text | `web/src/lib/poster.ts` |
 | Site title, description, default link preview | `web/index.html` |
