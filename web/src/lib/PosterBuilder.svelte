@@ -238,7 +238,8 @@
 </section>
 
 <style>
-  .poster { display: grid; gap: var(--s-8); }
+  /* minmax(0, 1fr): without it Firefox widens the column to the 460px preview and the page scrolls sideways on phones. */
+  .poster { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-8); }
   @media (min-width: 900px) { .poster { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; } }
   .controls { display: grid; gap: var(--s-4); justify-items: start; }
   h2 { font-size: var(--step-28); }

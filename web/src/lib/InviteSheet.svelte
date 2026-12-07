@@ -112,14 +112,15 @@
   .body {
     --pad-x: var(--gutter); --pad-top: var(--s-6);
     position: relative; overflow-y: auto; overscroll-behavior: contain; max-height: min(92dvh, 1100px);
-    display: grid; gap: var(--s-6); padding: var(--pad-top) var(--pad-x) calc(var(--s-8) + env(safe-area-inset-bottom));
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-6); padding: var(--pad-top) var(--pad-x) calc(var(--s-8) + env(safe-area-inset-bottom));
   }
   @media (min-width: 700px) { .body { --pad-x: var(--s-12); --pad-top: var(--s-8); padding-bottom: var(--s-12); } }
   header { display: flex; align-items: start; justify-content: space-between; gap: var(--s-4); }
   /* Phones: the sheet takes the whole screen, and the title and close button stay in reach while you scroll. */
   @media (max-width: 699px) {
-    .sheet { width: 100%; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; }
-    .body { max-height: 100dvh; padding-top: 0; }
+    /* Pinned to all four edges, so it follows the browser's toolbars as they show and hide. */
+    .sheet { inset: 0; width: auto; height: auto; max-height: none; margin: 0; border-radius: 0; grid-template-rows: minmax(0, 1fr); }
+    .body { max-height: none; padding-top: 0; }
     header {
       position: sticky; top: 0; z-index: 1;
       margin: 0 calc(-1 * var(--pad-x));
