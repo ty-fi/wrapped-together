@@ -7,6 +7,7 @@
   import EmailForm from '../lib/EmailForm.svelte';
   import Cover from '../lib/Cover.svelte';
   import { coverSeed } from '../lib/customCover';
+  import { firstPick, loadWorld, postedMembers, type World } from '../lib/world';
 
   let { code }: { code: string } = $props();
 
@@ -15,6 +16,16 @@
   const NOUN = { albums: 'album', songs: 'song', artists: 'artist' } as const;
   let phase = $state<'loading' | 'ok' | 'bad' | 'error'>('loading');
   let preview = $state<Preview | null>(null);
+
+  // Who's in already: everyone's #1, so a new person sees the group, not just one record.
+  let world = $state<World | null>(null);
+  loadWorld().then((w) => (world = w), () => {});
+  const firsts = $derived.by(() => {
+    if (!world) return [];
+    return [...postedMembers(world)]
+      .map((uid) => ({ handle: world!.byId.get(uid)?.handle ?? '', album: firstPick(world!, uid)! }))
+      .filter((x) => x.album && x.handle);
+  });
 
   $effect(() => {
     const c = code;
@@ -63,11 +74,25 @@
       <div class="copy">
         <Avatar handle={preview.handle} size={56} />
         <h1>@{preview.handle} invited you.</h1>
-        <p class="sub">Name your top 5 albums, songs or artists of {LIST_YEAR} (up to 10). Everyone's lists get wrapped together into one chart, and you get a poster to share.</p>
+        <p class="sub">A year-end list swap for friends, and friends of friends. Name your top 5 albums, songs or artists of {LIST_YEAR}, then see what everyone else picked and whose taste is closest to yours.</p>
         {#if session.profile}
           <p class="sub">You're already in as @{session.profile.handle}. <a href="/me">Go to your list</a>.</p>
         {:else}
           <EmailForm cta="Join" />
+        {/if}
+        {#if firsts.length}
+          <div class="ones">
+            <p class="ones-label">{firsts.length} {firsts.length === 1 ? 'person is' : 'people are'} in so far. Their #1s:</p>
+            <ul>
+              {#each firsts.slice(0, 12) as f (f.handle)}
+                <li>
+                  <a href={`/u/${f.handle}`} title={`@${f.handle}: ${f.album.title}${f.album.artist ? `, ${f.album.artist}` : ''}`}>
+                    <Cover base={f.album.artwork_base} seed={coverSeed(f.album)} px={100} alt={`@${f.handle}'s #1: ${f.album.title}${f.album.artist ? ` by ${f.album.artist}` : ''}`} />
+                  </a>
+                </li>
+              {/each}
+            </ul>
+          </div>
         {/if}
       </div>
     </section>
@@ -82,6 +107,8 @@
     display: grid; gap: var(--s-4);
   }
   .lead { display: grid; gap: var(--s-8); align-items: end; }
+  /* Phones: the invite and the form come first; the inviter's #1 follows. */
+  @media (max-width: 859px) { .copy { order: -1; } }
   @media (min-width: 860px) { .lead { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-12); } }
   .hero { margin: 0 calc(-1 * var(--gutter)); position: relative; }
   @media (min-width: 860px) { .hero { margin: 0; } }
@@ -96,4 +123,10 @@
   .copy { display: grid; gap: var(--s-6); align-content: end; }
   h1 { font-size: clamp(var(--step-44), 8vw, var(--step-72)); }
   .sub { font-size: var(--step-20); color: var(--sage-400); max-width: 36ch; }
+  .ones { display: grid; gap: var(--s-2); }
+  .ones-label { font-size: var(--step-14); color: var(--sage-400); }
+  .ones ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .ones li { width: 44px; }
+  .ones a { display: block; outline-offset: 2px; }
+  .ones a:hover :global(.cover) { outline: 2px solid var(--saddle); outline-offset: 2px; }
 </style>

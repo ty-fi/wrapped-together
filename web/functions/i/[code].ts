@@ -11,7 +11,7 @@ export const onRequestGet: PagesFunction<Env> = ({ request, env, params }) =>
     const [member] = await rest<{ id: string }[]>(env, `profiles?handle=eq.${encodeURIComponent(row.handle)}&select=id`);
     return {
       title: `@${row.handle} invited you to Wrapped Together`,
-      description: `Name your top 5 albums, songs or artists of ${LIST_YEAR}. Everyone's lists get wrapped together into one chart.`,
+      description: `A year-end list swap for friends, and friends of friends. Name your top 5 albums, songs or artists of ${LIST_YEAR} and see what everyone else picked.`,
       image: member ? await cardUrl(env, member.id) : null,
     };
   });

@@ -169,7 +169,7 @@
     <div class="band">
       <h1>Wrapped, Together</h1>
       <p class="lede">
-        Everyone's favorite albums, songs and artists of the year, wrapped together into one chart.
+        A year-end list swap for friends, and friends of friends: everyone's favorite albums, songs and artists, wrapped together into one chart.
         {#if lists}{lists} {lists === 1 ? 'person' : 'people'} in so far.{/if}
         {#if !session.profile}It's invite-only in beta, so you'll need a friend's link.{/if}
       </p>
