@@ -48,16 +48,16 @@
     <div class="thumb">
       <div class="canvas" bind:this={frame}></div>
       <!-- Where each caption line sits on a 4:5 poster with three columns (poster.ts: field 360, foot 190 of 1350). -->
-      <span class="pin" style="top: 13%">1</span>
-      <span class="pin" style="top: 52%">2</span>
-      <span class="pin" style="top: 93%">3</span>
+      <span class="pin" style="top: 13%">A</span>
+      <span class="pin" style="top: 52%">B</span>
+      <span class="pin" style="top: 93%">C</span>
     </div>
     <figcaption>
       <p class="lead">An example poster</p>
       <ol>
-        <li><span class="n">1</span>The #1 from your first column, as a picture across the top.</li>
-        <li><span class="n">2</span>Up to three top 10s: your lists, your friends', or your styles.</li>
-        <li><span class="n">3</span>A QR code that opens your invite link, so anyone who sees it can join.</li>
+        <li><span class="n">A</span>The #1 from your first column, as a picture across the top.</li>
+        <li><span class="n">B</span>Up to three top 10s: your lists, your friends', or your styles.</li>
+        <li><span class="n">C</span>A QR code that opens your invite link, so anyone who sees it can join.</li>
       </ol>
       <p class="help-text">Make yours below, then post it or send it around.</p>
     </figcaption>
@@ -78,7 +78,7 @@
     box-shadow: 0 10px 24px -12px oklch(0.12 0.02 118 / 0.8);
   }
   .canvas :global(canvas) { width: 100%; height: 100%; display: block; }
-  /* Numbered pins on the poster's right edge, matching the caption. */
+  /* Lettered pins (not numbers, which the column menus use) on the poster's right edge, matching the caption. */
   .pin {
     position: absolute; right: -0.6rem; translate: 0 -50%;
     display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 999px;
