@@ -193,7 +193,7 @@
   <header class="head">
     <h1>Who's connected</h1>
     <p class="sub">
-      People who know each other pull together, and invites pull hardest.{#if useTaste}{' '}{useRelated && hasRelated ? 'So does taste: shared picks, and related artists (listened to together, or sharing styles, labels and collaborators).' : 'So do shared picks.'}{/if} Drag anyone to shake things up.
+      People who know each other pull together.{#if useTaste}{' '}{useRelated && hasRelated ? 'So does taste: shared picks, and related artists (listened to together, or sharing styles, labels and collaborators).' : 'So do shared picks.'}{/if} Drag anyone to shake things up.
       Tap someone to put them in the middle; tap again to open their list.
     </p>
   </header>

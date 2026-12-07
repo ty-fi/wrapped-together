@@ -1,9 +1,17 @@
 // Force layout + canvas renderer for the graph page (ARCHITECTURE §9).
 //
-// People are pulled together by who knows whom: invites pull hardest, connections
-// a little less (SOCIAL_WEIGHT in social.ts). With taste on, every pair who share
-// picks or related artists is also joined by a spring whose pull is proportional
-// to their similarity. Nodes can be dragged; the simulation reheats and settles again.
+// People are pulled together by who knows whom: invites and connections pull the
+// same, less for a tie to someone with many ties (see socialPull). With taste on,
+// every pair who share picks or related artists is also joined by a spring whose
+// pull is proportional to their similarity. Taste springs only pull: a weak match never pushes two people
+// apart (see pullOnly). Nodes can be dragged; the simulation reheats and settles again.
+//
+// Spectral start: the first layout starts from positions worked out from the ties
+// (spectral.ts), so groups begin apart instead of getting stuck in a ring.
+//
+// Phased forces: each layout starts with collision off and the heat held, so nodes
+// pass through each other and groups gather instead of getting stuck behind someone
+// on the wrong side. Collision then fades in and the layout cools as usual.
 import {
   forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY,
   type Simulation, type SimulationLinkDatum, type SimulationNodeDatum,
@@ -12,7 +20,7 @@ import { select } from 'd3-selection';
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
 import { labToLch, oklchToHex, rgbToOklab } from './colors';
 import { groundColor, role } from './theme.svelte';
-import { SOCIAL_WEIGHT } from './social';
+import { spectralLayout } from './spectral';
 
 export type GNode = SimulationNodeDatum & { id: string; handle: string; tile: HTMLCanvasElement | null; dist: number };
 /** weight: overlap normalised to 0..1 (1 = the most similar pair in the group). */
@@ -36,7 +44,54 @@ const COL = {
   get mark() { return onPaper(role('edgeTaste')); },
 };
 
-const DRAG_SLOP = 4; // px of movement before a press counts as a drag, not a tap
+// Tuned on synthetic group graphs: about 30% fewer crossing lines than collision
+// from the start. Turning charge down too made it worse (everything clumped).
+const START_HEAT = 0.9;
+const GHOST_TICKS = 100; // collision off, heat held at START_HEAT
+const SOLID_RAMP = 30; // ticks for collision to fade back in
+
+// A social tie's pull before dividing by √ of the busier end's tie count: 0.9 between
+// two people with one tie each, 0.3 for a tie to someone with nine.
+const TIE_PULL = 0.9;
+// Taste springs' pull at the most similar pair (plus a 0.02 floor). Keep it at or below
+// a typical tie so who-knows-whom shapes the map and taste only nudges it. Everyone
+// with any overlap gets a spring, so even a weak pull adds up.
+const TASTE_PULL = 0.25;
+
+const DRAG_SLOP = 4;
+
+/**
+ * Springs that only pull. Like d3's forceLink, but a pair already closer than its rest
+ * length is left alone. Taste rest lengths grow as similarity falls, so with ordinary
+ * springs a weak match pushed people out of the group their friends hold them in.
+ * Also resolves each link's source and target to nodes (the renderer relies on it).
+ */
+function pullOnly(links: GLink[], length: (l: GLink) => number, strength: (l: GLink) => number) {
+  let springs: { s: GNode; t: GNode; len: number; k: number }[] = [];
+  const force = (alpha: number) => {
+    for (const { s, t, len, k } of springs) {
+      const dx = t.x! + t.vx! - s.x! - s.vx!, dy = t.y! + t.vy! - s.y! - s.vy!;
+      const d = Math.hypot(dx, dy);
+      if (d <= len) continue;
+      const f = ((d - len) / d) * alpha * k * 0.5;
+      t.vx! -= dx * f; t.vy! -= dy * f;
+      s.vx! += dx * f; s.vy! += dy * f;
+    }
+  };
+  force.initialize = (nodes: GNode[]) => {
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const node = (e: string | number | GNode) => (typeof e === 'object' ? e : byId.get(String(e)));
+    springs = [];
+    for (const l of links) {
+      const s = node(l.source), t = node(l.target);
+      if (!s || !t) continue;
+      l.source = s; l.target = t;
+      const k = strength(l);
+      if (k > 0) springs.push({ s, t, len: length(l), k });
+    }
+  };
+  return force;
+} // px of movement before a press counts as a drag, not a tap
 
 export class GraphView {
   private ctx: CanvasRenderingContext2D;
@@ -45,6 +100,7 @@ export class GraphView {
   private transform: ZoomTransform = zoomIdentity;
   private w = 0;
   private h = 0;
+  private ticks = Infinity; // since the last relayout; Infinity = solid (no layout yet)
   private drag: { node: GNode; id: number; x0: number; y0: number; moved: boolean } | null = null;
   nodes: GNode[] = [];
   links: GLink[] = [];
@@ -64,7 +120,10 @@ export class GraphView {
 
   constructor(private canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
-    this.sim = forceSimulation<GNode, GLink>().on('tick', () => this.draw());
+    this.sim = forceSimulation<GNode, GLink>().on('tick', () => {
+      if (++this.ticks < GHOST_TICKS) this.sim.alpha(START_HEAT);
+      this.draw();
+    });
 
     // Pan/zoom on the background only; presses on a node start a drag instead.
     this.zoomer = zoom<HTMLCanvasElement, unknown>()
@@ -201,17 +260,72 @@ export class GraphView {
     if (!this.w) return;
     const cx = this.w / 2, cy = this.h / 2;
     const span = Math.min(this.w, this.h);
-    this.sim.nodes(this.nodes).force('collide', forceCollide<GNode>(18));
+    const collide = forceCollide<GNode>(18);
+    const phasedCollide = Object.assign(
+      (alpha: number) => {
+        const solid = Math.min(1, Math.max(0, (this.ticks - GHOST_TICKS) / SOLID_RAMP));
+        if (solid > 0) collide.strength(solid)(alpha);
+      },
+      { initialize: (nodes: GNode[], random: () => number) => collide.initialize?.(nodes, random) },
+    );
 
-    const pull = (l: GLink) => (l.kind === 'taste' ? (this.useTaste ? 0.02 + 0.6 * l.weight : 0) : 0.5 * SOCIAL_WEIGHT[l.kind]);
-    const length = (l: GLink) =>
-      l.kind === 'invite' ? span * 0.14 : l.kind === 'connection' ? span * 0.2 : span * (0.1 + 0.45 * (1 - l.weight));
+    const social = this.links.filter((l) => l.kind !== 'taste');
+    const taste = this.links.filter((l) => l.kind === 'taste');
+    // Every tie (invite or connection) pulls the same, divided by √ of the busier
+    // person's tie count, so someone tied to everyone doesn't hold them all at one
+    // distance in a ring, and the ties among those people can sort them into groups.
+    const endId = (e: string | number | GNode) => (typeof e === 'object' ? e.id : String(e));
+    const ties = new Map<string, number>();
+    for (const l of social) for (const id of [endId(l.source), endId(l.target)]) ties.set(id, (ties.get(id) ?? 0) + 1);
+    const socialPull = (l: GLink) =>
+      TIE_PULL / Math.sqrt(Math.max(ties.get(endId(l.source)) ?? 1, ties.get(endId(l.target)) ?? 1));
+    this.placeNew(social, socialPull, cx, cy, span); // before sim.nodes(), which fills in d3's default spots
+    this.sim.nodes(this.nodes).force('collide', phasedCollide);
     this.sim
       .force('charge', forceManyBody<GNode>().strength(-260).distanceMax(span))
       .force('x', forceX<GNode>(cx).strength(0.03))
       .force('y', forceY<GNode>(cy).strength(0.05))
-      .force('link', forceLink<GNode, GLink>(this.links).id((n) => n.id).strength(pull).distance(length));
-    this.sim.alpha(0.9).restart();
+      .force('link', forceLink<GNode, GLink>(social).id((n) => n.id)
+        .strength(socialPull)
+        .distance(span * 0.2))
+      .force('taste', pullOnly(taste,
+        (l) => span * (0.1 + 0.45 * (1 - l.weight)),
+        (l) => (this.useTaste ? 0.02 + TASTE_PULL * l.weight : 0)));
+    this.ticks = 0;
+    this.sim.alpha(START_HEAT).restart();
+  }
+
+  /**
+   * Starting positions for people who have none. On the first layout everyone starts
+   * from the spectral layout of who-knows-whom (spectral.ts), so groups start apart.
+   * Someone new to an existing layout starts at the middle of the people they're tied
+   * to (or d3's default spot if none are placed), so nobody else moves.
+   */
+  private placeNew(social: GLink[], pull: (l: GLink) => number, cx: number, cy: number, span: number) {
+    const fresh = this.nodes.filter((n) => n.x == null || n.y == null);
+    if (!fresh.length) return;
+    const endId = (e: string | number | GNode) => (typeof e === 'object' ? e.id : String(e));
+    if (fresh.length === this.nodes.length) {
+      const ids = this.nodes.map((n) => n.id);
+      const pos = spectralLayout(ids, social.map((l) => ({ a: endId(l.source), b: endId(l.target), w: pull(l) })), span * 0.3);
+      // A pixel of spread so people with identical ties don't start on the same spot.
+      this.nodes.forEach((n, i) => {
+        const p = pos.get(n.id)!;
+        n.x = cx + p.x + Math.cos(i * 2.4);
+        n.y = cy + p.y + Math.sin(i * 2.4);
+      });
+      return;
+    }
+    const byId = new Map(this.nodes.map((n) => [n.id, n]));
+    for (const n of fresh) {
+      const placed = social
+        .flatMap((l) => (endId(l.source) === n.id ? [endId(l.target)] : endId(l.target) === n.id ? [endId(l.source)] : []))
+        .map((id) => byId.get(id))
+        .filter((m): m is GNode => m != null && m.x != null && m.y != null);
+      if (!placed.length) continue;
+      n.x = placed.reduce((s, m) => s + m.x!, 0) / placed.length + 10 * Math.cos(n.id.length);
+      n.y = placed.reduce((s, m) => s + m.y!, 0) / placed.length + 10 * Math.sin(n.id.length);
+    }
   }
 
   private inCircle(n: GNode) {
