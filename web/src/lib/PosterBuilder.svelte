@@ -172,8 +172,10 @@
 <section class="poster" aria-labelledby="poster-h">
   <div class="controls">
     <h2 id="poster-h">Your poster</h2>
+    <p class="lede">A picture of your year to post or send around. It has up to three top-10 columns, and a QR code that opens your invite link, so anyone who sees it can join.</p>
     <fieldset class="which">
       <legend class="field-label">What's on it</legend>
+      <p class="help-text">One top 10 per column. "My" columns are the lists you posted; "My styles" sums up the Discogs styles of the artists across your lists. "Friends'" columns chart what the people you're tied to picked, ranked like the main chart.</p>
       {#each picks as _, i (i)}
         <label class="col">
           <span class="col-n tabular">{i + 1}</span>
@@ -207,20 +209,26 @@
       {/if}
       {#each problems as p (p)}<p class="help-text">{p}</p>{/each}
     </fieldset>
-    <div class="chips" role="radiogroup" aria-label="Top of the poster">
+    <p class="field-label" id="poster-top">Across the top</p>
+    <div class="chips" role="radiogroup" aria-labelledby="poster-top">
       <button type="button" role="radio" aria-checked={header === 'pick'} onclick={() => (header = 'pick')}>#1 picture</button>
       <button type="button" role="radio" aria-checked={header === 'people'} disabled={!people} onclick={() => (header = 'people')}>Your people</button>
     </div>
+    {#if header === 'pick'}
+      <p class="help-text">The cover of the #1 in your first column, big.</p>
+    {/if}
     {#if header === 'pick' && lead?.artwork_base}
       {#key leadKey}<CropPicker base={lead.artwork_base} {aspect} bind:fit />{/key}
     {:else if header === 'people'}
       <p class="help-text">You, the people you're tied to, and theirs. Thick lines are invites.</p>
     {/if}
     <button class="btn btn-quiet refresh" type="button" onclick={() => nonce++} disabled={status === 'rendering'}>Refresh</button>
-    <div class="chips" role="radiogroup" aria-label="Poster size">
+    <p class="field-label" id="poster-size">Size</p>
+    <div class="chips" role="radiogroup" aria-labelledby="poster-size">
       <button type="button" role="radio" aria-checked={format === 'portrait'} onclick={() => (format = 'portrait')}>Feed · 4:5</button>
       <button type="button" role="radio" aria-checked={format === 'story'} onclick={() => (format = 'story')}>Story · 9:16</button>
     </div>
+    <p class="help-text">Feed fits an Instagram post. Story fills a phone screen.</p>
     <div class="actions">
       {#if canShareFiles}
         <button class="btn btn-primary" type="button" disabled={status !== 'ready' || !drawn.length} onclick={share}>
@@ -231,7 +239,6 @@
         <Icon name="download" size={18} />{status === 'rendering' && !canShareFiles ? 'Drawing…' : 'Download'}
       </button>
     </div>
-    <p class="help-text">The QR code opens your invite link.</p>
     {#if message}<p class="error-text" role="alert">{message}</p>{/if}
   </div>
   <div class="frame" class:story={format === 'story'} class:busy={status === 'rendering'} bind:this={preview}></div>
@@ -243,6 +250,8 @@
   @media (min-width: 900px) { .poster { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; } }
   .controls { display: grid; gap: var(--s-4); justify-items: start; }
   h2 { font-size: var(--step-28); }
+  .lede { color: var(--sage-400); max-width: 46ch; }
+  .which .help-text { max-width: 46ch; margin-bottom: var(--s-1); }
   .chips, .actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
   .which { border: 0; margin: 0; padding: 0; display: grid; gap: var(--s-2); justify-items: start; }
   .which legend { margin-bottom: var(--s-1); }
